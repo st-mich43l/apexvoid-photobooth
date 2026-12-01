@@ -21,6 +21,7 @@ A local-first Windows photobooth for events: connect a camera, guide guests thro
 - **Cameras:** Canon EDSDK integration for compatible EOS cameras, Windows webcam capture through FFmpeg, and a clearly labelled simulated camera for testing.
 - **Frames and printing:** built-in layouts, a frame builder, custom PNG frames, 300/600 DPI composition, Windows printer setup, print history and reprints.
 - **Media library:** local SQLite metadata and files, paginated session browsing, search, editing, session ZIP export, recoverable trash and restoration.
+- **Photo enhancement (optional, off by default):** a native colour-grading engine grades the selected photos before they are placed in the frame. It offers eight original ApexVoid styles plus Original, an intensity control, and safe import of 3D `.cube` LUTs. Original photos are never changed, and each session keeps the style it was shot with.
 - **Operator tools:** setup and readiness checks, a complete English/Vietnamese interface, an independent guest-language preference, offline support diagnostics, and library backup and recovery guidance.
 
 ## Download and run
@@ -70,6 +71,9 @@ The production-style CI build embeds both dependencies and Windows resources. Ru
 | [Cameras](docs/CAMERAS.md) | Canon and webcam setup, supported behavior and limitations |
 | [Printing](docs/PRINTING.md) | Printer setup, calibration, spooler status and reprints |
 | [Frames](docs/FRAMES.md) | Frame layouts, the builder and custom artwork |
+| [Photo enhancement](docs/PHOTO_ENHANCEMENT.md) | Colour-grading pipeline, LUT support, session snapshots, failure handling |
+| [Enhancement presets](docs/ENHANCEMENT_PRESETS.md) | The built-in styles, quality guards and versioning |
+| [Enhancement benchmarks](docs/ENHANCEMENT_BENCHMARKS.md) | Measured latency and memory, and what is not yet measured |
 | [Hardware tests](docs/HARDWARE_TESTS.md) | Device, touchscreen, filesystem and endurance test procedures |
 | [Architecture](docs/ARCHITECTURE.md) | Application components and design decisions |
 | [Third-party notices](docs/THIRD-PARTY.md) | Embedded components and their notices |

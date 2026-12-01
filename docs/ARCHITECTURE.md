@@ -86,6 +86,7 @@ internal/sessions     session lifecycle + media repository (originals never over
 internal/storage      layout, SQLite, atomic writes
 internal/media        EXIF orientation, thumbnails, non-destructive edits
 internal/templates    frames: layout geometry + style, the single renderer, snapshots (docs/FRAMES.md)
+internal/enhancement  photo colour grading (PE-1): engine, .cube LUTs, styles, preview cache (docs/PHOTO_ENHANCEMENT.md)
 internal/printing     printer discovery, paper validation, job tracking, bounded reprint
 internal/settings     JSON settings
 frontend/             React UI: Studio (operator) and Booth (guest)
