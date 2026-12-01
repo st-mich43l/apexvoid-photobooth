@@ -156,10 +156,11 @@ func fallbackReason(err error) string {
 	return "processing_failed"
 }
 
-// renderSource reduces a photo to the resolution its largest frame window needs
-// (never below it, never upscaled). The compositor then resamples it by a factor
-// close to 1, so grading a 24 MP capture costs only what the print can show.
-// Reductions under ~30 % are skipped to avoid a needless extra resample.
+// renderSource reduces a photo towards the resolution its largest frame window
+// needs (never below it, never upscaled), so grading a 24 MP capture costs only
+// what the print can show. It uses an integer box reduction (each source pixel
+// read once, no aliasing) and only when the window needs half the resolution
+// or less; the compositor still performs the final resample, as it always has.
 func renderSource(t templates.Template, img image.Image) image.Image {
 	b := img.Bounds()
 	if b.Dx() <= 0 || b.Dy() <= 0 {
@@ -169,10 +170,14 @@ func renderSource(t templates.Template, img image.Image) image.Image {
 	for _, sc := range t.SlotCrops(b.Dx(), b.Dy()) {
 		need = math.Max(need, math.Max(float64(sc.Window.Dx())/float64(b.Dx()), float64(sc.Window.Dy())/float64(b.Dy())))
 	}
-	if need <= 0 || need > 0.7 {
+	if need <= 0 {
 		return img
 	}
-	return media.Fit(img, int(math.Ceil(float64(b.Dx())*need)), int(math.Ceil(float64(b.Dy())*need)))
+	k := int(math.Floor(1 / need))
+	if k < 2 {
+		return img
+	}
+	return media.ShrinkBox(img, k)
 }
 
 // ---- operator API ----

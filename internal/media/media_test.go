@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"image"
 	"image/color"
+	"image/draw"
+	"image/jpeg"
 	"testing"
 )
 
@@ -118,5 +120,42 @@ func TestDensity(t *testing.T) {
 	}
 	if _, err := Decode(b); err != nil {
 		t.Fatalf("patched JPEG no longer decodes: %v", err)
+	}
+}
+
+func TestShrinkBoxAveragesBlocksAndKeepsEdges(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 5, 3))
+	for y := 0; y < 3; y++ {
+		for x := 0; x < 5; x++ {
+			src.SetNRGBA(x, y, color.NRGBA{uint8(x * 50), uint8(y * 100), 7, 255})
+		}
+	}
+	out := ShrinkBox(src, 2)
+	if out.Bounds() != image.Rect(0, 0, 3, 2) {
+		t.Fatalf("size %v, want ceil(5/2)×ceil(3/2)", out.Bounds())
+	}
+	// block (0,0): x 0..1, y 0..1 → R (0+50)/2=25, G (0+100)/2=50
+	if c := out.NRGBAAt(0, 0); c.R != 25 || c.G != 50 || c.B != 7 || c.A != 255 {
+		t.Fatalf("block 0,0 = %v", c)
+	}
+	// edge block (2,1): only pixel x=4,y=2 → R 200, G 200
+	if c := out.NRGBAAt(2, 1); c.R != 200 || c.G != 200 {
+		t.Fatalf("edge block = %v", c)
+	}
+	// a JPEG (YCbCr) source gives the same result as its NRGBA conversion
+	var buf bytes.Buffer
+	big := image.NewNRGBA(image.Rect(0, 0, 64, 48))
+	for i := range big.Pix {
+		big.Pix[i] = uint8(i * 7)
+	}
+	_ = jpeg.Encode(&buf, big, &jpeg.Options{Quality: 90})
+	ycc, _ := jpeg.Decode(&buf)
+	conv := image.NewNRGBA(ycc.Bounds())
+	draw.Draw(conv, conv.Bounds(), ycc, image.Point{}, draw.Src)
+	a, b := ShrinkBox(ycc, 4), ShrinkBox(conv, 4)
+	for i := range a.Pix {
+		if d := int(a.Pix[i]) - int(b.Pix[i]); d > 1 || d < -1 {
+			t.Fatalf("YCbCr fast path differs at %d: %d vs %d", i, a.Pix[i], b.Pix[i])
+		}
 	}
 }

@@ -57,6 +57,7 @@ func BenchmarkBypass(b *testing.B) {
 	src := image.NewNRGBA(image.Rect(0, 0, 6000, 4000))
 	e := New(Options{})
 	b.ReportAllocs()
+	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if out, _ := e.Process(context.Background(), src, Config{Intensity: 0}); out != image.Image(src) {
 			b.Fatal("bypass must return the input")
