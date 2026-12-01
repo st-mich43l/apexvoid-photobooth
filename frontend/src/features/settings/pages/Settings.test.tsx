@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "../../../shared/types";
 
-const h = vi.hoisted(() => ({ S: {} as Record<string, unknown>, api: { patchSettings: vi.fn(), saveSettings: vi.fn() } }));
+const h = vi.hoisted(() => ({ S: {} as Record<string, unknown>, api: { patchSettings: vi.fn(), saveSettings: vi.fn(), enhancementPresets: vi.fn(), importEnhancementLUT: vi.fn(), removeEnhancementPreset: vi.fn() } }));
 vi.mock("../../../app/state", () => ({ useApp: () => h.S }));
 vi.mock("../../../shared/api", () => ({ api: h.api, toAppError: (e: unknown) => Object.assign(new Error(String(e)), { action: "" }) }));
 vi.mock("../MigrationDialog", () => ({ MigrationDialog: () => null }));
@@ -11,11 +11,18 @@ import { SettingsPage } from "./Settings";
 const base = (): Settings => ({ mediaDir: "", countdownSeconds: 3, shots: 4, templateId: "plain.strip4", outputDpi: 300, previewMirror: false, autoReconnect: true, enableMock: false, printerName: "",
   photoCamera: { id: "", name: "", driver: "", usbId: "" }, videoCamera: { id: "", name: "", driver: "", usbId: "" }, kioskPinSet: false, video: { width: 1280, height: 720, fps: 30, maxSeconds: 30 } } as unknown as Settings);
 
+const builtin = (id: string, nameKey: string, defaultIntensity = 0.8) => ({ id, version: 1, nameKey, descriptionKey: nameKey + "Desc", category: "portrait", builtin: true, defaultIntensity, colorProfile: "srgb" });
+const presets = [builtin("original", "enhPresetOriginal", 1), builtin("seoul-soft", "enhPresetSeoulSoft"), builtin("noir-glam", "enhPresetNoirGlam", 1),
+  { id: "lut-abc", version: 1, name: "My Film", category: "custom", builtin: false, defaultIntensity: 1, colorProfile: "srgb", lut: { sha256: "a".repeat(64), amount: 1 } }];
+
 let view: ReturnType<typeof render>;
 const set = (s: Settings) => { h.S.settings = s; view.rerender(<SettingsPage />); };
 
 beforeEach(() => {
   h.S = { settings: base(), setSettings: vi.fn(), toast: vi.fn(), bumpLibrary: vi.fn(), location: { path: "C:\\Docs", source: "default", defaultPath: "C:\\Docs", legacyPath: "", migrationPending: false, restartRequired: false, warning: "", configPath: "C:\\cfg", freeBytes: 5e10 } };
+  h.api.enhancementPresets.mockReset().mockResolvedValue(presets);
+  h.api.importEnhancementLUT.mockReset();
+  h.api.removeEnhancementPreset.mockReset();
   h.api.patchSettings.mockReset().mockImplementation(async (p: Partial<Settings>) => ({ restartRequired: false, settings: { ...(h.S.settings as Settings), ...p } }));
   view = render(<SettingsPage />);
 });
@@ -51,5 +58,49 @@ describe("Settings: a stale copy can never overwrite newer preferences", () => {
     fireEvent.change(screen.getByLabelText(/Countdown/), { target: { value: "5" } });
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save settings" })).toBeTruthy();
+  });
+});
+
+describe("Settings: photo enhancement", () => {
+  it("is off by default for settings saved before PE-1 and saves the whole enhancement object", async () => {
+    const enable = await screen.findByRole("checkbox", { name: "Enhance the photos of new sessions" }) as HTMLInputElement;
+    expect(enable.checked).toBe(false);
+    expect(screen.getByText(/Off: photos are framed exactly as captured/)).toBeTruthy();
+    fireEvent.click(enable);
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { enabled: true, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false } }));
+  });
+
+  it("lists translated built-in styles and custom names, and choosing a style takes its default intensity", async () => {
+    const select = screen.getByLabelText("Default style") as HTMLSelectElement;
+    await waitFor(() => expect(select.querySelectorAll("option").length).toBe(4));
+    expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Original", "Seoul Soft", "Noir Glam", "My Film"]);
+    fireEvent.change(select, { target: { value: "noir-glam" } });
+    expect((screen.getByRole("slider") as HTMLInputElement).value).toBe("100");
+    expect(screen.getByText("Luxury black and white: deep blacks, luminous highlights.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "55" } });
+    expect(screen.getByText("55%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    expect(select.value).toBe("seoul-soft");
+    expect((screen.getByRole("slider") as HTMLInputElement).value).toBe("80");
+  });
+
+  it("imports a .cube LUT and selects the new style", async () => {
+    h.api.importEnhancementLUT.mockResolvedValue({ id: "lut-new", version: 1, name: "Warm", category: "custom", builtin: false, defaultIntensity: 1, colorProfile: "srgb" });
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    const f = new File(["LUT_3D_SIZE 2\n"], "Warm.cube");
+    Object.defineProperty(f, "arrayBuffer", { value: async () => new TextEncoder().encode("LUT_3D_SIZE 2\n").buffer });
+    fireEvent.change(input, { target: { files: [f] } });
+    await waitFor(() => expect(h.api.importEnhancementLUT).toHaveBeenCalledWith("Warm.cube", btoa("LUT_3D_SIZE 2\n")));
+    await waitFor(() => expect((h.S.toast as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith("Style “Warm” added"));
+  });
+
+  it("shows before/after previews from the loopback server when it is available", async () => {
+    h.S = { ...h.S, boot: { mediaBase: "http://127.0.0.1:9", mediaToken: "tok" } };
+    view.rerender(<SettingsPage />);
+    const before = await screen.findByAltText("Original") as HTMLImageElement;
+    expect(before.src).toContain("/enhance/preview?preset=original&intensity=1&w=480&src=sample&t=tok");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Preview on the latest photo" }));
+    expect((screen.getByAltText("Original") as HTMLImageElement).src).toContain("src=latest");
   });
 });

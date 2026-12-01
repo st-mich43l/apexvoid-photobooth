@@ -262,11 +262,13 @@ func (s *Service) freezeFrame(sessionID, frameID, variantID, caption string) (te
 	return snap, nil
 }
 
-// beginSession is the capture engine hook: freeze the chosen frame before any shot.
+// beginSession is the capture engine hook: freeze the chosen frame and the
+// enhancement style before any shot.
 func (s *Service) beginSession(sessionID string, cfg capture.Config) error {
 	if _, err := s.freezeFrame(sessionID, cfg.FrameID, cfg.VariantID, cfg.Caption); err != nil {
 		return newUserErr("Could not prepare the frame: "+err.Error(), "Choose the frame again.")
 	}
+	s.snapshotEnhancement(sessionID)
 	return nil
 }
 
@@ -300,7 +302,9 @@ func (s *Service) sessionFrame(sessionID string) (templates.Template, fs.FS, tem
 }
 
 // photoImages loads the session's active photos in slot order (edited version when present).
-func (s *Service) photoImages(sessionID string) ([]image.Image, error) {
+// each, when set, transforms every photo right after it is decoded, so only one
+// full-resolution decode is alive at a time.
+func (s *Service) photoImages(sessionID string, each func(id, sha string, img image.Image) (image.Image, error)) ([]image.Image, error) {
 	ms, err := s.store.ListMedia(sessionID, 100, 0)
 	if err != nil {
 		return nil, err
@@ -308,7 +312,7 @@ func (s *Service) photoImages(sessionID string) ([]image.Image, error) {
 	var photos []sessionsPhoto
 	for _, m := range ms {
 		if m.Kind == "photo" {
-			photos = append(photos, sessionsPhoto{slot: m.Slot, id: m.ID})
+			photos = append(photos, sessionsPhoto{slot: m.Slot, id: m.ID, sha: m.SHA256})
 		}
 	}
 	sort.Slice(photos, func(i, j int) bool { return photos[i].slot < photos[j].slot })
@@ -326,24 +330,31 @@ func (s *Service) photoImages(sessionID string) ([]image.Image, error) {
 		if err != nil {
 			return nil, err
 		}
+		if each != nil {
+			if img, err = each(p.id, p.sha, img); err != nil {
+				return nil, err
+			}
+		}
 		imgs = append(imgs, img)
 	}
 	return imgs, nil
 }
 
 type sessionsPhoto struct {
-	slot int
-	id   string
+	slot    int
+	id, sha string
 }
 
 // finalizeStrip composes the session's photos into its own frame snapshot and
 // stores the result as a separate "strip" media item. Originals are only read.
+// Photos are enhanced (per the session's snapshot) before composition, so frame
+// artwork, text and overlays are never graded.
 func (s *Service) finalizeStrip(sessionID string) (string, error) {
 	t, assets, rc, ref, err := s.sessionFrame(sessionID)
 	if err != nil {
 		return "", err
 	}
-	imgs, err := s.photoImages(sessionID)
+	imgs, applied, err := s.sessionPhotos(sessionID, t)
 	if err != nil {
 		return "", err
 	}
@@ -351,7 +362,7 @@ func (s *Service) finalizeStrip(sessionID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	m, err := s.store.AddFrameExport(sessionID, "strip", t.ID, data, w, h, ref)
+	m, err := s.store.AddComposition(sessionID, "strip", t.ID, data, w, h, ref, applied)
 	if err != nil {
 		return "", err
 	}

@@ -36,7 +36,7 @@ func (e *events) emit(name string, _ any) {
 // newTestApp starts the application exactly as production does, against a
 // temp media folder, with the simulated camera enabled and no network access
 // required (the test never dials out).
-func newTestApp(t *testing.T) (*Service, string, *events) {
+func newTestApp(t testing.TB) (*Service, string, *events) {
 	t.Helper()
 	root := t.TempDir()
 	cfg := filepath.Join(t.TempDir(), "settings.json")

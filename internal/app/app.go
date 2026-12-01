@@ -22,6 +22,9 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera/mock"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera/uvc"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/capture"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/cache"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/printing"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/settings"
@@ -64,6 +67,9 @@ type Service struct {
 	restoreDone chan struct{}
 	edsdk       *edsdk.Driver
 	httpd       *mediaServer
+	enh         *enhancement.Engine // photo colour grading (PE-1)
+	presets     *presets.Registry   // enhancement styles; custom LUTs live in the library
+	enhCache    *cache.Cache        // enhancement previews
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -147,6 +153,16 @@ func New(o Options) (*Service, error) {
 	s.tpl = templates.Load(layout.TemplatesDir())
 	s.tpl.Staging().Purge(24 * time.Hour) // images imported in the builder but never saved
 
+	// photo enhancement: bounded CPU work (two images at a time, up to four goroutines each)
+	s.enh = enhancement.New(enhancement.Options{})
+	s.enhCache = cache.New(enhancePreviewCacheMB << 20)
+	var warn []string
+	if s.presets, warn, err = presets.New(filepath.Join(s.db.Layout.Root, "enhancement")); err != nil {
+		return nil, fmt.Errorf("load enhancement styles: %w", err)
+	}
+	for _, w := range warn {
+		s.log.Warn("enhancement styles", "detail", w)
+	}
 	// camera drivers
 	s.edsdk = edsdk.NewDriver(func() string { return s.settings.Get().CanonSDKDir })
 	uv := uvc.NewDriver(

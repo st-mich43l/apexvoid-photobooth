@@ -103,6 +103,11 @@ var migrations = []string{
 	CREATE TABLE media_trash_ops(media_id TEXT PRIMARY KEY, previous_status TEXT NOT NULL, state TEXT NOT NULL, session_owner TEXT NOT NULL DEFAULT '');
 	CREATE INDEX media_trash_owner ON media_trash_ops(session_owner,state);
 	CREATE TABLE session_trash_ops(session_id TEXT PRIMARY KEY, previous_status TEXT NOT NULL, state TEXT NOT NULL);`,
+	// v6: photo enhancement (PE-1). sessions.enhancement is the style frozen when the session started (JSON,
+	// '' = none: sessions made before PE-1 keep rendering exactly as before); media.enhancement records what was
+	// actually applied to a composed image, including a fallback to Original.
+	`ALTER TABLE sessions ADD COLUMN enhancement TEXT NOT NULL DEFAULT '';
+	ALTER TABLE media ADD COLUMN enhancement TEXT NOT NULL DEFAULT '';`,
 }
 
 // Open opens (creating if needed) the library database and migrates it.

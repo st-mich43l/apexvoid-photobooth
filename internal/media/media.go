@@ -14,6 +14,7 @@ import (
 	"image/jpeg"
 	_ "image/png" // register PNG decoder
 	"math"
+	"sync"
 
 	xdraw "golang.org/x/image/draw"
 )
@@ -299,5 +300,70 @@ func JPEGDensity(data []byte) (units, x, y int, ok bool) {
 func Solid(w, h int, c color.Color) *image.NRGBA {
 	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(dst, dst.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+	return dst
+}
+
+// ShrinkBox reduces src by an integer factor k (≥2) by averaging each k×k block
+// (edge blocks average the pixels they have), returning ceil(w/k)×ceil(h/k).
+// Each source pixel is read once, so it is much faster than a resampling
+// kernel on a 24 MP photo and does not alias. It is used to bring a capture
+// close to the size its frame window needs before further work; the final
+// resample is still done by the compositor. JPEG (YCbCr) and NRGBA sources
+// are read directly; other types go through the generic colour model.
+func ShrinkBox(src image.Image, k int) *image.NRGBA {
+	b := src.Bounds()
+	if k < 2 {
+		dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+		draw.Draw(dst, dst.Bounds(), src, b.Min, draw.Src)
+		return dst
+	}
+	w, h := (b.Dx()+k-1)/k, (b.Dy()+k-1)/k
+	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
+	read := func(x, y int) (r, g, bl, a uint32) {
+		switch s := src.(type) {
+		case *image.YCbCr:
+			yi, ci := s.YOffset(x, y), s.COffset(x, y)
+			rr, gg, bb := color.YCbCrToRGB(s.Y[yi], s.Cb[ci], s.Cr[ci])
+			return uint32(rr), uint32(gg), uint32(bb), 255
+		case *image.NRGBA:
+			i := s.PixOffset(x, y)
+			return uint32(s.Pix[i]), uint32(s.Pix[i+1]), uint32(s.Pix[i+2]), uint32(s.Pix[i+3])
+		}
+		c := color.NRGBAModel.Convert(src.At(x, y)).(color.NRGBA)
+		return uint32(c.R), uint32(c.G), uint32(c.B), uint32(c.A)
+	}
+	workers := min(4, h)
+	var wg sync.WaitGroup
+	for wkr := 0; wkr < workers; wkr++ {
+		wg.Add(1)
+		go func(wkr int) {
+			defer wg.Done()
+			sum := make([]uint32, 4*w)
+			cnt := make([]uint32, w)
+			for oy := wkr * h / workers; oy < (wkr+1)*h/workers; oy++ {
+				clear(sum)
+				clear(cnt)
+				for y := b.Min.Y + oy*k; y < min(b.Max.Y, b.Min.Y+(oy+1)*k); y++ {
+					for x := b.Min.X; x < b.Max.X; x++ {
+						ox := (x - b.Min.X) / k
+						r, g, bl, a := read(x, y)
+						sum[4*ox] += r
+						sum[4*ox+1] += g
+						sum[4*ox+2] += bl
+						sum[4*ox+3] += a
+						cnt[ox]++
+					}
+				}
+				row := dst.Pix[oy*dst.Stride:]
+				for ox := 0; ox < w; ox++ {
+					n := cnt[ox]
+					for c := 0; c < 4; c++ {
+						row[4*ox+c] = uint8((sum[4*ox+c] + n/2) / n)
+					}
+				}
+			}
+		}(wkr)
+	}
+	wg.Wait()
 	return dst
 }

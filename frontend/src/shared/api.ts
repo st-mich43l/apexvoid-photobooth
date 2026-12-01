@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type {
   BootInfo, CameraMode, CameraSources, CameraStatus, ModeReadiness, SavedMode, LibraryStatus, MigrationReport, DeviceInfo, Diagnostics, Edits, LibrarySummary, Media, PrintJob, PrintersResult, Report,
-  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview,
+  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset,
 } from "./types";
 
 // Wails addresses a bound method by "<go package path>.<type>.<method>".
@@ -130,6 +130,9 @@ export const api = {
 
   getSettings: () => wrap(call<Settings>("GetSettings")),
   /** Changes only the named settings (the backend merges them into its current copy). */
+  enhancementPresets: () => wrap(call<EnhancementPreset[]>("EnhancementPresets")),
+  importEnhancementLUT: (name: string, dataBase64: string) => wrap(call<EnhancementPreset>("ImportEnhancementLUT", name, dataBase64)),
+  removeEnhancementPreset: (id: string) => wrap(call<void>("RemoveEnhancementPreset", id)),
   patchSettings: (p: Partial<Settings>) => wrap(call<{ restartRequired: boolean; settings?: Settings }>("PatchSettings", p)),
   boothReadiness: () => wrap(call<BoothReadiness>("BoothReadiness")),
   recoverShooting: () => wrap(call<void>("RecoverShooting")),

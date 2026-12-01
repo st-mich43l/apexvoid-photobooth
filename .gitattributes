@@ -1,0 +1,3 @@
+# Built-in LUTs are identified by the SHA-256 of their exact bytes (session snapshots, cache keys,
+# grain seeds): never convert their line endings on checkout.
+internal/enhancement/presets/assets/*.cube -text
