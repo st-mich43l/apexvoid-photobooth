@@ -361,9 +361,47 @@ const galleryVi: Record<keyof typeof galleryEn, string> = {
   sdSpoolerNote: "Hiển thị tối đa 50 lệnh gần đây. “Đã in” nghĩa là Windows đã gửi xong lệnh in; điều này không xác nhận ảnh đã ra giấy.",
   sdCopies: "{count} {copyLabel}", sdMediaRange: "Mục {from}–{to}",
 };
-export type TranslationKey = keyof typeof en | keyof typeof enMore | keyof typeof builderEn | keyof typeof galleryEn;
-export const translationDomains = [en, enMore, builderEn, galleryEn] as const;
-export const enAll: Record<TranslationKey, string> = { ...en, ...enMore, ...builderEn, ...galleryEn };
+const enhancementEn = {
+  enhPresetOriginal: "Original", enhPresetOriginalDesc: "No colour grading: photos exactly as captured.",
+  enhPresetSeoulSoft: "Seoul Soft", enhPresetSeoulSoftDesc: "Airy Korean photobooth look: soft highlights, gentle shadows, muted colour, natural skin.",
+  enhPresetStudioClean: "Studio Clean", enhPresetStudioCleanDesc: "Neutral studio portrait: accurate colour, moderate contrast, clean whites.",
+  enhPresetRoseBloom: "Rosé Bloom", enhPresetRoseBloomDesc: "Romantic pastel with soft rose highlights.",
+  enhPresetGoldenFilm: "Golden Film", enhPresetGoldenFilmDesc: "Warm analogue film: golden highlights, softened blacks, fine grain.",
+  enhPresetTokyoCool: "Tokyo Cool", enhPresetTokyoCoolDesc: "Modern editorial: cool shadows, clean whites, muted blues.",
+  enhPresetRetro90s: "Retro 90s", enhPresetRetro90sDesc: "Vintage print: lifted blacks, faded colour, gentle grain.",
+  enhPresetNoirGlam: "Noir Glam", enhPresetNoirGlamDesc: "Luxury black and white: deep blacks, luminous highlights.",
+  enhPresetSignature: "ApexVoid Signature", enhPresetSignatureDesc: "ApexVoid's own look: cinematic contrast, violet shadows, rose accents.",
+  enhSection: "Photo enhancement",
+  enhIntro: "Applies a colour style to the photos of new sessions before they are placed in the frame. Original photos are never changed, and earlier sessions keep their look.",
+  enhEnable: "Enhance the photos of new sessions", enhOffNote: "Off: photos are framed exactly as captured.",
+  enhStyle: "Default style", enhIntensity: "Intensity", enhReset: "Reset to defaults",
+  enhBuiltinGroup: "ApexVoid styles", enhCustomGroup: "Custom styles",
+  enhPreviewBefore: "Original", enhPreviewAfter: "With style", enhPreviewSample: "Sample preview (synthetic test scene)", enhPreviewLatest: "Preview on the latest photo",
+  enhImportLut: "Import .cube LUT…", enhImportHint: "3D .cube LUTs made for normal photos (sRGB), up to 16 MB and 65³ points. LUTs for log video (C-Log, S-Log, V-Log) are refused.",
+  enhImported: "Style “{name}” added", enhRemoveStyle: "Remove this custom style", enhRemoved: "Custom style removed. Sessions that used it keep their look.",
+} as const;
+const enhancementVi: Record<keyof typeof enhancementEn, string> = {
+  enhPresetOriginal: "Nguyên bản", enhPresetOriginalDesc: "Không chỉnh màu: ảnh giữ nguyên như khi chụp.",
+  enhPresetSeoulSoft: "Seoul Soft", enhPresetSeoulSoftDesc: "Phong cách photobooth Hàn Quốc nhẹ nhàng: vùng sáng mềm, vùng tối dịu, màu trầm, da tự nhiên.",
+  enhPresetStudioClean: "Studio Clean", enhPresetStudioCleanDesc: "Chân dung studio trung tính: màu chính xác, tương phản vừa phải, màu trắng sạch.",
+  enhPresetRoseBloom: "Rosé Bloom", enhPresetRoseBloomDesc: "Pastel lãng mạn với vùng sáng hồng nhẹ.",
+  enhPresetGoldenFilm: "Golden Film", enhPresetGoldenFilmDesc: "Phim cổ điển ấm: vùng sáng vàng, màu đen dịu, hạt phim mịn.",
+  enhPresetTokyoCool: "Tokyo Cool", enhPresetTokyoCoolDesc: "Phong cách tạp chí hiện đại: vùng tối lạnh, màu trắng sạch, xanh dịu.",
+  enhPresetRetro90s: "Retro 90s", enhPresetRetro90sDesc: "Ảnh in cổ điển: màu đen nâng nhẹ, màu phai, hạt nhẹ.",
+  enhPresetNoirGlam: "Noir Glam", enhPresetNoirGlamDesc: "Đen trắng sang trọng: màu đen sâu, vùng sáng rực rỡ.",
+  enhPresetSignature: "ApexVoid Signature", enhPresetSignatureDesc: "Phong cách riêng của ApexVoid: tương phản điện ảnh, vùng tối tím, điểm nhấn hồng.",
+  enhSection: "Tăng cường ảnh",
+  enhIntro: "Áp dụng phong cách màu cho ảnh của các phiên mới trước khi ghép vào khung. Ảnh gốc không bao giờ bị thay đổi và các phiên trước giữ nguyên giao diện.",
+  enhEnable: "Tăng cường ảnh cho các phiên mới", enhOffNote: "Tắt: ảnh được ghép vào khung đúng như khi chụp.",
+  enhStyle: "Phong cách mặc định", enhIntensity: "Cường độ", enhReset: "Khôi phục mặc định",
+  enhBuiltinGroup: "Phong cách ApexVoid", enhCustomGroup: "Phong cách tùy chỉnh",
+  enhPreviewBefore: "Ảnh gốc", enhPreviewAfter: "Có phong cách", enhPreviewSample: "Xem trước mẫu (ảnh thử tổng hợp)", enhPreviewLatest: "Xem trước trên ảnh mới nhất",
+  enhImportLut: "Nhập LUT .cube…", enhImportHint: "LUT 3D .cube dành cho ảnh thường (sRGB), tối đa 16 MB và 65³ điểm. LUT cho video log (C-Log, S-Log, V-Log) sẽ bị từ chối.",
+  enhImported: "Đã thêm phong cách “{name}”", enhRemoveStyle: "Xóa phong cách tùy chỉnh này", enhRemoved: "Đã xóa phong cách tùy chỉnh. Các phiên đã dùng phong cách này vẫn giữ nguyên giao diện.",
+};
+export type TranslationKey = keyof typeof en | keyof typeof enMore | keyof typeof builderEn | keyof typeof galleryEn | keyof typeof enhancementEn;
+export const translationDomains = [en, enMore, builderEn, galleryEn, enhancementEn] as const;
+export const enAll: Record<TranslationKey, string> = { ...en, ...enMore, ...builderEn, ...galleryEn, ...enhancementEn };
 const viMore: Record<keyof typeof enMore, string> = {
   studioOperator: "Studio · người vận hành", openBooth: "Mở chế độ buồng chụp", photoSession: "Phiên chụp ảnh", recordVideo: "Quay video",
   libraryTotals: "Tổng quan thư viện", demoSimulated: "Mô phỏng", notConnected: "Chưa kết nối", readyForGuests: "Sẵn sàng đón khách",
@@ -682,6 +720,7 @@ export const vi: Record<TranslationKey, string> = {
   ...viMore,
   ...builderVi,
   ...galleryVi,
+  ...enhancementVi,
 };
 export function translate(language: string | undefined, key: TranslationKey): string {
   return (language === "vi" ? vi[key] : undefined) ?? enAll[key];

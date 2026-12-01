@@ -79,13 +79,20 @@ func bumpShadow(y float64) float64    { return y * (1 - y) * (1 - y) * (1 - y) /
 func bumpHighlight(y float64) float64 { return y * y * y * (1 - y) / 0.10546875 }             // peak 1 at 0.75
 func bumpMid(y float64) float64       { return 4 * y * (1 - y) }                              // peak 1 at 0.5
 
-// ToneChannel is the per-channel tonal stage on encoded values: input white
-// level (soft shoulder), black point, midtones (gamma), contrast, whites, blacks.
-func ToneChannel(e float64, a Adjustments) float64 {
-	if a.WhiteLevel > 0 {
-		top := 1 / (1 - a.WhiteLevel)
-		e = Shoulder(e*top, 0.8, top)
+// WhiteLevel moves the input white point down (brighter whites) per channel
+// with a soft shoulder instead of a hard clip.
+func WhiteLevel(e, level float64) float64 {
+	if level <= 0 {
+		return e
 	}
+	top := 1 / (1 - level)
+	return Shoulder(e*top, 0.8, top)
+}
+
+// ToneCurve is the tonal response of the tone stage: black point, midtones
+// (gamma), contrast, whites and blacks. It is applied with ApplyNorm, so it
+// changes brightness without twisting hue or saturation.
+func ToneCurve(e float64, a Adjustments) float64 {
 	if a.BlackPoint > 0 {
 		e = math.Max(0, (e-a.BlackPoint)/(1-a.BlackPoint))
 	}
@@ -95,6 +102,24 @@ func ToneChannel(e float64, a Adjustments) float64 {
 	e = ContrastCurve(e, a.Contrast)
 	e += 0.12*a.Whites*bumpHighlight(e) + 0.12*a.Blacks*bumpShadow(e)
 	return clamp01(e)
+}
+
+// ApplyNorm applies a monotone tone table to a colour without changing its
+// hue or saturation: the brightest channel follows the table exactly and the
+// others are scaled by the same ratio. A raised table start (lifted blacks) is
+// added to every channel, so lifted blacks stay neutral. Neutral greys get
+// exactly the table value. Applying tone curves to R, G and B separately would
+// instead twist hue and saturation in the shadows, which shows most on darker
+// complexions.
+func ApplyNorm(r, g, b float64, t []float64) (float64, float64, float64) {
+	r, g, b = clamp01(r), clamp01(g), clamp01(b)
+	f0 := t[0]
+	m := max(r, g, b)
+	if m <= 1e-6 {
+		return f0, f0, f0
+	}
+	k := (lookup(t, m) - f0) / m
+	return f0 + r*k, f0 + g*k, f0 + b*k
 }
 
 // ToneLuma maps luma for highlights, shadows and brightness. The caller makes
@@ -131,7 +156,8 @@ func SkinWeight(r, g, b float64) float64 {
 	}
 	c := r - b
 	h := (g - b) / c // 0 = red, 1 = yellow (hue/60° in this sector)
-	return clamp01(1-math.Abs(h-0.42)/0.30) * clamp01(c*5) * clamp01((r-0.15)*4)
+	// thresholds are low enough that deep complexions (r ≈ 0.3) are protected as much as light ones
+	return clamp01(1-math.Abs(h-0.42)/0.36) * clamp01(c*8) * clamp01((r-0.06)*6)
 }
 
 // SaturationVibrance scales chroma around luma. Vibrance acts mostly on muted

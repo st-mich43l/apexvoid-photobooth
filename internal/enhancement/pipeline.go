@@ -14,16 +14,18 @@ import (
 //     photo was decoded; nothing here rotates)
 //  2. exposure and white balance gains in linear light, soft shoulder for
 //     values pushed past white, back to the sRGB encoding
-//  3. per-channel tone: white level, black point, midtones, contrast, whites, blacks
+//  3. tone: white level (per channel, soft shoulder), then black point,
+//     midtones, contrast, whites and blacks as one hue-preserving tone table
 //  4. luminance tone: shadows, highlights, brightness; then fade (matte levels)
 //  5. colour: saturation and vibrance, or the monochrome mix; then split toning
-//  6. tone curves: master, then red / green / blue
+//  6. tone curves: master (hue-preserving), then red / green / blue
 //  7. 3D LUT (trilinear), mixed by its amount
 //  8. intensity blend with the untouched input (encoded space)
 //  9. film grain (luminance), then dithered quantisation to 8 bits
 //
-// Stages 2–3 depend only on one 8-bit channel value and are precomputed into
-// 256-entry tables; curves and luma tone use 4096/1024-entry tables.
+// Stage 2 and the white level depend only on one 8-bit channel value and are
+// precomputed into 256-entry tables; tone, curves and luma use 1024/4096-entry
+// tables.
 
 const (
 	curveSteps = 4096
@@ -32,6 +34,7 @@ const (
 
 type pipeline struct {
 	t1        [3][256]float64
+	tt        []float64 // tone table, nil = identity
 	ty        []float64 // nil = identity
 	fade      bool
 	fadeLo    float64
@@ -44,8 +47,8 @@ type pipeline struct {
 	split     bool
 	sv, hv    [3]float64
 	balance   float64
-	curves    bool
-	ct        [3][]float64
+	mt        []float64    // master curve (hue-preserving), nil = identity
+	ct        [3][]float64 // channel curves, nil = identity
 	lut       *lut.Table
 	lutAmt    float64
 	intensity float64
@@ -62,10 +65,16 @@ func compile(c Config) (*pipeline, error) {
 	for ch := 0; ch < 3; ch++ {
 		for v := 0; v < 256; v++ {
 			x := SRGBToLinear(float64(v)/255) * gains[ch]
-			e := LinearToSRGB(Shoulder(x, 0.75, top))
-			p.t1[ch][v] = ToneChannel(e, a)
+			p.t1[ch][v] = WhiteLevel(LinearToSRGB(Shoulder(x, 0.75, top)), a.WhiteLevel)
 		}
 		monotone(p.t1[ch][:])
+	}
+	if a.BlackPoint != 0 || a.Midtones != 0 || a.Contrast != 0 || a.Whites != 0 || a.Blacks != 0 {
+		p.tt = make([]float64, curveSteps+1)
+		for i := range p.tt {
+			p.tt[i] = ToneCurve(float64(i)/curveSteps, a)
+		}
+		monotone(p.tt)
 	}
 	if a.Shadows != 0 || a.Highlights != 0 || a.Brightness != 0 {
 		p.ty = make([]float64, lumaSteps+1)
@@ -99,27 +108,22 @@ func compile(c Config) (*pipeline, error) {
 	if err != nil {
 		return nil, err
 	}
+	if master != nil {
+		p.mt = make([]float64, curveSteps+1)
+		for i := range p.mt {
+			p.mt[i] = clamp01(master.Eval(float64(i) / curveSteps))
+		}
+		monotone(p.mt)
+	}
 	for ch, pts := range [][]Point{a.Curves.Red, a.Curves.Green, a.Curves.Blue} {
 		cc, err := NewCurve(pts, false)
 		if err != nil {
 			return nil, err
 		}
-		if master == nil && cc == nil {
-			continue
-		}
-		p.curves = true
-		p.ct[ch] = make([]float64, curveSteps+1)
-		for i := range p.ct[ch] {
-			p.ct[ch][i] = clamp01(cc.Eval(master.Eval(float64(i) / curveSteps)))
-		}
-	}
-	if p.curves { // a channel without its own curve still gets the master
-		for ch := range p.ct {
-			if p.ct[ch] == nil {
-				p.ct[ch] = make([]float64, curveSteps+1)
-				for i := range p.ct[ch] {
-					p.ct[ch][i] = clamp01(master.Eval(float64(i) / curveSteps))
-				}
+		if cc != nil {
+			p.ct[ch] = make([]float64, curveSteps+1)
+			for i := range p.ct[ch] {
+				p.ct[ch][i] = clamp01(cc.Eval(float64(i) / curveSteps))
 			}
 		}
 	}
@@ -166,6 +170,9 @@ func lookup(t []float64, v float64) float64 {
 func (p *pipeline) pixel(r8, g8, b8 uint8, x, y int, cell float64) (uint8, uint8, uint8) {
 	or, og, ob := float64(r8)/255, float64(g8)/255, float64(b8)/255
 	r, g, b := p.t1[0][r8], p.t1[1][g8], p.t1[2][b8]
+	if p.tt != nil {
+		r, g, b = ApplyNorm(r, g, b, p.tt)
+	}
 	if p.ty != nil {
 		l := Luma(r, g, b)
 		r, g, b = ApplyLuma(r, g, b, l, lookup(p.ty, l))
@@ -183,13 +190,22 @@ func (p *pipeline) pixel(r8, g8, b8 uint8, x, y int, cell float64) (uint8, uint8
 	if p.split {
 		l := clamp01(Luma(r, g, b))
 		ws, wh := SplitWeights(l, p.balance)
-		k := 1 - 0.5*SkinWeight(r, g, b)
+		k := 1 - 0.85*SkinWeight(r, g, b)
 		r += (ws*p.sv[0] + wh*p.hv[0]) * k
 		g += (ws*p.sv[1] + wh*p.hv[1]) * k
 		b += (ws*p.sv[2] + wh*p.hv[2]) * k
 	}
-	if p.curves {
-		r, g, b = lookup(p.ct[0], r), lookup(p.ct[1], g), lookup(p.ct[2], b)
+	if p.mt != nil {
+		r, g, b = ApplyNorm(r, g, b, p.mt)
+	}
+	if p.ct[0] != nil {
+		r = lookup(p.ct[0], r)
+	}
+	if p.ct[1] != nil {
+		g = lookup(p.ct[1], g)
+	}
+	if p.ct[2] != nil {
+		b = lookup(p.ct[2], b)
 	}
 	if p.lut != nil {
 		lr, lg, lb := p.lut.Sample(float32(clamp01(r)), float32(clamp01(g)), float32(clamp01(b)))
