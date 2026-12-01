@@ -94,7 +94,8 @@ type Media struct {
 	VariantID         string `json:"variantId"`
 	FrameRev          int    `json:"frameRev"`
 	FrameDir          string `json:"frameDir"`
-	PreviewDurationMs int64  `json:"-"` // transient instrumentation, never persisted or sent to the frontend
+	Enhancement       string `json:"enhancement"` // composed images: the enhancement applied (JSON, "" = none)
+	PreviewDurationMs int64  `json:"-"`           // transient instrumentation, never persisted or sent to the frontend
 }
 
 // Store is the session/media repository.
@@ -258,12 +259,12 @@ func writeDerived(img image.Image, prevAbs, thumbAbs string) error {
 	return storage.WriteReplace(thumbAbs, th)
 }
 
-const mediaCols = `id,session_id,kind,slot,rel_path,thumb_rel,preview_rel,edited_rel,edits_json,width,height,size_bytes,sha256,duration_ms,simulated,source,status,captured_at,frame_id,frame_name,variant_id,frame_rev,frame_dir`
+const mediaCols = `id,session_id,kind,slot,rel_path,thumb_rel,preview_rel,edited_rel,edits_json,width,height,size_bytes,sha256,duration_ms,simulated,source,status,captured_at,frame_id,frame_name,variant_id,frame_rev,frame_dir,enhancement`
 
 func (s *Store) insertMedia(m Media) error {
-	_, err := s.db.Exec(`INSERT INTO media(`+mediaCols+`,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err := s.db.Exec(`INSERT INTO media(`+mediaCols+`,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		m.ID, m.SessionID, m.Kind, m.Slot, m.RelPath, m.ThumbRel, m.PreviewRel, m.EditedRel, m.Edits, m.Width, m.Height, m.SizeBytes,
-		m.SHA256, m.DurationMs, b2i(m.Simulated), m.Source, m.Status, m.CapturedAt, m.FrameID, m.FrameName, m.VariantID, m.FrameRev, m.FrameDir, s.ts())
+		m.SHA256, m.DurationMs, b2i(m.Simulated), m.Source, m.Status, m.CapturedAt, m.FrameID, m.FrameName, m.VariantID, m.FrameRev, m.FrameDir, m.Enhancement, s.ts())
 	return err
 }
 
@@ -274,7 +275,7 @@ func scanMedia(r scanner) (Media, error) {
 	var sim int
 	err := r.Scan(&m.ID, &m.SessionID, &m.Kind, &m.Slot, &m.RelPath, &m.ThumbRel, &m.PreviewRel, &m.EditedRel, &m.Edits,
 		&m.Width, &m.Height, &m.SizeBytes, &m.SHA256, &m.DurationMs, &sim, &m.Source, &m.Status, &m.CapturedAt,
-		&m.FrameID, &m.FrameName, &m.VariantID, &m.FrameRev, &m.FrameDir)
+		&m.FrameID, &m.FrameName, &m.VariantID, &m.FrameRev, &m.FrameDir, &m.Enhancement)
 	m.Simulated = sim != 0
 	return m, err
 }
@@ -578,6 +579,29 @@ func (s *Store) SetFrame(sessionID string, f FrameRef) error {
 
 // AddFrameExport is AddExport that also records which frame produced the image.
 func (s *Store) AddFrameExport(sessionID, kind, name string, data []byte, w, h int, f FrameRef) (Media, error) {
+	return s.AddComposition(sessionID, kind, name, data, w, h, f, "")
+}
+
+// SetEnhancement freezes the enhancement snapshot (JSON) of a session that is still being shot.
+func (s *Store) SetEnhancement(sessionID, snapshot string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.checkWritableSession(sessionID); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`UPDATE sessions SET enhancement=? WHERE id=?`, snapshot, sessionID)
+	return err
+}
+
+// Enhancement returns a session's enhancement snapshot ("" for sessions made before PE-1 or without one).
+func (s *Store) Enhancement(sessionID string) (string, error) {
+	var v string
+	err := s.db.QueryRow(`SELECT enhancement FROM sessions WHERE id=?`, sessionID).Scan(&v)
+	return v, err
+}
+
+// AddComposition stores a composed image with the frame and the enhancement (JSON) that produced it.
+func (s *Store) AddComposition(sessionID, kind, name string, data []byte, w, h int, f FrameRef, enhancement string) (Media, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.checkWritableSession(sessionID); err != nil {
@@ -590,7 +614,7 @@ func (s *Store) AddFrameExport(sessionID, kind, name string, data []byte, w, h i
 		return Media{}, err
 	}
 	m := Media{ID: id, SessionID: sessionID, Kind: kind, Width: w, Height: h, SizeBytes: int64(len(data)), Status: MediaActive, CapturedAt: s.ts(), Source: "composed",
-		FrameID: f.ID, FrameName: f.Name, VariantID: f.Variant, FrameRev: f.Revision, FrameDir: f.Dir}
+		FrameID: f.ID, FrameName: f.Name, VariantID: f.Variant, FrameRev: f.Revision, FrameDir: f.Dir, Enhancement: enhancement}
 	sum := sha256.Sum256(data)
 	m.SHA256 = hex.EncodeToString(sum[:])
 	m.RelPath, _ = l.Rel(abs)
@@ -984,4 +1008,10 @@ func (s *Store) Verify(deep bool) (Report, error) {
 		}
 	}
 	return rep, nil
+}
+
+// LatestPhoto returns the most recently captured active photograph in the
+// library (sql.ErrNoRows when there is none).
+func (s *Store) LatestPhoto() (Media, error) {
+	return scanMedia(s.db.QueryRow(`SELECT ` + mediaCols + ` FROM media WHERE kind='photo' AND status='active' ORDER BY captured_at DESC,id DESC LIMIT 1`))
 }

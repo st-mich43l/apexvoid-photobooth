@@ -552,10 +552,10 @@ func TestDatabaseUpgradesFromVersion1(t *testing.T) {
 		}
 	}
 	_, _ = db.Exec(`DROP TABLE print_jobs`)
-	for _, c := range []string{"frame_id", "frame_name", "variant_id", "frame_rev", "caption", "frame_dir"} { // undo the v3 columns
+	for _, c := range []string{"frame_id", "frame_name", "variant_id", "frame_rev", "caption", "frame_dir", "enhancement"} { // undo the v3 and v6 columns
 		_, _ = db.Exec(`ALTER TABLE sessions DROP COLUMN ` + c)
 	}
-	for _, c := range []string{"frame_id", "frame_name", "variant_id", "frame_rev", "frame_dir"} {
+	for _, c := range []string{"frame_id", "frame_name", "variant_id", "frame_rev", "frame_dir", "enhancement"} {
 		_, _ = db.Exec(`ALTER TABLE media DROP COLUMN ` + c)
 	}
 	_, _ = db.Exec(`PRAGMA user_version=1`)

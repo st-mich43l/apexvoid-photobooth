@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sync"
 
@@ -33,6 +35,39 @@ type CameraMode struct {
 	Height int    `json:"height"`
 	FPS    int    `json:"fps"`
 	Format string `json:"format"`
+}
+
+// Enhancement is the photo-enhancement configuration (PE-1). Each new session
+// snapshots it when the session starts; changing it never alters existing
+// sessions.
+type Enhancement struct {
+	Enabled          bool    `json:"enabled"`
+	DefaultPresetID  string  `json:"defaultPresetId"`
+	DefaultIntensity float64 `json:"defaultIntensity"` // 0..1
+	// AllowGuestSelection is reserved for the guest style picker (a later phase);
+	// PE-1 stores it but never shows guests a choice.
+	AllowGuestSelection bool `json:"allowGuestSelection"`
+}
+
+// Enhancement defaults: off, so existing installations keep their look.
+const (
+	DefaultEnhancementPreset    = "seoul-soft"
+	DefaultEnhancementIntensity = 0.8
+)
+
+var presetIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+// normalize repairs instead of rejecting: an unusable value must never make the
+// whole settings file be set aside. Whether the style still exists is checked
+// when a session starts (an unavailable style falls back to Original).
+func (e *Enhancement) normalize() {
+	if !presetIDRe.MatchString(e.DefaultPresetID) {
+		e.DefaultPresetID = DefaultEnhancementPreset
+	}
+	if math.IsNaN(e.DefaultIntensity) || math.IsInf(e.DefaultIntensity, 0) {
+		e.DefaultIntensity = DefaultEnhancementIntensity
+	}
+	e.DefaultIntensity = math.Max(0, math.Min(1, e.DefaultIntensity))
 }
 
 // Settings is the persisted configuration.
@@ -65,9 +100,10 @@ type Settings struct {
 	// CameraModes remembers the chosen resolution/fps per camera source id.
 	CameraModes map[string]CameraMode `json:"cameraModes"`
 	// KioskPin is "pbkdf2$iterations$salt$hash" ("" = kiosk protection off). It is never sent to the UI.
-	KioskPin    string `json:"kioskPin"`
-	KioskPinSet bool   `json:"kioskPinSet"` // computed for the UI; ignored when saving
-	Video       Video  `json:"video"`
+	KioskPin    string      `json:"kioskPin"`
+	KioskPinSet bool        `json:"kioskPinSet"` // computed for the UI; ignored when saving
+	Video       Video       `json:"video"`
+	Enhancement Enhancement `json:"enhancement"`
 }
 
 // Default returns factory settings.
@@ -75,7 +111,8 @@ func Default() Settings {
 	return Settings{
 		Language: "en", GuestLanguage: "en", CountdownSeconds: 3, Shots: 8, ShotsConfigured: true, TemplateID: "plain.strip4", OutputDPI: 300, AutoReconnect: true,
 		PrintOrientation: "auto", PrintFit: "fit", PrintCopies: 1, PrintTwoUp: "auto",
-		Video: Video{Width: 1280, Height: 720, FPS: 30, MaxSeconds: 30},
+		Video:       Video{Width: 1280, Height: 720, FPS: 30, MaxSeconds: 30},
+		Enhancement: Enhancement{DefaultPresetID: DefaultEnhancementPreset, DefaultIntensity: DefaultEnhancementIntensity},
 	}
 }
 
@@ -140,6 +177,7 @@ func (s *Settings) Validate() error {
 			return fmt.Errorf("invalid capture mode for camera %q", id)
 		}
 	}
+	s.Enhancement.normalize()
 	if s.MediaDir != "" && !filepath.IsAbs(s.MediaDir) {
 		return errors.New("media folder must be an absolute path")
 	}

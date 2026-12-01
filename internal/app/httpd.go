@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -42,6 +43,7 @@ func startMediaServer(s *Service) (*mediaServer, error) {
 	mux.HandleFunc("/snapshot.jpg", m.auth(m.snapshot))
 	mux.HandleFunc("/media/", m.auth(m.file))
 	mux.HandleFunc("/frame/", m.auth(m.frame))
+	mux.HandleFunc("/enhance/preview", m.auth(m.enhancePreview))
 	m.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = m.srv.Serve(ln) }()
 	return m, nil
@@ -233,6 +235,23 @@ func (m *mediaServer) frame(w http.ResponseWriter, r *http.Request) {
 		variant = ""
 	}
 	b, err := m.s.frameJPEG(parts[0], variant, r.URL.Query().Get("caption"), atoi(r.URL.Query().Get("w"), 300))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	_, _ = w.Write(b)
+}
+
+// enhancePreview serves /enhance/preview?preset=…&intensity=0..1&w=…&src=sample|latest|<mediaID>.
+func (m *mediaServer) enhancePreview(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	intensity, err := strconv.ParseFloat(q.Get("intensity"), 64)
+	if err != nil {
+		intensity = 1
+	}
+	b, err := m.s.enhancementPreview(r.Context(), q.Get("src"), q.Get("preset"), intensity, atoi(q.Get("w"), 640))
 	if err != nil {
 		http.NotFound(w, r)
 		return

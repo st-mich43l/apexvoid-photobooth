@@ -161,3 +161,54 @@ func TestGuestLanguageDefaultsAndPersistence(t *testing.T) {
 		t.Fatal("unsupported guest language accepted")
 	}
 }
+
+// A settings file written before PE-1 has no "enhancement" object: enhancement
+// stays off and every other value survives.
+func TestEnhancementSettingsMigrateSafely(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "settings.json")
+	old := `{"language":"vi","countdownSeconds":5,"shots":6,"shotsConfigured":true,"outputDpi":600,"printCopies":2,
+		"video":{"width":1280,"height":720,"fps":30,"maxSeconds":30}}`
+	if err := os.WriteFile(p, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := m.Get()
+	if s.Language != "vi" || s.CountdownSeconds != 5 || s.OutputDPI != 600 || s.PrintCopies != 2 {
+		t.Fatalf("existing settings lost: %+v", s)
+	}
+	if s.Enhancement.Enabled || s.Enhancement.DefaultPresetID != "seoul-soft" || s.Enhancement.DefaultIntensity != 0.8 || s.Enhancement.AllowGuestSelection {
+		t.Fatalf("enhancement must default to off / seoul-soft / 0.8: %+v", s.Enhancement)
+	}
+	// unusable values are repaired, never a reason to set the whole file aside
+	bad := `{"enhancement":{"enabled":true,"defaultPresetId":"../../evil","defaultIntensity":7},
+		"video":{"width":1280,"height":720,"fps":30,"maxSeconds":30}}`
+	_ = os.WriteFile(p, []byte(bad), 0o600)
+	m, _ = Load(p)
+	e := m.Get().Enhancement
+	if !e.Enabled || e.DefaultPresetID != "seoul-soft" || e.DefaultIntensity != 1 {
+		t.Fatalf("repaired enhancement: %+v", e)
+	}
+	if _, err := os.Stat(p + ".corrupt"); err == nil {
+		t.Fatal("an odd enhancement value must not make the settings file be set aside")
+	}
+	// a partial object keeps the defaults of the missing fields
+	_ = os.WriteFile(p, []byte(`{"enhancement":{"enabled":true},"video":{"width":1280,"height":720,"fps":30,"maxSeconds":30}}`), 0o600)
+	m, _ = Load(p)
+	if e := m.Get().Enhancement; !e.Enabled || e.DefaultPresetID != "seoul-soft" || e.DefaultIntensity != 0.8 {
+		t.Fatalf("partial enhancement object: %+v", e)
+	}
+	// and it round-trips
+	s = m.Get()
+	s.Enhancement = Enhancement{Enabled: true, DefaultPresetID: "noir-glam", DefaultIntensity: 0.55}
+	if err := m.Save(s); err != nil {
+		t.Fatal(err)
+	}
+	m2, _ := Load(p)
+	if m2.Get().Enhancement != s.Enhancement {
+		t.Fatalf("round trip: %+v", m2.Get().Enhancement)
+	}
+}
