@@ -50,6 +50,14 @@ export interface Settings {
   enableMock: boolean; ffmpegPath: string; canonSdkDir: string; printerName: string; printPaper: string; printOrientation?: string; printFit?: string; printCopies?: number; printTwoUp?: string; video: VideoSettings;
   kioskPinSet: boolean; // the PIN record itself never reaches the UI
   photoCamera: Preferred; videoCamera: Preferred; cameraModes: Record<string, SavedMode> | null;
+  enhancement?: EnhancementSettings;
+}
+
+/** Photo enhancement (PE-1). Each new session snapshots it; existing sessions never change. */
+export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; allowGuestSelection: boolean }
+export interface EnhancementPreset {
+  id: string; version: number; nameKey?: string; descriptionKey?: string; name?: string; category: string; builtin: boolean;
+  defaultIntensity: number; colorProfile: string; lut?: { sha256: string; title?: string; size?: number; amount: number } | null;
 }
 
 export interface LibrarySummary {

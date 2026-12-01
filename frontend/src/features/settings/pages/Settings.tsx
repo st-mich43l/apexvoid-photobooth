@@ -6,6 +6,7 @@ import { useApp } from "../../../app/state";
 import { Badge, Confirm, ErrorNote, LocalizedDiagnostic, useAction } from "../../../shared/ui";
 import { bytes } from "../../../shared/format";
 import { MigrationDialog } from "../MigrationDialog";
+import { EnhancementSection } from "../EnhancementSection";
 import type { Report, Settings as S } from "../../../shared/types";
 
 export function SettingsPage() {
@@ -66,6 +67,8 @@ export function SettingsPage() {
           <label className="check"><input type="checkbox" checked={draft.autoReconnect} onChange={(e) => set("autoReconnect", e.target.checked)} /> {t("autoReconnect")}</label>
         </div>
       </section>
+
+      <EnhancementSection value={draft.enhancement} onChange={(e) => set("enhancement", e)} />
 
       <section className="card"><h3>{translate(settings?.language, "mediaLibrary")}</h3>
         <p className="big-line path">{location.path}</p>
