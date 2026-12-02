@@ -82,14 +82,18 @@ Apache-2.0 and is vendored under `internal/enhancement/vision/vendor/` with
 the original license headers. The codebase now contains the CGO-free C API
 binding, checksum-checked asset extraction path, and a Windows CI script to
 build the custom-op DLL with `/MT`, inspect DLL dependencies, and run the
-pinned segmentation model. The segmentation runtime and standalone package
-passed the Windows CI checks on runs 46835056768 and 46835558180. Those runs
-predate the detector addition and do not prove detector operation. CI also
-invokes `--skin-runtime-selftest` from the built portable
-executable after clearing the user's runtime cache, exercising embedded asset
-extraction and inference without adjacent developer DLLs. Both checks use a
-deterministic synthetic tensor and prove packaging/inference only, not image
-quality.
+pinned models. Windows CI run
+[46842633178](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46842633178)
+passed model and custom-op hash verification, Windows portable-package tests,
+actual CPU inference for both models, the single-file Windows build, and a
+fresh-cache self-test from that executable without adjacent developer DLLs. It
+checked the segmenter output size (393,216 values) and detector output size
+(15,232 values). The standalone synthetic-input self-test measured segmenter
+initialization at 1,046 ms, cold inference at 288 ms, and warm inference at
+285 ms on a GitHub-hosted Windows Server 2025 runner. Those timings are not
+target-hardware benchmarks. Synthetic inputs establish runtime loading,
+packaging, and tensor contracts only; they do not establish real-photo face
+detection or image quality.
 
 The segmentation model must also be checked for custom operators. Google
 MediaPipe models can use `Convolution2DTransposeBias`; the candidate bundled
@@ -106,9 +110,10 @@ but no photographic mask has passed visual review.
 
 Remaining proof before production PE-2:
 
-- Run Windows x64 CPU runtime verification for both models, including output
-  tensor shapes, checksums, notices, DLL dependencies, and standalone first-run
-  extraction. The segmenter has passed; detector verification has not run yet.
+- Repeat Windows x64 CPU runtime verification as the runtime or models change,
+  including output tensor shapes, checksums, notices, DLL dependencies, and
+  standalone first-run extraction. Run 46842633178 passed this gate for the
+  currently pinned assets.
 - Review real face detections, landmarks, segmentation masks, and retouched
   output. Synthetic input validates execution only, not face detection quality.
 - Acquire and review licensed real portrait fixtures spanning individuals,

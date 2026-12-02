@@ -11,9 +11,9 @@ generated test scenes do not meet the visual acceptance criteria.
 
 | Check | Result | What it establishes |
 | --- | --- | --- |
-| Windows x64 LiteRT segmenter inference, CI run 46835056768 | Passed | Pinned segmentation model executes in the CGO-free Windows runtime. Synthetic tensor only. |
-| Standalone portable extraction and segmenter inference, CI run 46835056768 | Passed | Embedded runtime/model can be extracted and loaded by the one-file executable. Synthetic tensor only. |
-| Windows x64 detector inference | Not run | The BlazeFace runtime integration was added after those runs. |
+| Windows x64 LiteRT segmenter and detector inference, CI run 46842633178 | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. Synthetic tensors only. |
+| Standalone one-file extraction and inference, CI run 46842633178 | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. Synthetic tensors only. |
+| GitHub-hosted Windows synthetic segmenter timing, CI run 46842633178 | Init 1,046 ms; cold 288 ms; warm 285 ms | Segmenter only; hosted runner, not the N100 target; not a photo-processing benchmark. |
 | Real portrait detection and mask review | Not run | No photographic quality conclusion is supported. |
 | Processing at 640×480, 1920×1080, and 6000×4000 | Not measured | Performance targets remain unverified. |
 | Target device, cold/warm latency, p50/p95, memory, CPU | Not measured | No deployment performance claim is made. |
