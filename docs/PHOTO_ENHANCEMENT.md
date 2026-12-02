@@ -368,8 +368,9 @@ sheets.
 
 PE-2 is in development on a draft feature branch. It adds independent beauty
 profiles, local vision runtime packaging, session snapshots, preview and final
-composition hooks. It has not passed real-portrait quality review or detector
-inference on Windows and is not release-ready. See
+composition hooks. Windows CI has passed bundled detector and segmenter
+inference on two licensed photos, but masks and retouched results have not
+passed visual quality review. PE-2 is not release-ready. See
 [skin enhancement](SKIN_ENHANCEMENT.md), [model provenance](SKIN_ENHANCEMENT_MODELS.md),
 and [quality evidence](SKIN_ENHANCEMENT_BENCHMARKS.md). PE-1 remains the only
 production-supported enhancement path until those gates pass.

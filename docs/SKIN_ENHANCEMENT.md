@@ -4,10 +4,10 @@
 
 This feature is being implemented on `feat/pe2-intelligent-skin-enhancement`.
 It is not release-ready. The UI, settings, session snapshot, preview, and final
-composition paths now carry an independent skin profile. The Windows inference
-runtime has a pinned segmentation model; the detector and combined analyzer are
-new and have not yet passed Windows inference. No licensed portrait set has
-been reviewed, so this document makes no professional-quality claim.
+composition paths now carry an independent skin profile. The bundled Windows
+runtime, detector, segmenter, and combined analyzer passed CI inference on two
+licensed real-photo fixtures. No masks or retouched results have been visually
+reviewed, so this document makes no professional-quality claim.
 
 ## Processing path
 
@@ -68,7 +68,9 @@ See [model/runtime provenance](SKIN_ENHANCEMENT_MODELS.md).
 
 ## Remaining acceptance work
 
-- Pass actual BlazeFace and segmenter inference in the Windows portable build.
+- Expand real-photo detector and segmenter coverage beyond the two current CI
+  fixtures; the existing pass proves inference and nonempty masks, not mask
+  accuracy.
 - Review licensed real portraits and mask diagnostics across faces, groups,
   complexions, lighting, face sizes, glasses, facial hair, and occlusions.
 - Improve feature protection, edge-aware smoothing, texture restoration,
