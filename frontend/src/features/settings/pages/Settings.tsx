@@ -7,7 +7,8 @@ import { Badge, Confirm, ErrorNote, LocalizedDiagnostic, useAction } from "../..
 import { bytes } from "../../../shared/format";
 import { MigrationDialog } from "../MigrationDialog";
 import { EnhancementSection } from "../EnhancementSection";
-import type { Report, Settings as S } from "../../../shared/types";
+import type { Report, Settings as S, SettingsPatch } from "../../../shared/types";
+import { enhancementOf } from "../../enhancement/presets";
 
 export function SettingsPage() {
   const { settings, setSettings, toast, bumpLibrary, location } = useApp();
@@ -154,7 +155,12 @@ export function SettingsPage() {
           // only what this page changed is sent; the backend merges it into its current settings
           const changed: Record<string, unknown> = {};
           for (const k of Object.keys(draft) as (keyof S)[]) if (JSON.stringify(draft[k]) !== JSON.stringify(settings[k])) changed[k as string] = draft[k];
-          const r = await api.patchSettings(changed as Partial<S>);
+          // enhancement: only the fields this page edited, so a Studio change made meanwhile is not rolled back
+          if (changed.enhancement) {
+            const was = enhancementOf(settings) as unknown as Record<string, unknown>, now = changed.enhancement as Record<string, unknown>;
+            changed.enhancement = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k])));
+          }
+          const r = await api.patchSettings(changed as SettingsPatch);
           if (r.settings) { setSettings(r.settings); setDraft(r.settings); }
           toast(r.restartRequired ? t("saveRestartFolder") : t("settingsSaved"));
         })}>{translate(settings?.language, "saveSettings")}</button>

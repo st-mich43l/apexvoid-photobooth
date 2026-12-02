@@ -69,7 +69,7 @@ describe("Settings: photo enhancement", () => {
     expect(screen.getByText(/Off: photos are framed exactly as captured/)).toBeTruthy();
     fireEvent.click(enable);
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { enabled: true, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false } }));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { enabled: true } }));
   });
 
   it("lists translated built-in styles and custom names, and choosing a style takes its default intensity", async () => {

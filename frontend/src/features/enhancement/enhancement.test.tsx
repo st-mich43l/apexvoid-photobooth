@@ -64,7 +64,15 @@ describe("Studio panel", () => {
     expect(within(card).getByText("Off: photos are used exactly as captured.")).toBeTruthy();
     expect(card.getAttribute("data-view")).toBe("info");
     fireEvent.click(within(card).getByRole("switch"));
-    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { enabled: true, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false } }));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { enabled: true } }));
+  });
+
+  it("sends only the field that changed, so quick successive changes cannot undo each other", async () => {
+    render(<EnhancementPanel go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Choose style…" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Noir Glam/ }));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { defaultPresetId: "noir-glam" } }));
+    expect(Object.keys((h.api.patchSettings.mock.calls[0][0] as { enhancement: object }).enhancement)).toEqual(["defaultPresetId"]);
   });
 
   it("saves the intensity when the slider is released, not on every step", async () => {
@@ -75,7 +83,7 @@ describe("Studio panel", () => {
     expect(h.api.patchSettings).not.toHaveBeenCalled();
     fireEvent.keyUp(slider);
     await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledTimes(1));
-    expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: expect.objectContaining({ defaultIntensity: 0.6 }) });
+    expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { defaultIntensity: 0.6 } });
   });
 
   it("chooses a style visually: every built-in and custom style is a tile, selection is saved", async () => {
@@ -90,7 +98,7 @@ describe("Studio panel", () => {
     expect(urls.map((u) => new URL(u).searchParams.get("preset"))).toEqual(["original", "seoul-soft", "noir-glam", "lut-abc"]);
     expect(new Set(urls.map((u) => new URL(u).searchParams.get("src"))).size).toBe(1);
     fireEvent.click(tiles[2]);
-    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: expect.objectContaining({ defaultPresetId: "noir-glam" }) }));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { defaultPresetId: "noir-glam" } }));
   });
 
   it("links to the advanced settings", async () => {

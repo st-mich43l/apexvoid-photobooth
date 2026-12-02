@@ -55,6 +55,8 @@ export interface Settings {
 
 /** Photo enhancement (PE-1). Each new session snapshots it; existing sessions never change. */
 export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; allowGuestSelection: boolean }
+/** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */
+export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<EnhancementSettings> };
 export interface EnhancementPreset {
   id: string; version: number; nameKey?: string; descriptionKey?: string; name?: string; category: string; builtin: boolean;
   defaultIntensity: number; colorProfile: string; lut?: { sha256: string; title?: string; size?: number; amount: number } | null;

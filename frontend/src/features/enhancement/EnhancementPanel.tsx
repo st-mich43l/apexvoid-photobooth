@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp, useT } from "../../app/state";
 import { ErrorNote } from "../../shared/ui";
 import { Fact, PrepCard, StateBlock } from "../studio/operator/parts";
@@ -21,9 +21,16 @@ export function EnhancementPanel({ go }: { go: (page: string) => void }) {
   const e = enhancementOf(settings);
   const active = activeStyle(settings, presets, state === "ready");
   const [percent, setPercent] = useState(active.percent);
-  useEffect(() => { setPercent(active.percent); }, [active.percent]);
-  const save = (next: Partial<EnhancementSettings>) => patch({ enhancement: { ...e, ...next } }, t("enhSaved"));
-  const commitPercent = () => { if (percent !== active.percent) void save({ defaultIntensity: percent / 100 }); };
+  const lastSent = useRef<number | null>(null);
+  useEffect(() => { setPercent(active.percent); lastSent.current = null; }, [active.percent]);
+  // only the changed field is sent: the backend merges it into its current values, so quick successive changes cannot undo each other
+  const save = (next: Partial<EnhancementSettings>) => patch({ enhancement: next }, t("enhSaved"));
+  const commitPercent = () => {
+    // keyup, pointer-up and blur can all follow one change: send each value once
+    if (percent === active.percent || lastSent.current === percent) return;
+    lastSent.current = percent;
+    void save({ defaultIntensity: percent / 100 });
+  };
   const name = active.preset ? presetName(active.preset, language) : e.defaultPresetId;
   const view = state === "error" || (e.enabled && active.unavailable) ? "warning" : e.enabled ? "ready" : "info";
   const choose = (p: EnhancementPreset) => { if (p.id !== e.defaultPresetId) void save({ defaultPresetId: p.id }); };
