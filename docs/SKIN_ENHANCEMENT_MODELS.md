@@ -77,7 +77,11 @@ binding, checksum-checked asset extraction path, and a Windows CI script to
 build the custom-op DLL with `/MT`, inspect DLL dependencies, and run the
 pinned segmentation model. The runtime proof is not passed until that workflow
 succeeds on Windows and records its measured initialization and inference
-times.
+times. CI also invokes `--skin-runtime-selftest` from the built portable
+executable after clearing the user's runtime cache, exercising embedded asset
+extraction and inference without adjacent developer DLLs. Both checks use a
+deterministic synthetic tensor and prove packaging/inference only, not image
+quality.
 
 The segmentation model must also be checked for custom operators. Google
 MediaPipe models can use `Convolution2DTransposeBias`; the candidate bundled

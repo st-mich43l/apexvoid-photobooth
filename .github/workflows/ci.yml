@@ -138,6 +138,19 @@ jobs:
             -ldflags "-H windowsgui -s -w -X main.version=${app_version}+${GITHUB_SHA::7}" \
             -o dist/ApexVoidPhotobooth.exe ./cmd/photobooth
           ls -l dist
+      - name: Inference from the standalone executable (fresh runtime cache)
+        shell: pwsh
+        run: |
+          Remove-Item "$env:LOCALAPPDATA\ApexVoidPhotobooth\skin-runtime" -Recurse -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath dist\ApexVoidPhotobooth.exe -ArgumentList '--skin-runtime-selftest', "$PWD\skin-runtime-selftest.json" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path skin-runtime-selftest.json)) {
+            Get-Content skin-runtime-selftest.json -ErrorAction SilentlyContinue
+            throw "standalone skin model inference failed (exit $($p.ExitCode))"
+          }
+          $r = Get-Content skin-runtime-selftest.json -Raw | ConvertFrom-Json
+          if (-not $r.ok -or -not $r.syntheticInput -or $r.outputValues -ne 393216) { throw "invalid standalone inference report: $($r | ConvertTo-Json)" }
+          Write-Host "Standalone model: $($r.model); init $($r.initializationMs) ms; cold $($r.inferenceColdMs) ms; warm $($r.inferenceWarmMs) ms"
+          "Standalone PE-2 runtime: init $($r.initializationMs) ms; cold inference $($r.inferenceColdMs) ms; warm inference $($r.inferenceWarmMs) ms (synthetic input; not photo-quality evidence)." >> $env:GITHUB_STEP_SUMMARY
       - name: Self-test (start-up, SQLite, loopback server, simulated session; no window, no network, no ffmpeg beside the app)
         shell: pwsh
         run: |
