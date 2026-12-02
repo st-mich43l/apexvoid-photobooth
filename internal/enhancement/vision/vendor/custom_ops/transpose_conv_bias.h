@@ -23,7 +23,7 @@
 // Platform-specific TFLite header includes
 #if defined(TFLITE_USE_LOCAL_HEADERS)
 #include "../tensorflow_lite/common.h"
-#include "../tensorflow_lite/c_api.h"
+#include "../tensorflow_lite/builtin_ops.h"
 #elif (defined(__APPLE__) && TARGET_OS_IOS) || defined(TFLITE_USE_FRAMEWORK_HEADERS)
 // iOS: Use framework headers from CocoaPods
 #include <TensorFlowLiteC/TensorFlowLiteC.h>
