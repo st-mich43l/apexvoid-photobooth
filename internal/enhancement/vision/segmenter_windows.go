@@ -18,12 +18,8 @@ import (
 )
 
 const (
-	segmenterWidth   = 256
-	segmenterHeight  = 256
-	segmenterInputN  = segmenterWidth * segmenterHeight * 3
-	segmenterOutputN = segmenterWidth * segmenterHeight * 6
-	tfLiteOK         = 0
-	tfLiteFloat32    = 1
+	tfLiteOK      = 0
+	tfLiteFloat32 = 1
 )
 
 type segmenterAPI struct {
@@ -247,7 +243,7 @@ func (s *Segmenter) Run(ctx context.Context, input []float32) ([]float32, error)
 		return nil, fmt.Errorf("vision: output tensor copy failed (status %d)", st)
 	}
 	for i, v := range mask {
-		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1000 {
+		if !validScore(float64(v)) {
 			return nil, fmt.Errorf("vision: invalid model score at output %d", i)
 		}
 	}

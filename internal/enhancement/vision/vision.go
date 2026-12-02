@@ -8,6 +8,14 @@ import (
 	"image"
 )
 
+const (
+	segmenterWidth   = 256
+	segmenterHeight  = 256
+	segmenterClasses = 6
+	segmenterInputN  = segmenterWidth * segmenterHeight * 3
+	segmenterOutputN = segmenterWidth * segmenterHeight * segmenterClasses
+)
+
 var ErrUnavailable = errors.New("skin analysis runtime is unavailable")
 
 // State is the operator-visible availability of the local inference runtime.
