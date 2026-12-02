@@ -51,12 +51,15 @@ The second fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The first
 checks a real portrait. CI run
 [46850015868](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46850015868)
-passed both inferences using the bundled Windows models: portrait 1304×1692,
-one face, 145,411 nonzero mask pixels; composite 2015×1035, two faces, 457,162
-nonzero mask pixels. These tests provide real-image inference evidence, not
-ground-truth mask accuracy, demographic coverage, retouch quality, subject
-release evidence, or a professional-photo quality claim. Visual evaluation
-still requires a broader consented/licensed suite and a reviewer.
+passed both inferences and ran the Natural retouch pass using the bundled
+Windows models: portrait 1304×1692, one face, 145,411 nonzero mask pixels and
+134,928 changed pixels; composite 2015×1035, two faces, 457,162 nonzero mask
+pixels and 340,844 changed pixels. The test also confirms exact pixel
+preservation outside each generated mask. These are real-image execution and
+mask-confinement results, not ground-truth mask accuracy, demographic coverage,
+retouch quality, subject release evidence, or a professional-photo quality
+claim. Visual evaluation still requires a broader consented/licensed suite and
+a reviewer.
 
 The BlazeFace detector is configured for 128×128 letterboxed RGB input,
 896 anchors, sigmoid confidence, and weighted NMS. Its six sparse points are
