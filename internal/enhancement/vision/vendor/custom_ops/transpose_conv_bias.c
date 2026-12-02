@@ -442,4 +442,3 @@ static TfLiteRegistration g_registration = {
 TFLITE_CUSTOM_OPS_EXPORT TfLiteRegistration* TfLiteFlutter_RegisterConvolution2DTransposeBias(void) {
     return &g_registration;
 }
-

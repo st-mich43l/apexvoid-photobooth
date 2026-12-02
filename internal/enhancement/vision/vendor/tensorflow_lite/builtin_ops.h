@@ -243,4 +243,3 @@ typedef enum {
 }  // extern "C"
 #endif  // __cplusplus
 #endif  // TENSORFLOW_LITE_BUILTIN_OPS_H_
-
