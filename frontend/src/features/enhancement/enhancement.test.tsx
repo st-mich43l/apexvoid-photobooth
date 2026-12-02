@@ -1,0 +1,181 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EnhancementPreset, Settings } from "../../shared/types";
+
+const h = vi.hoisted(() => ({
+  S: {} as Record<string, unknown>,
+  api: { patchSettings: vi.fn(), enhancementPresets: vi.fn(), listMedia: vi.fn(), getMedia: vi.fn() },
+}));
+vi.mock("../../app/state", async () => {
+  const { translate, formatTranslation } = await import("../../shared/i18n");
+  return { useApp: () => h.S, useT: () => ({ t: (k: Parameters<typeof translate>[1]) => translate("en", k), tf: (k: Parameters<typeof translate>[1], v: Record<string, string | number>) => formatTranslation("en", k, v) }) };
+});
+vi.mock("../../shared/api", () => ({ api: h.api, toAppError: (e: unknown) => Object.assign(new Error(String(e)), { action: "" }) }));
+import { EnhancementPanel } from "./EnhancementPanel";
+import { AppliedStyle, PlannedStyleChip } from "./StyleChips";
+import { activeStyle, appliedRecord, enhancementOf } from "./presets";
+
+const builtin = (id: string, nameKey: string, def = 0.8): EnhancementPreset => ({ id, version: 1, nameKey, descriptionKey: nameKey + "Desc", category: "portrait", builtin: true, defaultIntensity: def, colorProfile: "srgb" });
+const presets: EnhancementPreset[] = [
+  builtin("original", "enhPresetOriginal", 1), builtin("seoul-soft", "enhPresetSeoulSoft"), builtin("noir-glam", "enhPresetNoirGlam", 1),
+  { id: "lut-abc", version: 1, name: "My Film", category: "custom", builtin: false, defaultIntensity: 1, colorProfile: "srgb", lut: { sha256: "a".repeat(64), amount: 1 } },
+];
+const settings = (e?: Partial<Settings["enhancement"]>): Settings => ({ language: "en", enhancement: e ? { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false, ...e } : undefined } as unknown as Settings);
+
+beforeEach(() => {
+  h.S = { settings: settings({ enabled: true }), setSettings: vi.fn(), toast: vi.fn(), boot: { mediaBase: "http://127.0.0.1:9", mediaToken: "tok" } };
+  h.api.enhancementPresets.mockReset().mockResolvedValue(presets);
+  h.api.listMedia.mockReset().mockResolvedValue([]);
+  h.api.getMedia.mockReset();
+  h.api.patchSettings.mockReset().mockImplementation(async (p: Partial<Settings>) => ({ restartRequired: false, settings: { ...(h.S.settings as Settings), ...p } }));
+});
+afterEach(cleanup);
+
+describe("enhancement helpers", () => {
+  it("fills missing settings and resolves the active style against the list", () => {
+    expect(enhancementOf(null)).toEqual({ enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false });
+    expect(activeStyle(settings({ enabled: true }), presets, true)).toMatchObject({ enabled: true, unavailable: false, grading: true, percent: 80 });
+    expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), presets, true)).toMatchObject({ unavailable: true, grading: false });
+    expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), [], false).unavailable).toBe(false); // an unloaded list never claims a style is gone
+    expect(activeStyle(settings({ enabled: true, defaultPresetId: "original" }), presets, true).grading).toBe(false);
+    expect(activeStyle(settings({ enabled: false }), presets, true).grading).toBe(false);
+  });
+  it("reads the applied record of a composed image and ignores garbage", () => {
+    expect(appliedRecord({ enhancement: "" })).toBeNull();
+    expect(appliedRecord({ enhancement: "{oops" })).toBeNull();
+    expect(appliedRecord({ enhancement: '{"applied":true,"presetId":"seoul-soft","intensity":0.8}' })).toMatchObject({ applied: true, presetId: "seoul-soft", intensity: 0.8 });
+  });
+});
+
+describe("Studio panel", () => {
+  it("shows whether enhancement is on, the active style and its intensity", async () => {
+    render(<EnhancementPanel go={vi.fn()} />);
+    const card = screen.getByRole("region", { name: "Photo enhancement" });
+    await within(card).findByText("Seoul Soft · 80%", { selector: "strong" });
+    expect(within(card).getByRole("switch", { name: /Enhance the photos of new sessions/ })).toHaveProperty("checked", true);
+    expect(within(card).getByText("On")).toBeTruthy();
+    expect(card.getAttribute("data-view")).toBe("ready");
+  });
+
+  it("says plainly when it is off and saves the switch through PatchSettings", async () => {
+    h.S.settings = settings();
+    render(<EnhancementPanel go={vi.fn()} />);
+    const card = screen.getByRole("region", { name: "Photo enhancement" });
+    expect(within(card).getByText("Off: photos are used exactly as captured.")).toBeTruthy();
+    expect(card.getAttribute("data-view")).toBe("info");
+    fireEvent.click(within(card).getByRole("switch"));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { enabled: true, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false } }));
+  });
+
+  it("saves the intensity when the slider is released, not on every step", async () => {
+    render(<EnhancementPanel go={vi.fn()} />);
+    const slider = await screen.findByRole("slider", { name: "Intensity" });
+    fireEvent.change(slider, { target: { value: "55" } });
+    fireEvent.change(slider, { target: { value: "60" } });
+    expect(h.api.patchSettings).not.toHaveBeenCalled();
+    fireEvent.keyUp(slider);
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledTimes(1));
+    expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: expect.objectContaining({ defaultIntensity: 0.6 }) });
+  });
+
+  it("chooses a style visually: every built-in and custom style is a tile, selection is saved", async () => {
+    render(<EnhancementPanel go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Choose style…" }));
+    const dialog = screen.getByRole("dialog", { name: "Choose a photo style" });
+    const tiles = await within(dialog).findAllByRole("radio");
+    expect(tiles.map((t) => t.textContent?.replace("Selected", ""))).toEqual(["Original", "Seoul Soft", "Noir Glam", "My Film"]);
+    expect(tiles[1].getAttribute("aria-checked")).toBe("true");
+    // every tile previews the same photo through the real renderer, each with its own style
+    const urls = [...dialog.querySelectorAll(".enh-tile img")].map((i) => (i as HTMLImageElement).src);
+    expect(urls.map((u) => new URL(u).searchParams.get("preset"))).toEqual(["original", "seoul-soft", "noir-glam", "lut-abc"]);
+    expect(new Set(urls.map((u) => new URL(u).searchParams.get("src"))).size).toBe(1);
+    fireEvent.click(tiles[2]);
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: expect.objectContaining({ defaultPresetId: "noir-glam" }) }));
+  });
+
+  it("links to the advanced settings", async () => {
+    const go = vi.fn();
+    render(<EnhancementPanel go={go} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Advanced settings" }));
+    expect(go).toHaveBeenCalledWith("settings");
+  });
+
+  it("warns when the saved style no longer exists", async () => {
+    h.S.settings = settings({ enabled: true, defaultPresetId: "deleted" });
+    render(<EnhancementPanel go={vi.fn()} />);
+    const card = screen.getByRole("region", { name: "Photo enhancement" });
+    await within(card).findByText("This style is no longer available. New sessions will use Original.");
+    expect(card.getAttribute("data-view")).toBe("warning");
+  });
+
+  it("shows a failed style list with a retry that recovers", async () => {
+    h.api.enhancementPresets.mockReset().mockRejectedValueOnce(new Error("backend down")).mockResolvedValue(presets);
+    render(<EnhancementPanel go={vi.fn()} />);
+    const card = screen.getByRole("region", { name: "Photo enhancement" });
+    expect((await within(card).findByRole("alert")).textContent).toContain("The style list could not be loaded.");
+    expect(card.getAttribute("data-view")).toBe("warning");
+    fireEvent.click(within(card).getByRole("button", { name: "Try again" }));
+    await within(card).findByText("Seoul Soft · 80%", { selector: "strong" });
+    expect(within(card).queryByRole("alert")).toBeNull();
+  });
+
+  it("shows a failed preview with a retry that loads a fresh image", async () => {
+    render(<EnhancementPanel go={vi.fn()} />);
+    const after = await screen.findByAltText("With style");
+    fireEvent.error(after);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The preview could not be made.");
+    const before = (after as HTMLImageElement).src;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect((screen.getByAltText("With style") as HTMLImageElement).src).not.toBe(before));
+    expect((screen.getByAltText("With style") as HTMLImageElement).src).toContain("&r=1");
+  });
+
+  it("reports a save failure instead of swallowing it", async () => {
+    h.api.patchSettings.mockRejectedValue(new Error("disk full"));
+    render(<EnhancementPanel go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("switch"));
+    expect((await screen.findAllByRole("alert")).some((a) => /disk full/.test(a.textContent ?? ""))).toBe(true);
+  });
+});
+
+describe("Booth style chips", () => {
+  it("before a session: names the style new sessions will use, or says Original", async () => {
+    const { unmount } = render(<PlannedStyleChip language="en" />);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Photo style: Seoul Soft · 80%"));
+    unmount();
+    h.S.settings = settings({ enabled: false });
+    render(<PlannedStyleChip language="en" />);
+    expect(screen.getByRole("status").textContent).toBe("Photo style: Original");
+  });
+
+  it("is localized for the guest language", async () => {
+    render(<PlannedStyleChip language="vi" />);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Phong cách ảnh: Seoul Soft · 80%"));
+  });
+
+  it("result screen: shows the style that was actually applied, from the persisted record", async () => {
+    h.api.getMedia.mockResolvedValue({ id: "M1", enhancement: '{"applied":true,"presetId":"noir-glam","presetVersion":1,"intensity":1}' });
+    render(<AppliedStyle mediaId="M1" language="en" />);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Style: Noir Glam · 100%"));
+  });
+
+  it("result screen: a fallback is reported as a fallback, never as the requested style", async () => {
+    h.api.getMedia.mockResolvedValue({ id: "M1", enhancement: '{"applied":false,"presetId":"seoul-soft","intensity":0.8,"fallback":"lut_unavailable"}' });
+    render(<AppliedStyle mediaId="M1" language="en" />);
+    const chip = await screen.findByText("Original photos: the style could not be applied");
+    expect(chip.textContent).not.toContain("Seoul");
+    expect(chip.getAttribute("title")).toBe("Reason: lut_unavailable");
+  });
+
+  it("result screen: claims nothing when the image has no enhancement record or it cannot be read", async () => {
+    h.api.getMedia.mockResolvedValue({ id: "M1", enhancement: "" });
+    const { container, rerender } = render(<AppliedStyle mediaId="M1" language="en" />);
+    await waitFor(() => expect(h.api.getMedia).toHaveBeenCalled());
+    expect(container.textContent).toBe("");
+    h.api.getMedia.mockRejectedValue(new Error("gone"));
+    rerender(<AppliedStyle mediaId="M2" language="en" />);
+    await waitFor(() => expect(h.api.getMedia).toHaveBeenCalledWith("M2"));
+    expect(container.textContent).toBe("");
+  });
+});

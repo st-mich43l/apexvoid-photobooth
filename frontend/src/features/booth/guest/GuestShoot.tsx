@@ -31,6 +31,8 @@ export interface GuestShootProps {
   selection: PhotoSelection; mirrored?: boolean;
   onStart: () => void; onChangeFrame?: () => void; onContinue: () => void; onCancel: () => void;
   onChangeDesign: () => void; onFinish: () => void; onRetryPreview: () => void; onReset: () => void;
+  /** Optional note on the result screen (the style actually applied to this image). */
+  styleNote?: ReactNode;
 }
 
 /** The frame the guest chose: a thumbnail with its name and photo count. */
@@ -162,6 +164,7 @@ export function GuestShoot(p: GuestShootProps) {
               <span className="g-done-badge" aria-hidden="true"><Icon name="check" size={34} /></span>
               <h2>{t("allDone")}</h2>
               <p>{t("photosReady")}</p>
+              {p.styleNote}
               {s.warning && <GuestMessage kind="warn">{t(warningKey)}</GuestMessage>}
               <div className="g-result-tools">
                 {p.print}

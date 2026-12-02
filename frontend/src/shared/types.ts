@@ -90,6 +90,8 @@ export interface Media {
   previewRel: string; editedRel: string; edits: string; width: number; height: number; sizeBytes: number; sha256: string;
   durationMs: number; simulated: boolean; source: string; status: string; capturedAt: string;
   frameId: string; frameName: string; variantId: string; frameRev: number; frameDir: string;
+  /** composed images: the enhancement applied when it was rendered (JSON; "" = none) */
+  enhancement?: string;
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

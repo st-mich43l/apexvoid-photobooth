@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "../../../shared/types";
 
-const h = vi.hoisted(() => ({ S: {} as Record<string, unknown>, api: { patchSettings: vi.fn(), saveSettings: vi.fn(), enhancementPresets: vi.fn(), importEnhancementLUT: vi.fn(), removeEnhancementPreset: vi.fn() } }));
+const h = vi.hoisted(() => ({ S: {} as Record<string, unknown>, api: { patchSettings: vi.fn(), saveSettings: vi.fn(), enhancementPresets: vi.fn(), importEnhancementLUT: vi.fn(), removeEnhancementPreset: vi.fn(), listMedia: vi.fn() } }));
 vi.mock("../../../app/state", () => ({ useApp: () => h.S }));
 vi.mock("../../../shared/api", () => ({ api: h.api, toAppError: (e: unknown) => Object.assign(new Error(String(e)), { action: "" }) }));
 vi.mock("../MigrationDialog", () => ({ MigrationDialog: () => null }));
@@ -21,6 +21,7 @@ const set = (s: Settings) => { h.S.settings = s; view.rerender(<SettingsPage />)
 beforeEach(() => {
   h.S = { settings: base(), setSettings: vi.fn(), toast: vi.fn(), bumpLibrary: vi.fn(), location: { path: "C:\\Docs", source: "default", defaultPath: "C:\\Docs", legacyPath: "", migrationPending: false, restartRequired: false, warning: "", configPath: "C:\\cfg", freeBytes: 5e10 } };
   h.api.enhancementPresets.mockReset().mockResolvedValue(presets);
+  h.api.listMedia.mockReset().mockResolvedValue([]);
   h.api.importEnhancementLUT.mockReset();
   h.api.removeEnhancementPreset.mockReset();
   h.api.patchSettings.mockReset().mockImplementation(async (p: Partial<Settings>) => ({ restartRequired: false, settings: { ...(h.S.settings as Settings), ...p } }));
@@ -95,12 +96,26 @@ describe("Settings: photo enhancement", () => {
     await waitFor(() => expect((h.S.toast as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith("Style “Warm” added"));
   });
 
-  it("shows before/after previews from the loopback server when it is available", async () => {
+  it("shows before/after previews from the loopback server: the sample scene, or the latest photo when the library has one", async () => {
     h.S = { ...h.S, boot: { mediaBase: "http://127.0.0.1:9", mediaToken: "tok" } };
     view.rerender(<SettingsPage />);
     const before = await screen.findByAltText("Original") as HTMLImageElement;
     expect(before.src).toContain("/enhance/preview?preset=original&intensity=1&w=480&src=sample&t=tok");
+    cleanup();
+    h.api.listMedia.mockResolvedValue([{ kind: "photo", status: "active" }]);
+    view = render(<SettingsPage />);
+    await waitFor(() => expect((screen.getByAltText("Original") as HTMLImageElement).src).toContain("src=latest"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Preview on the latest photo" }));
-    expect((screen.getByAltText("Original") as HTMLImageElement).src).toContain("src=latest");
+    expect((screen.getByAltText("Original") as HTMLImageElement).src).toContain("src=sample");
+  });
+
+  it("shows a failed style list and retries it instead of silently showing an empty list", async () => {
+    h.api.enhancementPresets.mockReset().mockRejectedValueOnce(new Error("backend down")).mockResolvedValue(presets);
+    cleanup();
+    view = render(<SettingsPage />);
+    expect((await screen.findByRole("alert")).textContent).toContain("The style list could not be loaded.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect((screen.getByLabelText("Default style") as HTMLSelectElement).querySelectorAll("option").length).toBe(4));
+    expect(screen.queryByText("The style list could not be loaded.")).toBeNull();
   });
 });
