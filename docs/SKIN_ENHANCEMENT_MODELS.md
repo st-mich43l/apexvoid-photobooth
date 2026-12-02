@@ -84,16 +84,18 @@ binding, checksum-checked asset extraction path, and a Windows CI script to
 build the custom-op DLL with `/MT`, inspect DLL dependencies, and run the
 pinned models. Windows CI run
 [46842633178](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46842633178)
+and the subsequent full CI run
+[46845605780](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46845605780)
 passed model and custom-op hash verification, Windows portable-package tests,
 actual CPU inference for both models, the single-file Windows build, and a
-fresh-cache self-test from that executable without adjacent developer DLLs. It
-checked the segmenter output size (393,216 values) and detector output size
-(15,232 values). The standalone synthetic-input self-test measured segmenter
-initialization at 1,046 ms, cold inference at 288 ms, and warm inference at
-285 ms on a GitHub-hosted Windows Server 2025 runner. Those timings are not
-target-hardware benchmarks. Synthetic inputs establish runtime loading,
-packaging, and tensor contracts only; they do not establish real-photo face
-detection or image quality.
+fresh-cache self-test from that executable without adjacent developer DLLs.
+The checks asserted segmenter output size (393,216 values) and detector output
+size (15,232 values). The standalone synthetic-input self-test in run 46842633178
+measured segmenter initialization at 1,046 ms, cold inference at 288 ms, and
+warm inference at 285 ms on a GitHub-hosted Windows Server 2025 runner. Those
+timings are not target-hardware benchmarks. Synthetic inputs establish runtime
+loading, packaging, and tensor contracts only; they do not establish real-photo
+face detection or image quality.
 
 The segmentation model must also be checked for custom operators. Google
 MediaPipe models can use `Convolution2DTransposeBias`; the candidate bundled
