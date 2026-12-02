@@ -97,6 +97,9 @@ jobs:
       - name: Fetch and verify the pinned PE-2 model and LiteRT runtime; build the custom operator
         shell: pwsh
         run: ./scripts/prepare-pe2-runtime.ps1
+      - name: Fetch checksum-verified licensed portraits for ephemeral local inference tests
+        shell: pwsh
+        run: ./scripts/prepare-pe2-portrait-fixtures.ps1
       - name: Keep verified PE-2 assets for the trusted Canon-enabled build
         uses: actions/upload-artifact@v4
         with:
@@ -122,6 +125,11 @@ jobs:
       - name: Go tests on Windows (portable packages)
         shell: bash
         run: go test -count=1 ./internal/... ./cmd/photobooth
+      - name: Real portrait and multi-face inference with local bundled models
+        shell: bash
+        env:
+          PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+        run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestLicensedPortraitInference$'
       - name: Real pinned model inference (embedded runtime, no CGO)
         shell: bash
         run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestBundledSegmenter'

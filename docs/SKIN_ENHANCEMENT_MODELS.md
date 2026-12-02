@@ -36,6 +36,26 @@ the CI fetch must independently verify the bytes before they are trusted.
 | Selfie Multiclass 256×256 float32 v1 | <https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite> | `c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0` | [Google model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf); [artifact checksum and provenance](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) |
 | BlazeFace Short Range float16 v1 | <https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite> | `b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f` | [Google BlazeFace Short Range model card](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf); [official MediaPipe face detector graph](https://github.com/google-ai-edge/mediapipe/blob/6c5e473160a803e724cf461c0192978ad40bef9e/mediapipe/modules/face_detection/face_detection_short_range.pbtxt) |
 
+## Ephemeral real-photo inference fixtures
+
+Windows CI downloads two real photographs to the runner's temporary folder,
+checks the Commons-reported sizes and SHA-1 digests, then runs the actual bundled
+face detector and skin segmenter. It records only image dimensions, detected
+face count, and nonzero mask-pixel count. The photos and any rendered output are
+not committed or uploaded as artifacts.
+
+| Fixture | License and attribution | Pinned source identity |
+| --- | --- | --- |
+| [Face portrait (50242061457).jpg](https://commons.wikimedia.org/wiki/File:Face_portrait_(50242061457).jpg) | CC BY 2.0; Sabine Mondestin; [license](https://creativecommons.org/licenses/by/2.0/) | 318,215 bytes; SHA-1 `4d3b649c49b879482af58c8634a6bd14a86fdf65` |
+| [Human faces.jpg](https://commons.wikimedia.org/wiki/File:Human_faces.jpg) | CC BY-SA 4.0; Autisticeditor 20; composite sourced from two credited face photographs; [license](https://creativecommons.org/licenses/by-sa/4.0/) | 308,325 bytes; SHA-1 `e4b4d738f03ef89788a6a18922e6e140d139f494` |
+
+The second fixture checks whether two separated faces survive detector
+post-processing; it is a composite, not a natural group photograph. The first
+checks a real portrait. These tests provide real-image inference evidence, not
+ground-truth mask accuracy, demographic coverage, retouch quality, personality
+release evidence, or a professional-photo quality claim. Visual evaluation
+still requires a broader consented/licensed suite and a reviewer.
+
 The BlazeFace detector is configured for 128×128 letterboxed RGB input,
 896 anchors, sigmoid confidence, and weighted NMS. Its six sparse points are
 used only to avoid the immediate eye, nose, mouth, and tragion areas. No face

@@ -1,0 +1,36 @@
+$ErrorActionPreference = 'Stop'
+
+# Public CC-licensed real photographs used only for aggregate inference checks.
+# They are downloaded to the ephemeral GitHub runner and are never committed,
+# uploaded as artifacts, or written into test logs.
+$root = Join-Path $env:RUNNER_TEMP 'pe2-portrait-fixtures'
+if (Test-Path $root) { Remove-Item $root -Recurse -Force }
+New-Item $root -ItemType Directory -Force | Out-Null
+
+$fixtures = @(
+  @{
+    Name = 'portrait-cc-by-2.0.jpg'
+    Url = 'https://upload.wikimedia.org/wikipedia/commons/8/8e/Face_portrait_%2850242061457%29.jpg'
+    Bytes = 318215
+    Sha1 = '4d3b649c49b879482af58c8634a6bd14a86fdf65'
+  },
+  @{
+    Name = 'two-faces-cc-by-sa-4.0.jpg'
+    Url = 'https://upload.wikimedia.org/wikipedia/commons/2/2a/Human_faces.jpg'
+    Bytes = 308325
+    Sha1 = 'e4b4d738f03ef89788a6a18922e6e140d139f494'
+  }
+)
+
+foreach ($fixture in $fixtures) {
+  $path = Join-Path $root $fixture.Name
+  Invoke-WebRequest -Uri $fixture.Url -OutFile $path
+  $item = Get-Item $path
+  $sha1 = (Get-FileHash $path -Algorithm SHA1).Hash.ToLowerInvariant()
+  if ($item.Length -ne $fixture.Bytes) { throw "Portrait fixture size mismatch for $($fixture.Name)" }
+  if ($sha1 -ne $fixture.Sha1) { throw "Portrait fixture checksum mismatch for $($fixture.Name)" }
+  $sha256 = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+  Write-Host "Verified ephemeral fixture $($fixture.Name): $($item.Length) bytes; SHA-256 $sha256"
+}
+
+Write-Host "Fixtures are in ephemeral runner storage: $root"
