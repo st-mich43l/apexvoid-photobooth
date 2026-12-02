@@ -5,7 +5,8 @@ $assetDir = Join-Path $repo 'internal\enhancement\vision\assets'
 $vendorDir = Join-Path $repo 'internal\enhancement\vision\vendor'
 $runtimeCommit = 'f31048612092d3eceaad4a034d88248a6c909678'
 $runtimeUrl = "https://raw.githubusercontent.com/google-ai-edge/flutter_litert/$runtimeCommit/windows/libtensorflowlite_c-win.dll"
-$runtimeSha256 = '1d524da2745e407697f28d5a6f31f16876e581bfbd1d2d134147727dc01ba790'
+$runtimeSize = 4883968
+$runtimeSha256 = '44d5d07fef8a4d5b7c58b8e8b283ec1e900081eb60464ee7ed96a18b662c1476'
 $modelUrl = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite'
 $modelSha256 = 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0'
 $env:CL = '/nologo /O2 /MT /Brepro'
@@ -19,6 +20,7 @@ Invoke-WebRequest -Uri $runtimeUrl -OutFile $runtimePath
 Invoke-WebRequest -Uri $modelUrl -OutFile $modelPath
 $runtimeActual = (Get-FileHash $runtimePath -Algorithm SHA256).Hash.ToLowerInvariant()
 $modelActual = (Get-FileHash $modelPath -Algorithm SHA256).Hash.ToLowerInvariant()
+if ((Get-Item $runtimePath).Length -ne $runtimeSize) { throw "LiteRT runtime size mismatch: $((Get-Item $runtimePath).Length)" }
 if ($runtimeActual -ne $runtimeSha256) { throw "LiteRT runtime checksum mismatch: $runtimeActual" }
 if ($modelActual -ne $modelSha256) { throw "MediaPipe model checksum mismatch: $modelActual" }
 

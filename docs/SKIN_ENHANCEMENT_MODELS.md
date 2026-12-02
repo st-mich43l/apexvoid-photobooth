@@ -67,8 +67,8 @@ remain the primary reference for a direct source build.
 The runtime proof pins the TensorFlow Lite C API DLL to
 `google-ai-edge/flutter_litert` commit
 [`f31048612092d3eceaad4a034d88248a6c909678`](https://github.com/google-ai-edge/flutter_litert/tree/f31048612092d3eceaad4a034d88248a6c909678).
-The DLL is 4,965,369 bytes with SHA-256
-`1d524da2745e407697f28d5a6f31f16876e581bfbd1d2d134147727dc01ba790`.
+The DLL is 4,883,968 bytes with SHA-256
+`44d5d07fef8a4d5b7c58b8e8b283ec1e900081eb60464ee7ed96a18b662c1476`.
 That repository's build workflow identifies TensorFlow Lite v2.21.0 as the
 runtime source and verifies the built DLL on Windows. Its custom-op C source is
 Apache-2.0 and is vendored under `internal/enhancement/vision/vendor/` with
