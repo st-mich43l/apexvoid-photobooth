@@ -393,6 +393,17 @@ func (r *Registry) Snapshot(enabled bool, id string, intensity float64) e.Snapsh
 	return s
 }
 
+// SnapshotWithBeauty freezes the independent PE-2 profile and controls along
+// with the PE-1 color style for a new session.
+func (r *Registry) SnapshotWithBeauty(enabled bool, id string, intensity float64, beauty e.BeautyConfig) e.Snapshot {
+	s := r.Snapshot(enabled, id, intensity)
+	if !enabled && beauty.Enabled {
+		s = e.Snapshot{Schema: e.SnapshotSchema, Enabled: true, Intensity: 0, Engine: e.ProcessingVersion}
+	}
+	s.Beauty = beauty
+	return s
+}
+
 // Config resolves a snapshot into a processing request (loading its LUT).
 func (r *Registry) Config(s e.Snapshot, seed uint64) (e.Config, error) {
 	var t *lut.Table

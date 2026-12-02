@@ -364,12 +364,18 @@ sheets.
 - **Performance targets are unverified on the target hardware** (Intel N100-class); see the benchmarks.
 - **Visual review** used synthetic scenes; real-photo review on the booth hardware is still owed.
 
-## Future work (PE-2 and later)
+## Skin enhancement (PE-2)
 
-- **Skin enhancement (PE-2)** plugs in as another stage of the same per-photo step in `sessionPhotos`, between decode
-  and grading. It can reuse the snapshot (add a versioned `skin` block next to `adjustments`), the fallback record
-  and the render-source reduction. Its models and runtimes stay out of `internal/enhancement` so the colour engine
-  keeps its dependency boundary.
+PE-2 is in development on a draft feature branch. It adds independent beauty
+profiles, local vision runtime packaging, session snapshots, preview and final
+composition hooks. It has not passed real-portrait quality review or detector
+inference on Windows and is not release-ready. See
+[skin enhancement](SKIN_ENHANCEMENT.md), [model provenance](SKIN_ENHANCEMENT_MODELS.md),
+and [quality evidence](SKIN_ENHANCEMENT_BENCHMARKS.md). PE-1 remains the only
+production-supported enhancement path until those gates pass.
+
+## Future work (PE-3 and later)
+
 - **Guest style selection** (`allowGuestSelection`) would set the snapshot from the guest's choice at session start;
   the preview route already serves before/after images.
 - `Engine.Process` is the single entry point, so GPU or tetrahedral implementations can be added behind it without

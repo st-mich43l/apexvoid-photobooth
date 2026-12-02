@@ -17,6 +17,7 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/lut"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/sample"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/media"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/templates"
@@ -43,14 +44,19 @@ const (
 
 // enhancementRecord is stored on a composed image (media.enhancement).
 type enhancementRecord struct {
-	Applied       bool    `json:"applied"`
-	PresetID      string  `json:"presetId,omitempty"`
-	PresetVersion int     `json:"presetVersion,omitempty"`
-	Intensity     float64 `json:"intensity"`
-	Engine        string  `json:"engine,omitempty"`
-	Photos        int     `json:"photos,omitempty"`
-	DurationMs    int64   `json:"durationMs,omitempty"`
-	Fallback      string  `json:"fallback,omitempty"`
+	Applied             bool    `json:"applied"`
+	PresetID            string  `json:"presetId,omitempty"`
+	PresetVersion       int     `json:"presetVersion,omitempty"`
+	Intensity           float64 `json:"intensity"`
+	Engine              string  `json:"engine,omitempty"`
+	Photos              int     `json:"photos,omitempty"`
+	DurationMs          int64   `json:"durationMs,omitempty"`
+	Fallback            string  `json:"fallback,omitempty"`
+	BeautyProfile       string  `json:"beautyProfile,omitempty"`
+	BeautyApplied       bool    `json:"beautyApplied,omitempty"`
+	BeautyFallback      string  `json:"beautyFallback,omitempty"`
+	NoFacePhotos        int     `json:"noFacePhotos,omitempty"`
+	SkippedBeautyPhotos int     `json:"skippedBeautyPhotos,omitempty"`
 }
 
 func (r enhancementRecord) String() string {
@@ -58,11 +64,27 @@ func (r enhancementRecord) String() string {
 	return string(b)
 }
 
+func (s *Service) skinAnalyzer() (*vision.RuntimeAnalyzer, error) {
+	s.visionOnce.Do(func() { s.visionAnalyzer, s.visionErr = vision.NewBundledAnalyzer(2) })
+	return s.visionAnalyzer, s.visionErr
+}
+
+// SkinEnhancementStatus reports local runtime readiness without contacting a
+// network service. Loading happens only through the same pinned bundled assets
+// used when a session requests skin enhancement.
+func (s *Service) SkinEnhancementStatus() vision.Status {
+	_, err := s.skinAnalyzer()
+	if err != nil {
+		return vision.Status{State: vision.StateUnavailable, Version: enhancement.ProcessingVersion, Message: err.Error()}
+	}
+	return vision.Status{State: vision.StateReady, Version: enhancement.ProcessingVersion}
+}
+
 // snapshotEnhancement freezes the current enhancement settings for a new session.
 // A failure leaves the session unenhanced (consistent: ” means none) and is logged.
 func (s *Service) snapshotEnhancement(sessionID string) {
 	st := s.settings.Get().Enhancement
-	snap := s.presets.Snapshot(st.Enabled, st.DefaultPresetID, st.DefaultIntensity)
+	snap := s.presets.SnapshotWithBeauty(st.Enabled, st.DefaultPresetID, st.DefaultIntensity, st.Beauty)
 	if snap.Fallback != "" {
 		s.log.Warn("enhancement style unavailable; the session uses Original", "session_id", sessionID, "preset_id", st.DefaultPresetID, "fallback_reason", snap.Fallback)
 	}
@@ -89,7 +111,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 		imgs, err := s.photoImages(sessionID, nil)
 		return imgs, "", err
 	}
-	rec := enhancementRecord{PresetID: snap.PresetID, PresetVersion: snap.PresetVersion, Intensity: snap.Intensity, Engine: snap.Engine}
+	rec := enhancementRecord{PresetID: snap.PresetID, PresetVersion: snap.PresetVersion, Intensity: snap.Intensity, Engine: snap.Engine, BeautyProfile: snap.Beauty.Profile}
 	ctx, cancel := context.WithTimeout(context.Background(), enhanceFinalizeTimeout)
 	defer cancel()
 	start := time.Now()
@@ -104,9 +126,32 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			}
 			return nil, &enhanceError{reason: reason, err: err}
 		}
-		out, err := s.enh.Process(ctx, src, cfg)
+		var out image.Image
+		if cfg.Beauty.Enabled {
+			analyzer, analyzerErr := s.skinAnalyzer()
+			if analyzerErr != nil {
+				return nil, &enhanceError{reason: "beauty_unavailable", err: analyzerErr}
+			}
+			analysis, analysisErr := analyzer.Analyze(ctx, src)
+			if analysisErr != nil {
+				return nil, &enhanceError{reason: "beauty_analysis_failed", err: analysisErr}
+			}
+			if len(analysis.Faces) == 0 {
+				rec.NoFacePhotos++
+			}
+			if !hasSkinMask(analysis.SkinMask) {
+				rec.SkippedBeautyPhotos++
+			}
+			out, err = s.enh.ProcessWithSkin(ctx, src, cfg, analysis.SkinMask)
+		} else {
+			out, err = s.enh.Process(ctx, src, cfg)
+		}
 		if err != nil {
-			return nil, &enhanceError{reason: fallbackReason(err), err: err}
+			reason := fallbackReason(err)
+			if cfg.Beauty.Enabled {
+				reason = "beauty_processing_failed"
+			}
+			return nil, &enhanceError{reason: reason, err: err}
 		}
 		inW, inH = img.Bounds().Dx(), img.Bounds().Dy()
 		outW, outH = out.Bounds().Dx(), out.Bounds().Dy()
@@ -114,15 +159,50 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 	})
 	rec.DurationMs = time.Since(start).Milliseconds()
 	if err == nil {
-		rec.Applied, rec.Photos = true, len(imgs)
+		rec.Photos = len(imgs)
+		rec.BeautyApplied = snap.Beauty.Enabled && rec.SkippedBeautyPhotos < len(imgs)
+		rec.Applied = rec.BeautyApplied || (snap.Enabled && snap.PresetID != presets.OriginalID && snap.Intensity > 0)
+		if snap.Beauty.Enabled && rec.SkippedBeautyPhotos == len(imgs) && !rec.Applied {
+			if rec.NoFacePhotos == len(imgs) {
+				rec.Fallback = "no_face_detected"
+			} else {
+				rec.Fallback = "no_reliable_skin_mask"
+			}
+		}
 		s.log.Info("photo enhancement applied", "session_id", sessionID, "preset_id", snap.PresetID, "preset_version", snap.PresetVersion,
 			"intensity", snap.Intensity, "engine", snap.Engine, "photos", len(imgs), "input_size", fmt.Sprintf("%dx%d", inW, inH),
 			"output_size", fmt.Sprintf("%dx%d", outW, outH), "duration_ms", rec.DurationMs)
 		return imgs, rec.String(), nil
 	}
+	var ee *enhanceError
+	if snap.Beauty.Enabled && errors.As(err, &ee) && len(ee.reason) >= len("beauty_") && ee.reason[:len("beauty_")] == "beauty_" {
+		// A PE-2 runtime failure must not discard a valid PE-1 look or mix only
+		// some beauty-processed photos into one finished frame.
+		rec.NoFacePhotos = 0
+		rec.BeautyApplied = false
+		rec.BeautyFallback = ee.reason
+		colorOnly := snap
+		colorOnly.Beauty = enhancement.BeautyConfig{}
+		imgs, colorErr := s.photoImages(sessionID, func(id, sha string, img image.Image) (image.Image, error) {
+			cfg, configErr := s.presets.Config(colorOnly, enhancement.Seed(id, sha))
+			if configErr != nil {
+				return nil, configErr
+			}
+			return s.enh.Process(ctx, renderSource(t, img), cfg)
+		})
+		if colorErr == nil {
+			rec.Applied = snap.Enabled && snap.PresetID != presets.OriginalID && snap.Intensity > 0
+			rec.Photos = len(imgs)
+			rec.Fallback = "beauty_runtime_unavailable_color_only"
+			rec.DurationMs = time.Since(start).Milliseconds()
+			s.log.Warn("skin enhancement failed; PE-1 color processing was retained for the complete frame", "session_id", sessionID, "fallback_reason", ee.reason, "duration_ms", rec.DurationMs)
+			return imgs, rec.String(), nil
+		}
+		err = colorErr
+	}
 	// never mix enhanced and unenhanced photos in one frame: start again from the originals
 	rec.Fallback = "photo_load_failed"
-	var ee *enhanceError
+	ee = nil
 	if errors.As(err, &ee) {
 		rec.Fallback = ee.reason
 	}
@@ -130,6 +210,18 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 		"preset_version", snap.PresetVersion, "fallback_reason", rec.Fallback, "duration_ms", rec.DurationMs, "error", err.Error())
 	imgs, err = s.photoImages(sessionID, nil)
 	return imgs, rec.String(), err
+}
+
+func hasSkinMask(mask *image.Gray) bool {
+	if mask == nil {
+		return false
+	}
+	for _, alpha := range mask.Pix {
+		if alpha != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 type enhanceError struct {
@@ -231,6 +323,10 @@ func (s *Service) RemoveEnhancementPreset(id string) error {
 // of the sample scene, the latest photo ("latest") or one photo (its media ID).
 // Results are cached; identical concurrent requests are processed once.
 func (s *Service) enhancementPreview(ctx context.Context, source, presetID string, intensity float64, width int) ([]byte, error) {
+	return s.enhancementPreviewWithBeauty(ctx, source, presetID, intensity, width, enhancement.BeautyConfig{})
+}
+
+func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, presetID string, intensity float64, width int, beauty enhancement.BeautyConfig) ([]byte, error) {
 	if _, ok := s.presets.Get(presetID); !ok {
 		return nil, presets.ErrNotFound
 	}
@@ -286,6 +382,25 @@ func (s *Service) enhancementPreview(ctx context.Context, source, presetID strin
 		c, err := s.presets.Config(snap, seed)
 		if err != nil {
 			return nil, err
+		}
+		if beauty.Enabled {
+			if err := beauty.Validate(); err != nil {
+				return nil, err
+			}
+			c.Beauty = beauty
+			analyzer, err := s.skinAnalyzer()
+			if err != nil {
+				return nil, err
+			}
+			analysis, err := analyzer.Analyze(ctx, img)
+			if err != nil {
+				return nil, err
+			}
+			out, err := s.enh.ProcessWithSkin(ctx, img, c, analysis.SkinMask)
+			if err != nil {
+				return nil, err
+			}
+			return media.EncodeJPEG(out, 85)
 		}
 		out, err := s.enh.Process(ctx, img, c)
 		if err != nil {

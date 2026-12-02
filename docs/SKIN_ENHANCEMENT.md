@@ -1,0 +1,76 @@
+# Skin enhancement (PE-2)
+
+## Current state
+
+This feature is being implemented on `feat/pe2-intelligent-skin-enhancement`.
+It is not release-ready. The UI, settings, session snapshot, preview, and final
+composition paths now carry an independent skin profile. The Windows inference
+runtime has a pinned segmentation model; the detector and combined analyzer are
+new and have not yet passed Windows inference. No licensed portrait set has
+been reviewed, so this document makes no professional-quality claim.
+
+## Processing path
+
+The intended path is local and offline:
+
+1. Decode and orient the selected original photo.
+2. Run the bundled LiteRT face detector and semantic segmenter.
+3. Build a soft face-skin mask from the model confidence, detected face boxes,
+   and sparse protected-feature regions.
+4. Apply the configured PE-2 pass only through that mask.
+5. Run the existing PE-1 color grade once.
+6. Compose the graded selected photos under the unchanged frame artwork.
+
+The originals are read only. Analysis output and masks are ephemeral. The
+current mask uses sparse BlazeFace keypoints and does not yet prove protection
+for every feature in the PE-2 requirements. The current CPU retouch pass is a
+prototype that needs real portrait review and quality work before release.
+
+## Profiles and controls
+
+Beauty profiles are separate from vibe styles:
+
+| Profile | Smoothing | Tone balance | Face illumination | Texture preservation | Redness correction |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off | 0% | 0% | 0% | N/A | 0% |
+| Natural | 25% | 20% | 10% | 85% | 15% |
+| Soft | 40% | 30% | 15% | 75% | 20% |
+| Studio | 15% | 25% | 20% | 95% | 15% |
+
+Studio offers independent controls and a skin-color protection switch. The
+configuration is stored under `settings.enhancement.beauty` and copied into
+new-session snapshot schema 2. Schema 1 snapshots continue to load with beauty
+disabled. Color intensity zero does not disable a separately enabled beauty
+pass.
+
+## Failure behavior
+
+No detected face or no non-empty skin mask skips skin processing. An inference
+error causes the complete frame to be recomposed with PE-1 color grading only;
+partially retouched and unretouched photos are never mixed. The final media
+record reports the applied style, beauty profile, no-face count, or fallback.
+When beauty is disabled, PE-1 uses its existing path and grain seed.
+
+## Runtime and privacy
+
+The Windows portable build embeds LiteRT, its registered MediaPipe custom op,
+Selfie Multiclass 256, and BlazeFace Short Range as checksum-pinned compressed
+assets. It extracts verified files to a per-user cache and loads DLLs by
+absolute path. Startup makes no model download and no photo leaves the machine.
+See [model/runtime provenance](SKIN_ENHANCEMENT_MODELS.md).
+
+## Remaining acceptance work
+
+- Pass actual BlazeFace and segmenter inference in the Windows portable build.
+- Review licensed real portraits and mask diagnostics across faces, groups,
+  complexions, lighting, face sizes, glasses, facial hair, and occlusions.
+- Improve feature protection, edge-aware smoothing, texture restoration,
+  complexion balancing, redness correction, and exposure behavior based on
+  that review.
+- Measure final-preview and print-resolution latency and memory on target
+  hardware; synthetic runtime inference is not a photo benchmark.
+- Finish verified cache reuse, concurrency, frontend behavior, Booth applied
+  status, and complete product documentation.
+
+Until these gates pass, keep the pull request in draft and do not advertise PE-2
+as a production capability.

@@ -10,14 +10,15 @@ import (
 )
 
 type visionSelfTestReport struct {
-	OK             bool   `json:"ok"`
-	Model          string `json:"model"`
-	Initialization int64  `json:"initializationMs,omitempty"`
-	InferenceCold  int64  `json:"inferenceColdMs,omitempty"`
-	InferenceWarm  int64  `json:"inferenceWarmMs,omitempty"`
-	OutputValues   int    `json:"outputValues,omitempty"`
-	SyntheticInput bool   `json:"syntheticInput"`
-	Failure        string `json:"failure,omitempty"`
+	OK                   bool   `json:"ok"`
+	Model                string `json:"model"`
+	Initialization       int64  `json:"initializationMs,omitempty"`
+	InferenceCold        int64  `json:"inferenceColdMs,omitempty"`
+	InferenceWarm        int64  `json:"inferenceWarmMs,omitempty"`
+	OutputValues         int    `json:"outputValues,omitempty"`
+	DetectorOutputValues int    `json:"detectorOutputValues,omitempty"`
+	SyntheticInput       bool   `json:"syntheticInput"`
+	Failure              string `json:"failure,omitempty"`
 }
 
 // SkinRuntimeSelfTest unpacks the runtime and executes the real pinned model
@@ -68,6 +69,31 @@ func SkinRuntimeSelfTest(args []string) int {
 		report.Failure = "the segmentation model returned an unexpected output size"
 		return finish(1)
 	}
+	detector, err := vision.NewBundledDetector(2)
+	if err != nil {
+		report.Failure = err.Error()
+		return finish(1)
+	}
+	defer detector.Close()
+	detectorInput := make([]float32, 128*128*3)
+	for y := range 128 {
+		for x := range 128 {
+			i := (y*128 + x) * 3
+			detectorInput[i] = float32(x)/63.5 - 1
+			detectorInput[i+1] = float32(y)/63.5 - 1
+			detectorInput[i+2] = float32((x+y)%128)/63.5 - 1
+		}
+	}
+	boxes, scores, err := detector.Run(context.Background(), detectorInput)
+	if err != nil {
+		report.Failure = err.Error()
+		return finish(1)
+	}
+	if len(boxes) != 896*16 || len(scores) != 896 {
+		report.Failure = "the face detector returned unexpected output sizes"
+		return finish(1)
+	}
+	report.DetectorOutputValues = len(boxes) + len(scores)
 	report.InferenceCold, report.InferenceWarm = cold.Milliseconds(), warm.Milliseconds()
 	report.OutputValues, report.OK = count, true
 	return finish(0)

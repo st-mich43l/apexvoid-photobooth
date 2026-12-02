@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/storage"
 )
 
@@ -46,7 +47,8 @@ type Enhancement struct {
 	DefaultIntensity float64 `json:"defaultIntensity"` // 0..1
 	// AllowGuestSelection is reserved for the guest style picker (a later phase);
 	// PE-1 stores it but never shows guests a choice.
-	AllowGuestSelection bool `json:"allowGuestSelection"`
+	AllowGuestSelection bool                     `json:"allowGuestSelection"`
+	Beauty              enhancement.BeautyConfig `json:"beauty"`
 }
 
 // Enhancement defaults: off, so existing installations keep their look.
@@ -68,6 +70,9 @@ func (e *Enhancement) normalize() {
 		e.DefaultIntensity = DefaultEnhancementIntensity
 	}
 	e.DefaultIntensity = math.Max(0, math.Min(1, e.DefaultIntensity))
+	if err := e.Beauty.Validate(); err != nil {
+		e.Beauty = enhancement.BeautyConfig{}
+	}
 }
 
 // Settings is the persisted configuration.

@@ -15,7 +15,10 @@ export function PlannedStyleChip({ language }: { language?: string }) {
   let text: string;
   if (!a.grading) text = t("enhBoothStyleOriginal"); // off, Original, 0 %, or a style that is gone: the photos are used as captured
   else text = formatTranslation(language, "enhBoothStyle", { name: a.preset ? presetName(a.preset, language) : settings.enhancement?.defaultPresetId ?? "", percent: a.percent });
-  return <p className={`enh-chip${a.grading ? " on" : ""}`} data-active={a.grading} role="status">{text}</p>;
+  const b = settings?.enhancement?.beauty;
+  const profileKey = b?.profile === "natural" ? "beautyNatural" : b?.profile === "soft" ? "beautySoft" : b?.profile === "studio" ? "beautyStudio" : "beautyOff";
+  const beautyText = b?.enabled ? formatTranslation(language, "beautyResultProfile", { profile: t(profileKey) }) : "";
+  return <p className={`enh-chip${a.grading || b?.enabled ? " on" : ""}`} data-active={a.grading || !!b?.enabled} role="status">{beautyText ? `${text} · ${beautyText}` : text}</p>;
 }
 
 /** What a composed image's record says, as text: the style and intensity applied, or that the style was not applied. null = no enhancement. */
@@ -28,11 +31,22 @@ export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefi
     return () => { live = false; };
   }, [rec?.applied, rec?.presetId]);
   if (!rec) return null;
+  if (rec.noFacePhotos && rec.photos && rec.noFacePhotos === rec.photos) {
+    return { text: translate(language, "beautyNoFace"), applied: false, detail: rec.beautyFallback ? formatTranslation(language, "enhResultFallbackDetail", { reason: rec.beautyFallback }) : undefined };
+  }
+  if (rec.skippedBeautyPhotos && rec.photos && rec.skippedBeautyPhotos === rec.photos && rec.presetId === "original") {
+    return { text: translate(language, "beautySkipped"), applied: false };
+  }
+  if (rec.beautyFallback) {
+    return { text: translate(language, "beautyRuntimeFallback"), applied: rec.applied, detail: formatTranslation(language, "enhResultFallbackDetail", { reason: rec.beautyFallback }) };
+  }
   if (!rec.applied || rec.presetId === "original") {
+    if (rec.beautyApplied) return { text: formatTranslation(language, "beautyResultProfile", { profile: translate(language, `beauty${rec.beautyProfile?.[0]?.toUpperCase()}${rec.beautyProfile?.slice(1)}` as Parameters<typeof translate>[1]) }), applied: true };
     return { text: translate(language, "enhResultFallback"), applied: false, detail: rec.fallback ? formatTranslation(language, "enhResultFallbackDetail", { reason: rec.fallback }) : undefined };
   }
   const p = presets.find((x) => x.id === rec.presetId);
-  return { text: formatTranslation(language, "enhResultApplied", { name: p ? presetName(p, language) : rec.presetId ?? "", percent: Math.round(rec.intensity * 100) }), applied: true };
+  const style = formatTranslation(language, "enhResultApplied", { name: p ? presetName(p, language) : rec.presetId ?? "", percent: Math.round(rec.intensity * 100) });
+  return { text: rec.beautyApplied ? `${style} · ${formatTranslation(language, "beautyResultProfile", { profile: translate(language, `beauty${rec.beautyProfile?.[0]?.toUpperCase()}${rec.beautyProfile?.slice(1)}` as Parameters<typeof translate>[1]) })}` : style, applied: true };
 }
 
 /** The result screen: what was ACTUALLY applied to this composed image, from its persisted record. A fallback is reported as a fallback. */

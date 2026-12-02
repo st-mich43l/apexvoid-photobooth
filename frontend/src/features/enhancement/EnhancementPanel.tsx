@@ -4,9 +4,10 @@ import { ErrorNote } from "../../shared/ui";
 import { Fact, PrepCard, StateBlock } from "../studio/operator/parts";
 import { usePatchSettings } from "../studio/operator/usePatchSettings";
 import type { EnhancementPreset, EnhancementSettings } from "../../shared/types";
+import { api } from "../../shared/api";
 import { BeforeAfter } from "./PreviewImage";
 import { StyleGallery } from "./StyleGallery";
-import { activeStyle, enhancementOf, presetName, useEnhancementPresets, usePreviewSource } from "./presets";
+import { activeStyle, beautyProfiles, enhancementOf, presetName, useEnhancementPresets, usePreviewSource } from "./presets";
 
 /** Studio → Prepare Booth: switch photo enhancement on or off, see the active style, choose it visually, set its intensity.
  *  Everything saves immediately through the one PatchSettings path (the Settings page edits the same object). */
@@ -18,6 +19,8 @@ export function EnhancementPanel({ go }: { go: (page: string) => void }) {
   const { presets, state, reload } = useEnhancementPresets();
   const preview = usePreviewSource();
   const [choosing, setChoosing] = useState(false);
+  const [visionState, setVisionState] = useState<"loading"|"ready"|"unavailable"|"error">("loading");
+  useEffect(() => { let live = true; void api.skinEnhancementStatus().then((status) => { if (live) setVisionState(status.state === "ready" ? "ready" : "unavailable"); }).catch(() => { if (live) setVisionState("error"); }); return () => { live = false; }; }, []);
   const e = enhancementOf(settings);
   const active = activeStyle(settings, presets, state === "ready");
   const [percent, setPercent] = useState(active.percent);
@@ -42,6 +45,16 @@ export function EnhancementPanel({ go }: { go: (page: string) => void }) {
         <ErrorNote error={error} onClose={clear} />
         {state === "error" && <StateBlock kind="error" action={<button onClick={() => { void reload(); }}>{t("tryAgain")}</button>}>{t("enhListFailed")}</StateBlock>}
         <label className="check enh-switch"><input type="checkbox" role="switch" checked={e.enabled} disabled={busy} onChange={(ev) => { void save({ enabled: ev.target.checked }); }} /> {t("enhEnable")}</label>
+        <label>{t("beautyTitle")}
+          <select aria-label={t("beautyProfile")} value={e.beauty.profile} disabled={busy || visionState !== "ready"} onChange={(ev) => {
+            const profile = ev.target.value as keyof typeof beautyProfiles;
+            void save({ beauty: { ...beautyProfiles[profile] } });
+          }}>
+            <option value="off">{t("beautyOff")}</option><option value="natural">{t("beautyNatural")}</option>
+            <option value="soft">{t("beautySoft")}</option><option value="studio">{t("beautyStudio")}</option>
+          </select>
+        </label>
+        {visionState === "unavailable" && <p className="warn-text small">{t("beautyUnavailable")}</p>}
         <dl className="facts">
           <Fact label={t("enhActive")}>
             {!e.enabled ? <span className="muted">{t("enhActiveOff")}</span>
@@ -56,7 +69,7 @@ export function EnhancementPanel({ go }: { go: (page: string) => void }) {
             <output>{percent}%</output>
           </span>
         </label>
-        {state === "ready" && !active.unavailable && <BeforeAfter preset={e.defaultPresetId} name={name} intensity={percent / 100} source={preview.source} width={360} />}
+        {state === "ready" && !active.unavailable && <BeforeAfter preset={e.defaultPresetId} name={name} intensity={percent / 100} source={preview.source} width={360} beauty={e.beauty} />}
         <p className="muted small">{t("enhPanelHint")}</p>
       </PrepCard>
       {choosing && <StyleGallery presets={presets} state={state} onRetry={() => { void reload(); }} selectedId={e.defaultPresetId} intensity={percent / 100}

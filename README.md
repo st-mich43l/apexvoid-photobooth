@@ -72,6 +72,7 @@ The production-style CI build embeds both dependencies and Windows resources. Ru
 | [Printing](docs/PRINTING.md) | Printer setup, calibration, spooler status and reprints |
 | [Frames](docs/FRAMES.md) | Frame layouts, the builder and custom artwork |
 | [Photo enhancement](docs/PHOTO_ENHANCEMENT.md) | Colour-grading pipeline, LUT support, session snapshots, failure handling |
+| [Skin enhancement (PE-2)](docs/SKIN_ENHANCEMENT.md) | Experimental, not release-ready; local vision models, profile controls, and current acceptance gaps |
 | [Enhancement presets](docs/ENHANCEMENT_PRESETS.md) | The built-in styles, quality guards and versioning |
 | [Enhancement benchmarks](docs/ENHANCEMENT_BENCHMARKS.md) | Measured latency and memory, and what is not yet measured |
 | [Hardware tests](docs/HARDWARE_TESTS.md) | Device, touchscreen, filesystem and endurance test procedures |

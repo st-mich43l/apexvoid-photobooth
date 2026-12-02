@@ -11,7 +11,7 @@ import (
 )
 
 // SnapshotSchema is the version of the Snapshot JSON layout.
-const SnapshotSchema = 1
+const SnapshotSchema = 2
 
 // Snapshot is the enhancement a session was started with. It carries the
 // effective recipe (not just a preset name), so changing global settings or a
@@ -26,6 +26,7 @@ type Snapshot struct {
 	Engine        string       `json:"engine,omitempty"`
 	Adjustments   *Adjustments `json:"adjustments,omitempty"`
 	LUT           *LUTRef      `json:"lut,omitempty"`
+	Beauty        BeautyConfig `json:"beauty,omitempty"`
 	// Fallback says why the configured style was replaced by Original when the
 	// snapshot was taken (for example "preset_unavailable").
 	Fallback string `json:"fallback,omitempty"`
@@ -57,13 +58,13 @@ func (s Snapshot) String() string {
 
 // Active reports whether the snapshot changes pixels.
 func (s Snapshot) Active() bool {
-	return s.Enabled && !s.Config(0, nil).IsIdentity()
+	return (s.Enabled || s.Beauty.Enabled) && !s.Config(0, nil).IsIdentity()
 }
 
 // Config is the processing request for one photograph. seed should come from
 // the photograph's identity; table must be the parsed LUT named by s.LUT.
 func (s Snapshot) Config(seed uint64, table *lut.Table) Config {
-	c := Config{Intensity: s.Intensity, Seed: seed, LUTTable: table}
+	c := Config{Intensity: s.Intensity, Seed: seed, LUTTable: table, Beauty: s.Beauty}
 	if !s.Enabled {
 		c.Intensity = 0
 	}

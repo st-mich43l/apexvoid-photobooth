@@ -56,7 +56,8 @@ Every built-in style is checked by tests in `internal/enhancement/presets`:
 
 - Each style has a `version`. **Any recipe change must bump it.** The golden-image test fails on a silent change.
 - Sessions store the effective recipe, preset version and engine version (`pe1.1`), so a new version never changes
-  an existing session.
+  an existing session. PE-1 sessions retain `pe1.1`; PE-2 beauty snapshots use
+  schema 2 and the `pe2.0` processing identity.
 - IDs are stable and never reused for a different look.
 - Built-in styles cannot be removed or shadowed by a custom style.
 
@@ -73,3 +74,10 @@ library, so sessions that used it still render. The current default style cannot
 
 See [3D LUTs](PHOTO_ENHANCEMENT.md#3d-luts-cube) for accepted files and limits. The registry also accepts custom
 presets with full recipes (`presets.json`, validated on load), but the PE-1 UI only creates LUT styles.
+## Beauty profiles (PE-2, experimental)
+
+Beauty profiles are independent of vibe styles. PE-2 defines Off, Natural,
+Soft, and Studio presets with optional manual smoothing, tone, illumination,
+texture, redness, and skin-color-protection values. Their current processing
+implementation remains experimental pending licensed real-portrait review;
+see [SKIN_ENHANCEMENT.md](SKIN_ENHANCEMENT.md).

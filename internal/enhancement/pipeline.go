@@ -33,33 +33,34 @@ const (
 )
 
 type pipeline struct {
-	t1        [3][256]float64
-	tt        []float64 // tone table, nil = identity
-	ty        []float64 // nil = identity
-	fade      bool
-	fadeLo    float64
-	fadeHi    float64
-	colour    bool
-	sat, vib  float64
-	mono      bool
-	monoMix   Monochrome
-	monoT     []float64
-	split     bool
-	sv, hv    [3]float64
-	balance   float64
-	mt        []float64    // master curve (hue-preserving), nil = identity
-	ct        [3][]float64 // channel curves, nil = identity
-	lut       *lut.Table
-	lutAmt    float64
-	intensity float64
-	grain     float64
-	grainSize float64
-	seed      uint64
+	t1          [3][256]float64
+	tt          []float64 // tone table, nil = identity
+	ty          []float64 // nil = identity
+	fade        bool
+	fadeLo      float64
+	fadeHi      float64
+	colour      bool
+	sat, vib    float64
+	mono        bool
+	monoMix     Monochrome
+	monoT       []float64
+	split       bool
+	sv, hv      [3]float64
+	balance     float64
+	mt          []float64    // master curve (hue-preserving), nil = identity
+	ct          [3][]float64 // channel curves, nil = identity
+	lut         *lut.Table
+	lutAmt      float64
+	intensity   float64
+	grain       float64
+	grainSize   float64
+	seed        uint64
+	protectSkin bool
 }
 
 func compile(c Config) (*pipeline, error) {
 	a := c.Adjustments
-	p := &pipeline{intensity: c.Intensity}
+	p := &pipeline{intensity: c.Intensity, protectSkin: c.Beauty.Enabled && c.Beauty.ProtectSkinColors && !a.Mono.Enabled}
 	gains := WhiteBalanceGains(a.Exposure, a.Temperature, a.Tint)
 	top := math.Max(1, math.Max(gains[0], math.Max(gains[1], gains[2])))
 	for ch := 0; ch < 3; ch++ {

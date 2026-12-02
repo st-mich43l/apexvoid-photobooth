@@ -28,6 +28,9 @@ func ThirdPartyNotices() string {
 		"MediaPipe Selfie Multiclass 256x256 float32 v1 model SHA-256: " + segmenterSHA256 + "\n" +
 		"Model card: MediaPipe Model Card Multiclass Segmentation\n" +
 		"https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf\n" +
+		"MediaPipe BlazeFace Short Range float16 v1 model SHA-256: " + detectorSHA256 + "\n" +
+		"Model card: MediaPipe BlazeFace Model Card (Short Range)\n" +
+		"https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf\n" +
 		"\n\n" + apacheLicense
 }
 

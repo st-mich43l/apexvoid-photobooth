@@ -23,3 +23,13 @@ func (*Segmenter) Close() error { return nil }
 func (*Segmenter) Analyze(context.Context, image.Image) (Analysis, error) {
 	return Analysis{}, ErrUnavailable
 }
+
+type Detector struct{}
+
+func NewDetector(RuntimeFiles, int) (*Detector, error) { return nil, ErrUnavailable }
+
+func (*Detector) Run(context.Context, []float32) ([]float32, []float32, error) {
+	return nil, nil, ErrUnavailable
+}
+
+func (*Detector) Close() error { return nil }

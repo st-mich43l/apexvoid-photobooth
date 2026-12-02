@@ -14,13 +14,15 @@ import (
 const (
 	liteRTDLLSHA256 = "44d5d07fef8a4d5b7c58b8e8b283ec1e900081eb60464ee7ed96a18b662c1476"
 	segmenterSHA256 = "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0"
+	detectorSHA256  = "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f"
 )
 
 type runtimeAssetBytes struct {
-	runtimeGzip []byte
-	customGzip  []byte
-	modelGzip   []byte
-	customSHA   string
+	runtimeGzip  []byte
+	customGzip   []byte
+	modelGzip    []byte
+	detectorGzip []byte
+	customSHA    string
 }
 
 var (
@@ -44,6 +46,19 @@ func NewBundledSegmenter(threads int) (*Segmenter, error) {
 	return NewSegmenter(extracted, threads)
 }
 
+// NewBundledDetector opens the version-pinned local BlazeFace CPU model.
+func NewBundledDetector(threads int) (*Detector, error) {
+	assets, ok := embeddedRuntimeAssets()
+	if !ok {
+		return nil, ErrUnavailable
+	}
+	extractOnce.Do(func() { extracted, extractErr = extractRuntimeAssets(assets) })
+	if extractErr != nil {
+		return nil, extractErr
+	}
+	return NewDetector(extracted, threads)
+}
+
 func extractRuntimeAssets(assets runtimeAssetBytes) (RuntimeFiles, error) {
 	runtimeData, err := decompressAsset("LiteRT runtime", assets.runtimeGzip, 32<<20)
 	if err != nil {
@@ -57,6 +72,10 @@ func extractRuntimeAssets(assets runtimeAssetBytes) (RuntimeFiles, error) {
 	if err != nil {
 		return RuntimeFiles{}, err
 	}
+	detectorData, err := decompressAsset("BlazeFace detector model", assets.detectorGzip, 4<<20)
+	if err != nil {
+		return RuntimeFiles{}, err
+	}
 	if err := verifyBytes("LiteRT runtime", runtimeData, liteRTDLLSHA256); err != nil {
 		return RuntimeFiles{}, err
 	}
@@ -66,7 +85,10 @@ func extractRuntimeAssets(assets runtimeAssetBytes) (RuntimeFiles, error) {
 	if err := verifyBytes("Selfie Multiclass model", modelData, segmenterSHA256); err != nil {
 		return RuntimeFiles{}, err
 	}
-	setHash := liteRTDLLSHA256[:12] + "-" + assets.customSHA[:12] + "-" + segmenterSHA256[:12]
+	if err := verifyBytes("BlazeFace detector model", detectorData, detectorSHA256); err != nil {
+		return RuntimeFiles{}, err
+	}
+	setHash := liteRTDLLSHA256[:12] + "-" + assets.customSHA[:12] + "-" + segmenterSHA256[:12] + "-" + detectorSHA256[:12]
 	base, err := os.UserCacheDir()
 	if err != nil {
 		return RuntimeFiles{}, fmt.Errorf("vision: locate local runtime cache: %w", err)
@@ -87,9 +109,14 @@ func extractRuntimeAssets(assets runtimeAssetBytes) (RuntimeFiles, error) {
 	if err != nil {
 		return RuntimeFiles{}, err
 	}
+	detectorPath, err := writeVerifiedAsset(dir, "blaze_face_short_range.tflite", detectorData, detectorSHA256)
+	if err != nil {
+		return RuntimeFiles{}, err
+	}
 	return RuntimeFiles{
 		LibraryPath: runtimePath, CustomOpsPath: customPath, ModelPath: modelPath,
-		LibrarySHA256: liteRTDLLSHA256, CustomOpsSHA256: assets.customSHA, ModelSHA256: segmenterSHA256,
+		DetectorPath:  detectorPath,
+		LibrarySHA256: liteRTDLLSHA256, CustomOpsSHA256: assets.customSHA, ModelSHA256: segmenterSHA256, DetectorSHA256: detectorSHA256,
 	}, nil
 }
 

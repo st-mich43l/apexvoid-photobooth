@@ -37,6 +37,7 @@ type segmenterAPI struct {
 	cancel            func(uintptr) int32
 	inputTensor       func(uintptr, int32) uintptr
 	outputTensor      func(uintptr, int32) uintptr
+	outputCount       func(uintptr) int32
 	tensorType        func(uintptr) int32
 	tensorNumDims     func(uintptr) int32
 	tensorDim         func(uintptr, int32) int32
@@ -89,64 +90,7 @@ func NewSegmenter(files RuntimeFiles, threads int) (*Segmenter, error) {
 	}
 
 	s := &Segmenter{runtimeDLL: runtimeDLL, customDLL: customDLL}
-	if err := bindFunction(&s.api.modelCreate, runtimeDLL, "TfLiteModelCreate"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.modelDelete, runtimeDLL, "TfLiteModelDelete"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.optionsCreate, runtimeDLL, "TfLiteInterpreterOptionsCreate"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.optionsDelete, runtimeDLL, "TfLiteInterpreterOptionsDelete"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.setNumThreads, runtimeDLL, "TfLiteInterpreterOptionsSetNumThreads"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.enableCancel, runtimeDLL, "TfLiteInterpreterOptionsEnableCancellation"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.addCustomOp, runtimeDLL, "TfLiteInterpreterOptionsAddCustomOp"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.interpreterCreate, runtimeDLL, "TfLiteInterpreterCreate"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.interpreterDelete, runtimeDLL, "TfLiteInterpreterDelete"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.allocate, runtimeDLL, "TfLiteInterpreterAllocateTensors"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.invoke, runtimeDLL, "TfLiteInterpreterInvoke"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.cancel, runtimeDLL, "TfLiteInterpreterCancel"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.inputTensor, runtimeDLL, "TfLiteInterpreterGetInputTensor"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.outputTensor, runtimeDLL, "TfLiteInterpreterGetOutputTensor"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.tensorType, runtimeDLL, "TfLiteTensorType"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.tensorNumDims, runtimeDLL, "TfLiteTensorNumDims"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.tensorDim, runtimeDLL, "TfLiteTensorDim"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.tensorByteSize, runtimeDLL, "TfLiteTensorByteSize"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.copyFromBuffer, runtimeDLL, "TfLiteTensorCopyFromBuffer"); err != nil {
-		return nil, s.fail(err)
-	}
-	if err := bindFunction(&s.api.copyToBuffer, runtimeDLL, "TfLiteTensorCopyToBuffer"); err != nil {
+	if err := bindRuntimeAPI(&s.api, runtimeDLL); err != nil {
 		return nil, s.fail(err)
 	}
 	if err := bindFunction(&s.api.registerCustomOp, customDLL, "TfLiteFlutter_RegisterConvolution2DTransposeBias"); err != nil {
@@ -187,6 +131,41 @@ func NewSegmenter(files RuntimeFiles, threads int) (*Segmenter, error) {
 		return nil, s.fail(err)
 	}
 	return s, nil
+}
+
+func bindRuntimeAPI(api *segmenterAPI, runtimeDLL windows.Handle) error {
+	bindings := []struct {
+		dst  any
+		name string
+	}{
+		{&api.modelCreate, "TfLiteModelCreate"},
+		{&api.modelDelete, "TfLiteModelDelete"},
+		{&api.optionsCreate, "TfLiteInterpreterOptionsCreate"},
+		{&api.optionsDelete, "TfLiteInterpreterOptionsDelete"},
+		{&api.setNumThreads, "TfLiteInterpreterOptionsSetNumThreads"},
+		{&api.enableCancel, "TfLiteInterpreterOptionsEnableCancellation"},
+		{&api.addCustomOp, "TfLiteInterpreterOptionsAddCustomOp"},
+		{&api.interpreterCreate, "TfLiteInterpreterCreate"},
+		{&api.interpreterDelete, "TfLiteInterpreterDelete"},
+		{&api.allocate, "TfLiteInterpreterAllocateTensors"},
+		{&api.invoke, "TfLiteInterpreterInvoke"},
+		{&api.cancel, "TfLiteInterpreterCancel"},
+		{&api.inputTensor, "TfLiteInterpreterGetInputTensor"},
+		{&api.outputTensor, "TfLiteInterpreterGetOutputTensor"},
+		{&api.outputCount, "TfLiteInterpreterGetOutputTensorCount"},
+		{&api.tensorType, "TfLiteTensorType"},
+		{&api.tensorNumDims, "TfLiteTensorNumDims"},
+		{&api.tensorDim, "TfLiteTensorDim"},
+		{&api.tensorByteSize, "TfLiteTensorByteSize"},
+		{&api.copyFromBuffer, "TfLiteTensorCopyFromBuffer"},
+		{&api.copyToBuffer, "TfLiteTensorCopyToBuffer"},
+	}
+	for _, binding := range bindings {
+		if err := bindFunction(binding.dst, runtimeDLL, binding.name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Run performs one CPU inference. Input is RGB float32 normalized to [-1, 1].

@@ -43,9 +43,11 @@ type RuntimeFiles struct {
 	LibraryPath     string
 	CustomOpsPath   string
 	ModelPath       string
+	DetectorPath    string
 	LibrarySHA256   string
 	CustomOpsSHA256 string
 	ModelSHA256     string
+	DetectorSHA256  string
 }
 
 // Face contains only non-identifying geometry from one image analysis.

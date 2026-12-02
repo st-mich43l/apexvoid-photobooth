@@ -148,7 +148,7 @@ jobs:
             throw "standalone skin model inference failed (exit $($p.ExitCode))"
           }
           $r = Get-Content skin-runtime-selftest.json -Raw | ConvertFrom-Json
-          if (-not $r.ok -or -not $r.syntheticInput -or $r.outputValues -ne 393216) { throw "invalid standalone inference report: $($r | ConvertTo-Json)" }
+          if (-not $r.ok -or -not $r.syntheticInput -or $r.outputValues -ne 393216 -or $r.detectorOutputValues -ne 15232) { throw "invalid standalone inference report: $($r | ConvertTo-Json)" }
           Write-Host "Standalone model: $($r.model); init $($r.initializationMs) ms; cold $($r.inferenceColdMs) ms; warm $($r.inferenceWarmMs) ms"
           "Standalone PE-2 runtime: init $($r.initializationMs) ms; cold inference $($r.inferenceColdMs) ms; warm inference $($r.inferenceWarmMs) ms (synthetic input; not photo-quality evidence)." >> $env:GITHUB_STEP_SUMMARY
       - name: Self-test (start-up, SQLite, loopback server, simulated session; no window, no network, no ffmpeg beside the app)
@@ -177,7 +177,7 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path notices-ci.txt)) { throw 'Could not export bundled notices' }
           $notices = Get-Content notices-ci.txt -Raw
           if ($notices -notmatch 'SIL OPEN FONT LICENSE' -or $notices -notmatch 'GNU LESSER GENERAL PUBLIC LICENSE') { throw 'Bundled notices are incomplete' }
-          if ($notices -notmatch 'Apache License, Version 2.0' -or $notices -notmatch 'Model Card Multiclass Segmentation') { throw 'Bundled PE-2 runtime or model notices are missing' }
+          if ($notices -notmatch 'Apache License, Version 2.0' -or $notices -notmatch 'Model Card Multiclass Segmentation' -or $notices -notmatch 'BlazeFace Model Card') { throw 'Bundled PE-2 runtime or model notices are missing' }
       - name: "Camera probe on the runner (no camera attached; native enumeration must work and report everything as unverified)"
         shell: pwsh
         run: |

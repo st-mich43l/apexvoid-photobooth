@@ -25,6 +25,7 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/cache"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/printing"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/settings"
@@ -50,26 +51,29 @@ type Options struct {
 
 // Service is the bound application object. Its exported methods are the UI API.
 type Service struct {
-	opts        Options
-	log         *slog.Logger
-	logFile     *rotatingLog
-	settings    *settings.Manager
-	db          *storage.DB
-	owner       *storage.Ownership
-	store       *sessions.Store
-	tpl         *templates.Library
-	mgr         *camera.Manager
-	eng         *capture.Engine
-	prn         *printing.Manager
-	prnStore    printing.Store
-	prnStop     chan struct{}
-	prnDone     chan struct{}
-	restoreDone chan struct{}
-	edsdk       *edsdk.Driver
-	httpd       *mediaServer
-	enh         *enhancement.Engine // photo colour grading (PE-1)
-	presets     *presets.Registry   // enhancement styles; custom LUTs live in the library
-	enhCache    *cache.Cache        // enhancement previews
+	opts           Options
+	log            *slog.Logger
+	logFile        *rotatingLog
+	settings       *settings.Manager
+	db             *storage.DB
+	owner          *storage.Ownership
+	store          *sessions.Store
+	tpl            *templates.Library
+	mgr            *camera.Manager
+	eng            *capture.Engine
+	prn            *printing.Manager
+	prnStore       printing.Store
+	prnStop        chan struct{}
+	prnDone        chan struct{}
+	restoreDone    chan struct{}
+	edsdk          *edsdk.Driver
+	httpd          *mediaServer
+	enh            *enhancement.Engine // photo colour grading (PE-1)
+	presets        *presets.Registry   // enhancement styles; custom LUTs live in the library
+	enhCache       *cache.Cache        // enhancement previews
+	visionOnce     sync.Once
+	visionAnalyzer *vision.RuntimeAnalyzer
+	visionErr      error
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -360,6 +364,11 @@ func (s *Service) Shutdown() error {
 		errs = append(errs, err)
 	}
 	_ = s.edsdk.Close()
+	if s.visionAnalyzer != nil {
+		if err := s.visionAnalyzer.Close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	s.httpd.Close()
 	if err := s.db.Close(); err != nil {
 		errs = append(errs, err)
