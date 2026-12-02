@@ -71,6 +71,7 @@ type Service struct {
 	enh            *enhancement.Engine // photo colour grading (PE-1)
 	presets        *presets.Registry   // enhancement styles; custom LUTs live in the library
 	enhCache       *cache.Cache        // enhancement previews
+	visionCache    *vision.AnalysisCache
 	visionOnce     sync.Once
 	visionAnalyzer *vision.RuntimeAnalyzer
 	visionErr      error
@@ -160,6 +161,7 @@ func New(o Options) (*Service, error) {
 	// photo enhancement: bounded CPU work (two images at a time, up to four goroutines each)
 	s.enh = enhancement.New(enhancement.Options{})
 	s.enhCache = cache.New(enhancePreviewCacheMB << 20)
+	s.visionCache = vision.NewAnalysisCache(64 << 20)
 	var warn []string
 	if s.presets, warn, err = presets.New(filepath.Join(s.db.Layout.Root, "enhancement")); err != nil {
 		return nil, fmt.Errorf("load enhancement styles: %w", err)

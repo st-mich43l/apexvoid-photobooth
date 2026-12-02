@@ -117,7 +117,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 	defer cancel()
 	start := time.Now()
 	var inW, inH, outW, outH int
-	imgs, err := s.photoImages(sessionID, func(id, sha string, img image.Image) (image.Image, error) {
+	imgs, err := s.photoImages(sessionID, func(id, sha, contentSHA string, img image.Image) (image.Image, error) {
 		src := renderSource(t, img)
 		cfg, err := s.presets.Config(snap, enhancement.Seed(id, sha))
 		if err != nil {
@@ -137,7 +137,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			// group may disappear when renderSource reduces a high-resolution
 			// capture to the frame window size. The mask is then mapped to the
 			// exact render source dimensions before pixel processing.
-			analysis, analysisErr := analyzer.Analyze(ctx, img)
+			analysis, analysisErr := s.analyzeSkin(ctx, analyzer, id+":"+sha+":"+contentSHA, img)
 			if analysisErr != nil {
 				return nil, &enhanceError{reason: "beauty_analysis_failed", err: analysisErr}
 			}
@@ -192,7 +192,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 		rec.BeautyFallback = ee.reason
 		colorOnly := snap
 		colorOnly.Beauty = enhancement.BeautyConfig{}
-		imgs, colorErr := s.photoImages(sessionID, func(id, sha string, img image.Image) (image.Image, error) {
+		imgs, colorErr := s.photoImages(sessionID, func(id, sha, _ string, img image.Image) (image.Image, error) {
 			cfg, configErr := s.presets.Config(colorOnly, enhancement.Seed(id, sha))
 			if configErr != nil {
 				return nil, configErr
@@ -231,6 +231,19 @@ func hasSkinMask(mask *image.Gray) bool {
 		}
 	}
 	return false
+}
+
+func (s *Service) analyzeSkin(ctx context.Context, analyzer vision.Analyzer, sourceIdentity string, src image.Image) (vision.Analysis, error) {
+	key := vision.AnalysisCacheKey(sourceIdentity, src.Bounds())
+	if analysis, ok := s.visionCache.Get(key); ok {
+		return analysis, nil
+	}
+	analysis, err := analyzer.Analyze(ctx, src)
+	if err != nil {
+		return vision.Analysis{}, err
+	}
+	s.visionCache.Put(key, analysis)
+	return analysis, nil
 }
 
 // resizeSkinMask maps an ephemeral analysis mask to the reduced image used for
@@ -435,7 +448,7 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 			if err != nil {
 				return nil, err
 			}
-			analysis, err := analyzer.Analyze(ctx, img)
+			analysis, err := s.analyzeSkin(ctx, analyzer, srcID, img)
 			if err != nil {
 				return nil, err
 			}

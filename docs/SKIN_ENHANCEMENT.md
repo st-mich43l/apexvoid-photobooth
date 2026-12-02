@@ -26,6 +26,13 @@ current mask uses sparse BlazeFace keypoints and does not yet prove protection
 for every feature in the PE-2 requirements. The current CPU retouch pass is a
 prototype that needs real portrait review and quality work before release.
 
+Facial analysis is cached in memory with a 64 MiB LRU bound so beauty-slider
+changes can reuse face geometry and masks. Cache keys include source identity,
+post-EXIF-oriented dimensions, both pinned model checksums, and the preprocessing
+version. Cached masks and landmarks are copied on read and are never written to
+the session database or library. In-flight duplicate analysis is not yet
+coalesced.
+
 ## Profiles and controls
 
 Beauty profiles are separate from vibe styles:
@@ -69,7 +76,7 @@ See [model/runtime provenance](SKIN_ENHANCEMENT_MODELS.md).
   that review.
 - Measure final-preview and print-resolution latency and memory on target
   hardware; synthetic runtime inference is not a photo benchmark.
-- Finish verified cache reuse, concurrency, frontend behavior, Booth applied
+- Finish single-flight cache behavior, concurrency validation, frontend behavior, Booth applied
   status, and complete product documentation.
 
 Until these gates pass, keep the pull request in draft and do not advertise PE-2
