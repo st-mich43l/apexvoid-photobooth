@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"math"
 	"os"
 	"strconv"
@@ -132,7 +133,11 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			if analyzerErr != nil {
 				return nil, &enhanceError{reason: "beauty_unavailable", err: analyzerErr}
 			}
-			analysis, analysisErr := analyzer.Analyze(ctx, src)
+			// Analyze before the print-resolution optimization. A small face in a
+			// group may disappear when renderSource reduces a high-resolution
+			// capture to the frame window size. The mask is then mapped to the
+			// exact render source dimensions before pixel processing.
+			analysis, analysisErr := analyzer.Analyze(ctx, img)
 			if analysisErr != nil {
 				return nil, &enhanceError{reason: "beauty_analysis_failed", err: analysisErr}
 			}
@@ -142,7 +147,11 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			if !hasSkinMask(analysis.SkinMask) {
 				rec.SkippedBeautyPhotos++
 			}
-			out, err = s.enh.ProcessWithSkin(ctx, src, cfg, analysis.SkinMask)
+			mask := analysis.SkinMask
+			if mask != nil && (mask.Bounds().Dx() != src.Bounds().Dx() || mask.Bounds().Dy() != src.Bounds().Dy()) {
+				mask = resizeSkinMask(mask, src.Bounds().Dx(), src.Bounds().Dy())
+			}
+			out, err = s.enh.ProcessWithSkin(ctx, src, cfg, mask)
 		} else {
 			out, err = s.enh.Process(ctx, src, cfg)
 		}
@@ -222,6 +231,37 @@ func hasSkinMask(mask *image.Gray) bool {
 		}
 	}
 	return false
+}
+
+// resizeSkinMask maps an ephemeral analysis mask to the reduced image used for
+// print composition. Bilinear interpolation keeps the segmentation confidence
+// soft at the boundary; it does not persist mask data or change the source.
+func resizeSkinMask(src *image.Gray, width, height int) *image.Gray {
+	if src == nil || width <= 0 || height <= 0 {
+		return nil
+	}
+	sb := src.Bounds()
+	dst := image.NewGray(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		sy := (float64(y)+0.5)*float64(sb.Dy())/float64(height) - 0.5
+		y0 := max(0, min(sb.Dy()-1, int(math.Floor(sy))))
+		y1 := min(sb.Dy()-1, y0+1)
+		fy := max(0, min(1, sy-float64(y0)))
+		for x := 0; x < width; x++ {
+			sx := (float64(x)+0.5)*float64(sb.Dx())/float64(width) - 0.5
+			x0 := max(0, min(sb.Dx()-1, int(math.Floor(sx))))
+			x1 := min(sb.Dx()-1, x0+1)
+			fx := max(0, min(1, sx-float64(x0)))
+			v00 := float64(src.GrayAt(sb.Min.X+x0, sb.Min.Y+y0).Y)
+			v10 := float64(src.GrayAt(sb.Min.X+x1, sb.Min.Y+y0).Y)
+			v01 := float64(src.GrayAt(sb.Min.X+x0, sb.Min.Y+y1).Y)
+			v11 := float64(src.GrayAt(sb.Min.X+x1, sb.Min.Y+y1).Y)
+			top := v00 + (v10-v00)*fx
+			bottom := v01 + (v11-v01)*fx
+			dst.SetGray(x, y, color.Gray{Y: uint8(math.Round(top + (bottom-top)*fy))})
+		}
+	}
+	return dst
 }
 
 type enhanceError struct {
@@ -368,6 +408,12 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 		}
 	}
 	cfg := snap.Config(seed, nil)
+	if beauty.Enabled {
+		if err := beauty.Validate(); err != nil {
+			return nil, err
+		}
+		cfg.Beauty = beauty
+	}
 	lutSum := ""
 	if snap.LUT != nil {
 		lutSum = snap.LUT.SHA256
@@ -384,9 +430,6 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 			return nil, err
 		}
 		if beauty.Enabled {
-			if err := beauty.Validate(); err != nil {
-				return nil, err
-			}
 			c.Beauty = beauty
 			analyzer, err := s.skinAnalyzer()
 			if err != nil {
