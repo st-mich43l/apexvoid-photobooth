@@ -23,8 +23,8 @@ func TestLicensedPortraitInference(t *testing.T) {
 	defer analyzer.Close()
 
 	cases := []struct {
-		name          string
-		minimumFaces  int
+		name         string
+		minimumFaces int
 	}{
 		{name: "portrait-cc-by-2.0.jpg", minimumFaces: 1},
 		{name: "two-faces-cc-by-sa-4.0.jpg", minimumFaces: 2},
