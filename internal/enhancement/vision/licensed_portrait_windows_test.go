@@ -5,10 +5,13 @@ package vision
 import (
 	"context"
 	"image"
+	"image/color"
 	_ "image/jpeg"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 )
 
 func TestLicensedPortraitInference(t *testing.T) {
@@ -53,12 +56,51 @@ func TestLicensedPortraitInference(t *testing.T) {
 			if analysis.SkinMask == nil || !nonEmptyMask(analysis.SkinMask) {
 				t.Fatal("expected non-empty semantic facial-skin mask")
 			}
+			profile, ok := enhancement.BeautyProfile("natural")
+			if !ok {
+				t.Fatal("natural beauty profile is unavailable")
+			}
+			out, err := enhancement.New(enhancement.Options{Workers: 1, MaxConcurrent: 1}).ProcessWithSkin(
+				context.Background(), img,
+				enhancement.Config{Beauty: profile},
+				analysis.SkinMask,
+			)
+			if err != nil {
+				t.Fatalf("process real licensed photo with natural profile: %v", err)
+			}
+			changed, outside := compareMaskConfined(img, out, analysis.SkinMask)
+			if changed == 0 || outside != 0 {
+				t.Fatalf("natural profile changed %d masked pixels and %d pixels outside the mask; want masked changes and exact outside preservation", changed, outside)
+			}
 			// Keep logs to anonymous aggregate metrics. Never log or upload image
 			// contents, face coordinates, or per-person analysis.
-			t.Logf("licensed photo inference passed: dimensions=%dx%d faces=%d maskPixels=%d",
-				img.Bounds().Dx(), img.Bounds().Dy(), len(analysis.Faces), countMaskPixels(analysis.SkinMask))
+			t.Logf("licensed photo inference and mask-confined Natural processing passed: dimensions=%dx%d faces=%d maskPixels=%d changedPixels=%d",
+				img.Bounds().Dx(), img.Bounds().Dy(), len(analysis.Faces), countMaskPixels(analysis.SkinMask), changed)
 		})
 	}
+}
+
+func compareMaskConfined(src, out image.Image, mask *image.Gray) (changed, outside int) {
+	if src == nil || out == nil || mask == nil || src.Bounds().Dx() != out.Bounds().Dx() || src.Bounds().Dy() != out.Bounds().Dy() {
+		return 0, -1
+	}
+	b := src.Bounds()
+	mb := mask.Bounds()
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			before := color.NRGBAModel.Convert(src.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
+			after := color.NRGBAModel.Convert(out.At(x, y)).(color.NRGBA)
+			if before == after {
+				continue
+			}
+			if mask.GrayAt(mb.Min.X+x, mb.Min.Y+y).Y == 0 {
+				outside++
+			} else {
+				changed++
+			}
+		}
+	}
+	return changed, outside
 }
 
 func nonEmptyMask(mask *image.Gray) bool { return countMaskPixels(mask) > 0 }
