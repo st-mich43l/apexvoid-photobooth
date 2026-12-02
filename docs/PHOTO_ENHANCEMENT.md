@@ -288,10 +288,37 @@ Structured log lines (no image content, no biometric data):
   0..1. This matters because an invalid setting would otherwise make the whole settings file be set aside.
 - `allowGuestSelection` is reserved for a later phase and has no effect in PE-1.
 
-**Operator controls** are in Settings → **Photo enhancement**: enable for new sessions, default style, intensity
-(0–100 %), reset, a before/after preview (sample scene or the latest photo), `.cube` import, and removal of a custom
-style. The current default style cannot be removed. Backend API: `EnhancementPresets`, `ImportEnhancementLUT`,
-`RemoveEnhancementPreset`, and the preview route above.
+**Operator controls** (all save immediately through the existing `PatchSettings` path):
+
+- **Studio → Prepare Booth → Photo enhancement** is the day-to-day control: the on/off switch, the active style and
+  intensity, a before/after preview, and **Choose style…**, a gallery with one tile per style (every built-in and
+  custom style) rendered from the same photo by the real engine. The Dashboard shows whether enhancement is on and
+  which style new sessions will use.
+- **Settings → Photo enhancement** has the advanced options: default style list, intensity, reset, `.cube` import and
+  removal of a custom style. The current default style cannot be removed.
+- The previews use the latest photo in the library when there is one, otherwise the synthetic sample scene.
+
+**Saving.** The UI sends only the fields it changed (for example `{"enhancement":{"defaultIntensity":0.7}}`), and
+`PatchSettings` merges the `enhancement` object field by field into the backend's current values. Overlapping saves
+therefore cannot undo each other. (The first PE-1.1 build sent the whole object and a fast sequence of changes could
+revert an earlier one; `enhancement` is the only object merged this way, so other nested settings such as
+`cameraModes` keep replace semantics.)
+
+**Visibility in Booth.**
+
+- Before a session, the Booth welcome screen and the Studio *Photo* page name the style new sessions will use
+  ("Photo style: Seoul Soft · 80%"), or say "Photo style: Original" when enhancement is off, set to Original or 0 %, or
+  the saved style no longer exists.
+- On the result screen (guest Booth and Studio), and in the Gallery composition details, the text comes from the
+  composed image's persisted `media.enhancement` record, not from the current settings: "Style: Noir Glam · 100%" when
+  it was applied, or "Original photos: the style could not be applied" (reason in the tooltip) after a fallback. An
+  image with no record shows nothing.
+- The guest capture and selection workflow is unchanged, and there is no guest style picker.
+
+**Errors are visible.** A failed style list or preview shows a message with *Try again*; a failed save shows the
+error. Nothing is swallowed into an empty list.
+
+Backend API: `EnhancementPresets`, `ImportEnhancementLUT`, `RemoveEnhancementPreset`, and the preview route above.
 
 ## Tests
 
