@@ -1,8 +1,9 @@
 # Skin enhancement model and runtime evaluation
 
-Status: evaluation in progress. No model or inference runtime is enabled in the
-application yet. This document records candidates and the proof required before
-any model is packaged or PE-2 is advertised as available.
+Status: runtime proof in progress; PE-2 is not yet an application feature. The
+Windows build can now bundle a pinned segmentation model and LiteRT runtime,
+but face detection, facial-feature protection, retouching, UI integration and
+real-photo quality validation remain unimplemented.
 
 ## Candidate analysis stack
 
@@ -52,25 +53,47 @@ color-only path.
 ## Runtime and portable packaging gate
 
 The application currently builds as a CGO-free Windows x64 executable. Google
-documents a LiteRT/TensorFlow Lite C API shared library that is built from the
-LiteRT source with Bazel; the repository does not document a versioned
-standalone Windows C API archive. The app already depends on `purego`, which may
-allow a CGO-free Go binding to that C API, but this is not yet validated.
+documents the LiteRT/TensorFlow Lite C API shared library as a source build
+from the LiteRT repository. A candidate Windows x64 build is bundled by the
+Apache-2.0 `flutter_litert` project, which documents a static-CRT interpreter
+DLL and MediaPipe custom-op support. The app already depends on `purego`, which
+may allow a CGO-free Go binding to its C API. The selected route is pinned and
+the binary notices are generated into the application; its Windows inference
+proof is still pending. The project's [runtime and custom-op notes](https://github.com/google-ai-edge/flutter_litert#custom-ops)
+and [source license](https://github.com/google-ai-edge/flutter_litert/blob/main/LICENSE)
+are the starting point for that review. Google's [LiteRT C API build notes](https://github.com/google-ai-edge/LiteRT/blob/main/tflite/c/README.md)
+remain the primary reference for a direct source build.
+
+The runtime proof pins the TensorFlow Lite C API DLL to
+`google-ai-edge/flutter_litert` commit
+[`f31048612092d3eceaad4a034d88248a6c909678`](https://github.com/google-ai-edge/flutter_litert/tree/f31048612092d3eceaad4a034d88248a6c909678).
+The DLL is 4,965,369 bytes with SHA-256
+`1d524da2745e407697f28d5a6f31f16876e581bfbd1d2d134147727dc01ba790`.
+That repository's build workflow identifies TensorFlow Lite v2.21.0 as the
+runtime source and verifies the built DLL on Windows. Its custom-op C source is
+Apache-2.0 and is vendored under `internal/enhancement/vision/vendor/` with
+the original license headers. The codebase now contains the CGO-free C API
+binding, checksum-checked asset extraction path, and a Windows CI script to
+build the custom-op DLL with `/MT`, inspect DLL dependencies, and run the
+pinned segmentation model. The runtime proof is not passed until that workflow
+succeeds on Windows and records its measured initialization and inference
+times.
 
 The segmentation model must also be checked for custom operators. Google
-MediaPipe models can use `Convolution2DTransposeBias`; the LiteRT runtime has a
-specific implementation for this custom op, so a generic C API DLL must not be
-assumed to run the model. The runtime proof must establish the exact DLL,
-operator registration, transitive DLL set, licenses, checksums, and clean
-Windows loading behavior. No arbitrary third-party DLL or model conversion is
-accepted as a shortcut.
+MediaPipe models can use `Convolution2DTransposeBias`; the candidate bundled
+runtime documents a registration implementation for this custom op. The
+runtime proof must establish the exact DLL, operator registration, transitive
+DLL set, licenses, checksums, and clean Windows loading behavior. No
+unverified DLL or model conversion is accepted as a shortcut.
 
-Required proof before integration:
+Required proof before PE-2 integration:
 
-- Build or obtain a pinned, reproducible Windows x64 CPU runtime and document
-  its source revision, build command, license, and SHA-256.
-- Run both pinned models with the selected custom-op implementation from the
-  portable app process with `CGO_ENABLED=0` and no developer tools installed.
+- Pin and reproduce the Windows x64 CPU runtime and custom-op binary, then
+  document their source revision, build command, license, and SHA-256.
+- The Windows CI runtime test is configured to run only the Selfie Multiclass
+  model from a `CGO_ENABLED=0` Go test process. It does not run Face Landmarker
+  or the full application yet. Select and verify a multi-face detector and
+  dense landmarks before implementing feature-protected facial masks.
 - Verify tensor names, dimensions, preprocessing, output classes, coordinate
   transforms, and numerical stability on real portrait fixtures.
 - Confirm CPU-only operation, cancellation, bounded threads, deterministic

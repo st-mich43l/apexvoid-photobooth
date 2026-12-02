@@ -85,11 +85,25 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Configure MSVC for the statically linked MediaPipe custom operator
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - name: Frontend build
         working-directory: frontend
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      - name: Fetch and verify the pinned PE-2 model and LiteRT runtime; build the custom operator
+        shell: pwsh
+        run: ./scripts/prepare-pe2-runtime.ps1
+      - name: Keep verified PE-2 assets for the trusted Canon-enabled build
+        uses: actions/upload-artifact@v4
+        with:
+          name: pe2-windows-runtime-assets
+          path: internal/enhancement/vision/assets/
+          if-no-files-found: error
+          retention-days: 1
       - name: Fetch the pinned FFmpeg, verify its SHA-256 and prepare it for embedding
         shell: pwsh
         run: |
@@ -108,6 +122,9 @@ jobs:
       - name: Go tests on Windows (portable packages)
         shell: bash
         run: go test -count=1 ./internal/... ./cmd/photobooth
+      - name: Real pinned model inference (embedded runtime, no CGO)
+        shell: bash
+        run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestBundledSegmenter'
       - name: Windows resources (icon, manifest, version info)
         shell: bash
         working-directory: cmd/photobooth
@@ -117,7 +134,7 @@ jobs:
         run: |
           mkdir -p dist
           app_version=$(node -p "require('./frontend/package.json').version")
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags embedffmpeg \
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags embedffmpeg,embedvision \
             -ldflags "-H windowsgui -s -w -X main.version=${app_version}+${GITHUB_SHA::7}" \
             -o dist/ApexVoidPhotobooth.exe ./cmd/photobooth
           ls -l dist
@@ -147,6 +164,7 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path notices-ci.txt)) { throw 'Could not export bundled notices' }
           $notices = Get-Content notices-ci.txt -Raw
           if ($notices -notmatch 'SIL OPEN FONT LICENSE' -or $notices -notmatch 'GNU LESSER GENERAL PUBLIC LICENSE') { throw 'Bundled notices are incomplete' }
+          if ($notices -notmatch 'Apache License, Version 2.0' -or $notices -notmatch 'Model Card Multiclass Segmentation') { throw 'Bundled PE-2 runtime or model notices are missing' }
       - name: "Camera probe on the runner (no camera attached; native enumeration must work and report everything as unverified)"
         shell: pwsh
         run: |
@@ -226,6 +244,10 @@ jobs:
           ref: master
           path: .canon-ansible
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pe2-windows-runtime-assets
+          path: internal/enhancement/vision/assets
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26'
@@ -268,6 +290,7 @@ jobs:
         env:
           VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
           REQUIRE_EMBEDDED_FFMPEG: '1'
+          REQUIRE_EMBEDDED_VISION: '1'
         run: |
           set -euo pipefail
           if [ -z "$VAULT_PASSWORD" ]; then echo 'ANSIBLE_VAULT_PASSWORD is required for the Canon build' >&2; exit 1; fi
