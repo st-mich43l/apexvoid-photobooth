@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+import { api } from "../../shared/api";
+import { useApp } from "../../app/state";
+import { formatTranslation, translate } from "../../shared/i18n";
+import type { EnhancementPreset, Media } from "../../shared/types";
+import { activeStyle, appliedRecord, presetName, safely, useEnhancementPresets } from "./presets";
+
+/** Booth, before a session: the style new sessions will use (or that enhancement is off). Read from the saved settings, so it is what
+ *  the next session will snapshot. Shown in the guest's language; no controls. */
+export function PlannedStyleChip({ language }: { language?: string }) {
+  const { settings } = useApp();
+  const { presets, state } = useEnhancementPresets();
+  const a = activeStyle(settings, presets, state === "ready");
+  const t = (k: Parameters<typeof translate>[1]) => translate(language, k);
+  let text: string;
+  if (!a.grading) text = t("enhBoothStyleOriginal"); // off, Original, 0 %, or a style that is gone: the photos are used as captured
+  else text = formatTranslation(language, "enhBoothStyle", { name: a.preset ? presetName(a.preset, language) : settings.enhancement?.defaultPresetId ?? "", percent: a.percent });
+  return <p className={`enh-chip${a.grading ? " on" : ""}`} data-active={a.grading} role="status">{text}</p>;
+}
+
+/** What a composed image's record says, as text: the style and intensity applied, or that the style was not applied. null = no enhancement. */
+export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefined, language?: string): { text: string; applied: boolean; detail?: string } | null {
+  const [presets, setPresets] = useState<EnhancementPreset[]>([]);
+  const rec = appliedRecord(media);
+  useEffect(() => {
+    let live = true;
+    if (rec?.applied) safely(() => api.enhancementPresets()).then((l) => { if (live) setPresets(l ?? []); }).catch(() => { /* the id is shown instead of a name */ });
+    return () => { live = false; };
+  }, [rec?.applied, rec?.presetId]);
+  if (!rec) return null;
+  if (!rec.applied || rec.presetId === "original") {
+    return { text: translate(language, "enhResultFallback"), applied: false, detail: rec.fallback ? formatTranslation(language, "enhResultFallbackDetail", { reason: rec.fallback }) : undefined };
+  }
+  const p = presets.find((x) => x.id === rec.presetId);
+  return { text: formatTranslation(language, "enhResultApplied", { name: p ? presetName(p, language) : rec.presetId ?? "", percent: Math.round(rec.intensity * 100) }), applied: true };
+}
+
+/** The result screen: what was ACTUALLY applied to this composed image, from its persisted record. A fallback is reported as a fallback. */
+export function AppliedStyle({ mediaId, language }: { mediaId?: string; language?: string }) {
+  const [media, setMedia] = useState<Pick<Media, "enhancement"> | null>(null);
+  useEffect(() => {
+    let live = true;
+    setMedia(null);
+    if (!mediaId) return;
+    safely(() => api.getMedia(mediaId)).then((m) => { if (live) setMedia(m); }).catch(() => { /* no record: nothing is claimed */ });
+    return () => { live = false; };
+  }, [mediaId]);
+  const r = useAppliedText(media, language);
+  if (!r) return null; // enhancement was not part of this session
+  return <p className={`enh-chip ${r.applied ? "on" : "warn"}`} role="status" title={r.detail}>{r.text}</p>;
+}

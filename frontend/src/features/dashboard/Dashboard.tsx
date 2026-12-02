@@ -6,9 +6,10 @@ import { readinessDetail, readinessHeadline, readinessTranslation } from "../stu
 import { printerStatusLabel } from "../../shared/printInfo";
 import { backendLabel } from "../../shared/sourceInfo";
 import { Icon } from "../../shared/icons";
+import { activeStyle, presetName, useEnhancementPresets } from "../enhancement/presets";
 import type { Media, PrintersResult, ReadinessItem } from "../../shared/types";
 
-type Tone = "ok" | "warn" | "err";
+type Tone = "ok" | "warn" | "err" | "off";
 
 function StatCard({ icon, label, tone, status, value, sub, action, onAction, children }:
   { icon: string; label: string; tone: Tone; status: string; value: string; sub?: string; action: string; onAction: () => void; children?: React.ReactNode }) {
@@ -24,6 +25,21 @@ function StatCard({ icon, label, tone, status, value, sub, action, onAction, chi
       {children}
       <button className="stat-link" onClick={onAction}>{action}<span aria-hidden="true">→</span></button>
     </section>
+  );
+}
+
+/** Photo enhancement at a glance: on or off, and the style new sessions will use; one tap to Prepare Booth to change it. */
+function EnhancementStat({ go }: { go: (p: string) => void }) {
+  const { settings } = useApp();
+  const { t } = useT();
+  const { presets, state } = useEnhancementPresets();
+  const a = activeStyle(settings, presets, state === "ready");
+  const name = a.preset ? presetName(a.preset, settings.language) : settings.enhancement?.defaultPresetId ?? "";
+  const tone: Tone = !a.enabled ? "off" : a.unavailable ? "warn" : "ok";
+  return (
+    <StatCard icon="sparkle" label={t("enhSection")} tone={tone} status={a.enabled ? t("enhOn") : t("enhOff")}
+      value={!a.enabled ? t("enhOff") : a.unavailable ? t("enhUnavailable") : `${name} · ${a.percent}%`}
+      sub={a.enabled ? t("enhPanelHint") : t("enhActiveOff")} action={t("enhChooseStyle")} onAction={() => go("prepare")} />
   );
 }
 
@@ -113,6 +129,7 @@ export function Dashboard({ go, onBooth }: { go: (p: string) => void; onBooth?: 
           value={lib.freeBytes >= 0 ? `${bytes(lib.freeBytes, settings.language)} ${t("freeBytes")}` : t("unknownPrintHelp")}
           sub={interrupted ? tf("interruptedSessions", { count: interrupted }) : tf("savedMediaCount", { photos: lib.photos, videos: lib.videos })}
           action={t("openGallery")} onAction={() => go("gallery")} />
+        <EnhancementStat go={go} />
       </div>
 
       <div className="section-head"><h2>{t("recent")}</h2>{recent.length > 0 && <button className="ghost" onClick={() => go("gallery")}>{t("viewAll")}</button>}</div>

@@ -10,6 +10,7 @@ import type { Media, PrintJob, SessionCard } from "../../../shared/types";
 import type { TranslationKey } from "../../../shared/i18n";
 import { aspectOf, compositionFormat, defaultComposition, dominantOrientation, groupSessionMedia, photoGridBand, sessionActions, sessionStatusBadge } from "../sessionMedia";
 import { PrintDialog, ReframeDialog } from "./MediaViewer";
+import { useAppliedText } from "../../enhancement/StyleChips";
 
 const jobStatusKey = { submitting: "jobStatusSubmitting", queued: "jobStatusQueued", printing: "jobStatusPrinting", completed: "jobStatusCompleted", removed: "jobStatusRemoved", failed: "jobStatusFailed", unknown: "jobStatusUnknown" } as const;
 /** Large tiles use the 1600 px preview; bigger grids keep to the 420 px thumbnails so memory stays bounded. */
@@ -296,6 +297,7 @@ function CompositionPanel({ session, compositions, active, hasPhotos, elsewhere,
   const { error, run, clear } = useAction();
   const [printing, setPrinting] = useState(false);
   const index = active ? compositions.indexOf(active) + 1 : 0;
+  const applied = useAppliedText(active, settings?.language);
   const busy = session.status === "active" || session.status === "trashing" || session.status === "trashed";
   return <aside className="sd-panel sd-composition" aria-labelledby="sd-comp-title">
     <header className="sd-panel-head">
@@ -333,6 +335,7 @@ function CompositionPanel({ session, compositions, active, hasPhotos, elsewhere,
         <div><dt>{t("sdFormat")}</dt><dd>{formatLabel(active, t, tf) || "—"}</dd></div>
         <div><dt>{t("sdResolution")}</dt><dd>{tf("sdPixels", { width: active.width, height: active.height })}</dd></div>
         <div><dt>{t("sdCreated")}</dt><dd>{when(active.capturedAt, settings?.language)}</dd></div>
+        {applied && <div><dt>{t("sdStyle")}</dt><dd title={applied.detail}>{applied.text.replace(/^[^:]+:\s*/, "")}</dd></div>}
       </dl>
     </>}
     {printing && active && <PrintDialog media={active} onClose={() => setPrinting(false)} />}

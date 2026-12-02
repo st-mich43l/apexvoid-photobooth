@@ -35,6 +35,10 @@ func (s *Service) SaveSettings(n settings.Settings) (SaveResult, error) {
 	return SaveResult{RestartRequired: restart}, nil
 }
 
+// mergeFieldwise lists settings objects whose patches are merged field by field. Everything else is replaced whole
+// (maps such as cameraModes rely on that to delete entries).
+var mergeFieldwise = map[string]bool{"enhancement": true}
+
 // PatchSettings changes only the named settings and leaves every other value as it
 // is *now* on the backend. The UI used to send its whole copy of the settings, so a
 // stale copy (for example one that predates a camera chosen on another page) silently
@@ -55,6 +59,18 @@ func (s *Service) PatchSettings(patch map[string]any) (SaveResult, error) {
 		switch k {
 		case "kioskPin", "kioskPinSet":
 			continue
+		}
+		if mergeFieldwise[k] {
+			// Overlapping saves from the UI each carry only the fields they changed. Merging them into the *current* object
+			// (instead of replacing it) means a quick second change can never put an earlier one back.
+			if pm, ok := v.(map[string]any); ok {
+				if cm, ok := cur[k].(map[string]any); ok {
+					for kk, vv := range pm {
+						cm[kk] = vv
+					}
+					continue
+				}
+			}
 		}
 		cur[k] = v
 	}

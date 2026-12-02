@@ -12,6 +12,7 @@ import { QuickSettings } from "./QuickSettings";
 import { groupView, itemsOf, readinessHeadline, readinessTranslation, VIEW_LABEL, viewOf, type View } from "./status";
 import { TestPrint } from "../../printer/operator/TestPrint";
 import { useLatest } from "./latest";
+import { EnhancementPanel } from "../../enhancement/EnhancementPanel";
 
 /** Prepare Booth: the daily start-of-day check. Camera, printer, frames and storage on one screen, built on the single
  *  BoothReadiness() answer (no second readiness engine); every fix is one tap away on the page that owns the setting. */
@@ -110,6 +111,8 @@ export function PreparePage({ go, onOpenBooth, opening }: { go: (page: string) =
           </div>
           <Lines items={frm} />
         </PrepCard>
+
+        <EnhancementPanel go={go} />
 
         <PrepCard id="storage" icon="storage" title={t("storage")} view={groupView(sto)}
           actions={<><button onClick={() => go("settings")}>{t("librarySettings")}</button><button onClick={() => { void api.openLibraryFolder(); }}><Icon name="folder" size={16} /> {t("openMediaFolder")}</button></>}>

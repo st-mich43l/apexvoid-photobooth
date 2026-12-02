@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { translate } from "../../../shared/i18n";
 import type { BoothReadiness } from "../../../shared/types";
 import { BrandMark, GuestMessage, PrimaryAction } from "./parts";
@@ -19,6 +20,8 @@ export interface WelcomeProps {
   language?: string; blocked: boolean; resetting: boolean; guestText: string; readiness: BoothReadiness | null;
   resetFailed: boolean; resetError: string; modeError?: string;
   onStart: () => void; onRetryReset: () => void; onLanguageChange?: (language: "en" | "vi") => void;
+  /** Optional small note under the hint (the photo style new sessions will use). */
+  styleChip?: ReactNode;
 }
 
 /** The first thing a guest sees. One big action; any reason it cannot start is stated plainly, never hidden by the artwork. */
@@ -54,6 +57,7 @@ export function Welcome(p: WelcomeProps) {
           </PrimaryAction>
         </div>
         <p className="g-hint g-rise r5">{p.resetting ? t("gettingReady") : t("chooseFrame")}</p>
+        {p.styleChip}
       </div>
     </div>
   );

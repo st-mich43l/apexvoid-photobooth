@@ -379,6 +379,16 @@ const enhancementEn = {
   enhPreviewBefore: "Original", enhPreviewAfter: "With style", enhPreviewSample: "Sample preview (synthetic test scene)", enhPreviewLatest: "Preview on the latest photo",
   enhImportLut: "Import .cube LUT…", enhImportHint: "3D .cube LUTs made for normal photos (sRGB), up to 16 MB and 65³ points. LUTs for log video (C-Log, S-Log, V-Log) are refused.",
   enhImported: "Style “{name}” added", enhRemoveStyle: "Remove this custom style", enhRemoved: "Custom style removed. Sessions that used it keep their look.",
+  enhOn: "On", enhOff: "Off", enhActive: "Active style", enhActiveOff: "Off: photos are used exactly as captured.",
+  enhUnavailable: "This style is no longer available. New sessions will use Original.",
+  enhPanelHint: "Applies to new sessions. Photos already taken keep their look.",
+  enhChooseStyle: "Choose style…", enhAdvanced: "Advanced settings", enhSaved: "Photo enhancement saved",
+  enhDialogTitle: "Choose a photo style", enhDialogHint: "Tap a style to use it for new sessions. The previews use the same photo.", enhDone: "Done",
+  enhListLoading: "Loading styles…", enhListFailed: "The style list could not be loaded.", enhPreviewFailed: "The preview could not be made.",
+  enhStyleSelected: "Selected", enhPreviewOf: "Preview: {name}",
+  enhBoothStyle: "Photo style: {name} · {percent}%", enhBoothStyleOriginal: "Photo style: Original",
+  enhResultApplied: "Style: {name} · {percent}%", enhResultFallback: "Original photos: the style could not be applied", enhResultFallbackDetail: "Reason: {reason}",
+  sdStyle: "Style",
 } as const;
 const enhancementVi: Record<keyof typeof enhancementEn, string> = {
   enhPresetOriginal: "Nguyên bản", enhPresetOriginalDesc: "Không chỉnh màu: ảnh giữ nguyên như khi chụp.",
@@ -398,6 +408,16 @@ const enhancementVi: Record<keyof typeof enhancementEn, string> = {
   enhPreviewBefore: "Ảnh gốc", enhPreviewAfter: "Có phong cách", enhPreviewSample: "Xem trước mẫu (ảnh thử tổng hợp)", enhPreviewLatest: "Xem trước trên ảnh mới nhất",
   enhImportLut: "Nhập LUT .cube…", enhImportHint: "LUT 3D .cube dành cho ảnh thường (sRGB), tối đa 16 MB và 65³ điểm. LUT cho video log (C-Log, S-Log, V-Log) sẽ bị từ chối.",
   enhImported: "Đã thêm phong cách “{name}”", enhRemoveStyle: "Xóa phong cách tùy chỉnh này", enhRemoved: "Đã xóa phong cách tùy chỉnh. Các phiên đã dùng phong cách này vẫn giữ nguyên giao diện.",
+  enhOn: "Bật", enhOff: "Tắt", enhActive: "Phong cách đang dùng", enhActiveOff: "Tắt: ảnh được dùng đúng như khi chụp.",
+  enhUnavailable: "Phong cách này không còn nữa. Các phiên mới sẽ dùng Nguyên bản.",
+  enhPanelHint: "Áp dụng cho các phiên mới. Ảnh đã chụp giữ nguyên giao diện.",
+  enhChooseStyle: "Chọn phong cách…", enhAdvanced: "Cài đặt nâng cao", enhSaved: "Đã lưu tăng cường ảnh",
+  enhDialogTitle: "Chọn phong cách ảnh", enhDialogHint: "Chạm vào một phong cách để dùng cho các phiên mới. Các bản xem trước dùng cùng một ảnh.", enhDone: "Xong",
+  enhListLoading: "Đang tải danh sách phong cách…", enhListFailed: "Không tải được danh sách phong cách.", enhPreviewFailed: "Không tạo được bản xem trước.",
+  enhStyleSelected: "Đang chọn", enhPreviewOf: "Xem trước: {name}",
+  enhBoothStyle: "Phong cách ảnh: {name} · {percent}%", enhBoothStyleOriginal: "Phong cách ảnh: Nguyên bản",
+  enhResultApplied: "Phong cách: {name} · {percent}%", enhResultFallback: "Ảnh nguyên bản: không áp dụng được phong cách", enhResultFallbackDetail: "Lý do: {reason}",
+  sdStyle: "Phong cách",
 };
 export type TranslationKey = keyof typeof en | keyof typeof enMore | keyof typeof builderEn | keyof typeof galleryEn | keyof typeof enhancementEn;
 export const translationDomains = [en, enMore, builderEn, galleryEn, enhancementEn] as const;

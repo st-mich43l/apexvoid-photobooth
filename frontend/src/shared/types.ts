@@ -55,6 +55,8 @@ export interface Settings {
 
 /** Photo enhancement (PE-1). Each new session snapshots it; existing sessions never change. */
 export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; allowGuestSelection: boolean }
+/** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */
+export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<EnhancementSettings> };
 export interface EnhancementPreset {
   id: string; version: number; nameKey?: string; descriptionKey?: string; name?: string; category: string; builtin: boolean;
   defaultIntensity: number; colorProfile: string; lut?: { sha256: string; title?: string; size?: number; amount: number } | null;
@@ -90,6 +92,8 @@ export interface Media {
   previewRel: string; editedRel: string; edits: string; width: number; height: number; sizeBytes: number; sha256: string;
   durationMs: number; simulated: boolean; source: string; status: string; capturedAt: string;
   frameId: string; frameName: string; variantId: string; frameRev: number; frameDir: string;
+  /** composed images: the enhancement applied when it was rendered (JSON; "" = none) */
+  enhancement?: string;
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

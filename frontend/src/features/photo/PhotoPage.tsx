@@ -4,11 +4,14 @@ import { ShootFlow } from "../booth/ShootFlow";
 import { usePrepareMode } from "../studio/usePrepareMode";
 import type { FrameChoice } from "../../shared/types";
 import { LocalizedDiagnostic } from "../../shared/ui";
-import { useT } from "../../app/state";
+import { useApp, useT } from "../../app/state";
+import { PlannedStyleChip } from "../enhancement/StyleChips";
 
 /** Studio photo session: pick a frame first (it sets the number of photos), then prepare the camera and shoot. */
 export function PhotoPage() {
   const { t } = useT();
+  const { settings } = useApp();
+  const language = settings?.language;
   const { prepare, dialog, error } = usePrepareMode();
   const [frame, setFrame] = useState<FrameChoice | null>(null);
   const [shooting, setShooting] = useState(false);
@@ -20,6 +23,7 @@ export function PhotoPage() {
   return (
     <div className="page">
       {!shooting && <h1>{t("photoSessionTitle")}</h1>}
+      {!shooting && <PlannedStyleChip language={language} />}
       {error && <div className="note err" role="alert"><div><LocalizedDiagnostic text={error} summary="errorCamera" /></div></div>}
       {shooting && frame
         ? <ShootFlow variant="studio" frame={frame} onChangeFrame={() => setShooting(false)} onDone={() => { setShooting(false); }} />

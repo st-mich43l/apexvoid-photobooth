@@ -9,6 +9,7 @@ import { LeaveDialog } from "./LeaveDialog";
 import { ResultPrint } from "./ResultPrint";
 import { sessionGate } from "./sessionGate";
 import { SourceChip } from "./SourceChip";
+import { AppliedStyle, PlannedStyleChip } from "../enhancement/StyleChips";
 import { formatTranslation, photoCount, translate } from "../../shared/i18n";
 import { useLocale } from "../../shared/locale";
 import { useApp } from "../../app/state";
@@ -145,6 +146,7 @@ export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone 
         <GuestShoot language={language} s={s} camera={camera} frame={frame} countdownSeconds={settings?.countdownSeconds} plannedShots={Math.max(settings?.shots ?? 8, frame.photos)} busy={busy} error={!!error} onClearError={clear} slow={slow}
           mediaUrl={mediaUrl} frameUrl={frameUrl} resultId={resultId} finishing={finishing}
           print={resultId ? <ResultPrint mediaId={resultId} booth /> : null}
+          styleNote={resultId ? <AppliedStyle mediaId={resultId} language={language} /> : null}
           onStart={() => run(() => api.startShooting(frame.id, frame.variantId, frame.caption))}
           onChangeFrame={onChangeFrame ? () => onChangeFrame(frame) : undefined}
           selection={selection} previewsReady={previewsReady} onImageStatus={imageStatus} mirrored={!!settings?.previewMirror} onContinue={() => { void submitChoice(); }} onCancel={() => setAbandon(true)}
@@ -159,6 +161,7 @@ export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone 
     <div className="shoot">
       <SimulatedRibbon />
       <SourceChip />
+      {s.state === "PREVIEW" && <PlannedStyleChip language={language} />}
       {camera.reconnecting && (booth
         ? <div className="reconnect-card" role="status"><div className="spinner" /><div><strong>{t("reconnecting")}</strong><span>{t("safePhotos")}{slow ? t("slowReconnect") : ""}</span></div></div>
         : <div className="note warn">{t("studioReconnect")}</div>)}
@@ -227,6 +230,7 @@ export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone 
         <div className="done">
           <h2>{booth ? t("allDone") : t("saved")}</h2>
           {booth && <p className="muted">{t("photosReady")}</p>}
+          {resultId && <AppliedStyle mediaId={resultId} language={language} />}
           {s.warning && <div className="note warn"><LocalizedDiagnostic text={s.warning} summary="captureWarning" /></div>}
           <div className="result">
             {resultId

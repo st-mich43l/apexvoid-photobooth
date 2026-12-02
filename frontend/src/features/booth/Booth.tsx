@@ -5,6 +5,7 @@ import { FrameSelection } from "../frames/FrameSelection";
 import { enterFullscreen } from "../../shared/fullscreen";
 import { GuestHeader, GuestMessage, type Step } from "./guest/parts";
 import { Welcome } from "./guest/Welcome";
+import { PlannedStyleChip } from "../enhancement/StyleChips";
 import { GuestLocale, type Language } from "../../shared/locale";
 import { Icon } from "../../shared/icons";
 import { LeaveDialog } from "./LeaveDialog";
@@ -167,7 +168,7 @@ export function Booth({ onExited }: { onExited: () => void }) {
       {screen !== "welcome" && <GuestHeader step={step} language={guestLanguage} />}
       {screen === "welcome" && (
         <Welcome onLanguageChange={setGuestLanguage} language={guestLanguage} blocked={blocked} resetting={resetting} guestText={guestText} readiness={readiness} resetFailed={gate.phase === "failed"} resetError={gate.error}
-          modeError={modeError ? translate(guestLanguage, "cameraNotReady") : ""} onStart={() => setScreen("frames")} onRetryReset={() => { void sessionGate.reset(); }} />
+          modeError={modeError ? translate(guestLanguage, "cameraNotReady") : ""} onStart={() => setScreen("frames")} onRetryReset={() => { void sessionGate.reset(); }} styleChip={<PlannedStyleChip language={guestLanguage} />} />
       )}
       {screen === "frames" && (
         <>
