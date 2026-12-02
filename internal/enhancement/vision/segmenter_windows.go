@@ -52,7 +52,8 @@ type segmenterAPI struct {
 
 // Segmenter runs the official MediaPipe Selfie Multiclass model on CPU. Its
 // input is interleaved RGB float32 normalized to [-1,1], row-major at 256².
-// Output is the 256²×6 confidence tensor in model label order.
+// Output is the 256²×6 model-score tensor in model label order. Values are
+// finite scores; they are not guaranteed to be calibrated probabilities.
 type Segmenter struct {
 	mu          sync.Mutex
 	api         segmenterAPI
@@ -194,6 +195,8 @@ func NewSegmenter(files RuntimeFiles, threads int) (*Segmenter, error) {
 
 // Run performs one CPU inference. Input is RGB float32 normalized to [-1, 1].
 // The result has shape [256,256,6], labels in the pinned Google model order.
+// Values are raw model scores and must be converted to confidence weights by
+// post-processing before they are used as a mask.
 func (s *Segmenter) Run(ctx context.Context, input []float32) ([]float32, error) {
 	if len(input) != segmenterInputN {
 		return nil, fmt.Errorf("vision: expected %d input floats, got %d", segmenterInputN, len(input))
@@ -244,8 +247,8 @@ func (s *Segmenter) Run(ctx context.Context, input []float32) ([]float32, error)
 		return nil, fmt.Errorf("vision: output tensor copy failed (status %d)", st)
 	}
 	for i, v := range mask {
-		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || v < -0.001 || v > 1.001 {
-			return nil, fmt.Errorf("vision: invalid probability at output %d", i)
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1000 {
+			return nil, fmt.Errorf("vision: invalid model score at output %d", i)
 		}
 	}
 	return mask, nil

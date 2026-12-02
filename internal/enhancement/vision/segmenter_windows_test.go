@@ -4,6 +4,7 @@ package vision
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 )
@@ -50,7 +51,10 @@ func TestBundledSegmenterRunsPinnedModel(t *testing.T) {
 		t.Fatalf("unexpected output lengths: %d and %d", len(first), len(second))
 	}
 	nonzero := false
+	minimum, maximum := float32(math.Inf(1)), float32(math.Inf(-1))
 	for i := range first {
+		minimum = min(minimum, first[i])
+		maximum = max(maximum, first[i])
 		if first[i] != 0 {
 			nonzero = true
 		}
@@ -61,7 +65,7 @@ func TestBundledSegmenterRunsPinnedModel(t *testing.T) {
 	if !nonzero {
 		t.Fatal("model returned an entirely empty result")
 	}
-	t.Logf("LiteRT init %s; synthetic input inference cold %s, warm %s", initDuration, firstDuration, secondDuration)
+	t.Logf("LiteRT init %s; synthetic input inference cold %s, warm %s; raw model score range [%g, %g]", initDuration, firstDuration, secondDuration, minimum, maximum)
 }
 
 func TestBundledSegmenterRejectsInvalidInputs(t *testing.T) {

@@ -9,10 +9,14 @@ real-photo quality validation remain unimplemented.
 
 The leading candidate is a two-model stack from Google MediaPipe:
 
-1. **Selfie Multiclass 256×256** estimates per-pixel probabilities for
-   background, hair, body skin, face skin, clothes, and other/accessory regions.
-   The model card says it supports multiple people. Its output can provide the
-   semantic face-skin region and help preserve hair, clothes, and accessories.
+1. **Selfie Multiclass 256×256** classifies pixels as background, hair, body
+   skin, face skin, clothes, and other/accessory regions. The pinned raw TFLite
+   tensor contains finite model scores, not calibrated probabilities; the
+   MediaPipe task applies post-processing to produce its documented probability
+   masks. PE-2 must implement and test equivalent normalization before using a
+   score as mask confidence. The model card says it supports multiple people.
+   Its output can provide the semantic face-skin region and help preserve hair,
+   clothes, and accessories.
 2. **Face Landmarker float16/1** detects multiple faces and returns dense facial
    landmarks. These landmarks can constrain the semantic mask and protect eyes,
    eyebrows, lips, and teeth. They are not a face parser and cannot by themselves
@@ -89,6 +93,12 @@ runtime documents a registration implementation for this custom op. The
 runtime proof must establish the exact DLL, operator registration, transitive
 DLL set, licenses, checksums, and clean Windows loading behavior. No
 unverified DLL or model conversion is accepted as a shortcut.
+
+The first Windows inference attempt confirmed that the raw model output at
+least includes values outside `[0,1]`. The runtime now rejects non-finite or
+implausibly large scores and reports the observed score range in CI. It does
+not yet apply the MediaPipe softmax/post-processing or generate a photographic
+mask.
 
 Required proof before PE-2 integration:
 
