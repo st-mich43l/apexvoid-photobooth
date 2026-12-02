@@ -1,6 +1,7 @@
 /* Operator shell: navigation floats above the page without taking its width. */
 .studio-shell { display: block; height: 100%; }
-.studio-shell main { height: 100%; min-width: 0; overflow: auto; padding-bottom: 112px; }
+.studio-shell { --nav-clear: 112px; }
+.studio-shell main { height: 100%; min-width: 0; overflow: auto; padding-bottom: var(--nav-clear); }
 .studio-shell .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 32px 10px; }
 .studio-shell .brand { flex: 0 0 auto; padding: 0; }
 .studio-shell .brand div { display: block; }
@@ -9,11 +10,12 @@
 .studio-shell .fullscreen-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 14px; }
 .studio-shell .booth-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 14px; color: #2a1020; font-weight: 750; background: linear-gradient(135deg, #e0809f, #f6b3ca); border-color: transparent; box-shadow: 0 8px 22px rgba(224,128,159,.25); white-space: nowrap; }
 .studio-shell .page { max-width: 1400px; margin-inline: auto; }
-.studio-shell .bottom-nav { position: fixed; z-index: 30; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; border: 1px solid rgba(167,139,250,.28); border-radius: 24px; background: rgba(24,17,43,.94); backdrop-filter: blur(18px); box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.08) inset; }
+.studio-shell .bottom-nav { --nav-btn-w: 72px; --nav-btn-h: 56px; --nav-font: 11px; --nav-icon: 20px; --nav-pad: 8px; --nav-gap: 4px; --nav-radius: 24px; --nav-lift: 16px; position: fixed; z-index: 30; left: 50%; bottom: max(var(--nav-lift), env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-direction: row; align-items: center; gap: var(--nav-gap); padding: var(--nav-pad); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; border: 1px solid rgba(167,139,250,.28); border-radius: var(--nav-radius); background: rgba(24,17,43,.94); backdrop-filter: blur(18px); box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.08) inset; }
 .studio-shell .bottom-nav .nav-group { display: flex; flex-direction: row; flex: 0 0 auto; gap: 3px; }
 .studio-shell .bottom-nav .nav-group.tools { margin-left: 5px; padding-left: 8px; border-left: 1px solid var(--line-soft); }
-.studio-shell .bottom-nav button { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 72px; min-height: 56px; padding: 6px 9px; font-size: 11px; text-align: center; white-space: nowrap; }
-.studio-shell .bottom-nav button .nav-label { width: auto; color: inherit; font-size: 11px; }
+.studio-shell .bottom-nav button { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: var(--nav-btn-w); min-height: var(--nav-btn-h); padding: 6px 9px; font-size: var(--nav-font); text-align: center; white-space: nowrap; }
+.studio-shell .bottom-nav button .nav-label { width: auto; color: inherit; font-size: var(--nav-font); }
+.studio-shell .bottom-nav button .icon { width: var(--nav-icon); height: var(--nav-icon); }
 .studio-shell .bottom-nav button.active::before { left: 14px; right: 14px; top: auto; bottom: 2px; width: auto; height: 3px; border-radius: 3px; }
 .studio-shell .bottom-nav button:focus-visible, .studio-shell .topbar button:focus-visible { outline: 3px solid var(--rose); outline-offset: -2px; }
 @media (max-width: 760px), (orientation: portrait) {
@@ -23,6 +25,17 @@
   .studio-shell .topbar-actions { gap: 7px; }
   .studio-shell .bottom-nav { justify-content: flex-start; }
   .studio-shell .page { padding-inline: 16px; }
+}
+/* The floating bar grows with the screen: unchanged on small windows, larger on desktop and on portrait touchscreens. */
+@media (min-width: 900px) {
+  .studio-shell { --nav-clear: 124px; }
+  .studio-shell .bottom-nav { --nav-btn-w: 80px; --nav-btn-h: 62px; --nav-font: 12.5px; --nav-icon: 23px; --nav-pad: 9px; --nav-radius: 26px; --nav-lift: 18px; }
+}
+@media (min-width: 1200px) {
+  .studio-shell { --nav-clear: 136px; }
+  .studio-shell .bottom-nav { --nav-btn-w: 90px; --nav-btn-h: 70px; --nav-font: 13.5px; --nav-icon: 26px; --nav-pad: 10px; --nav-gap: 5px; --nav-radius: 28px; --nav-lift: 20px; }
+  .studio-shell .bottom-nav button { padding: 8px 12px; }
+  .studio-shell .bottom-nav button.active::before { left: 18px; right: 18px; }
 }
 .language-switcher { display: inline-flex; position: relative; align-items: center; }
 .language-switcher select { width: auto; min-height: 44px; max-width: 170px; padding: 8px 30px 8px 10px; border-radius: 14px; font-size: 12px; }
