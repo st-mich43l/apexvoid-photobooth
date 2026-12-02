@@ -2,19 +2,23 @@
 
 ## Status
 
-No PE-2 image-quality benchmark has been completed. The current implementation
-has no reviewed licensed portrait fixture set, no photo comparison sheet, and
-no target-hardware latency or peak-memory measurements. Synthetic tensors and
-generated test scenes do not meet the visual acceptance criteria.
+No PE-2 image-quality benchmark has been completed. Two licensed real-photo
+fixtures now pass local face detection and mask inference in Windows CI, but
+their masks and retouched output have not been visually reviewed. There is no
+photo comparison sheet or target-hardware latency or peak-memory measurement.
+Synthetic tensors and unreviewed masks do not meet the visual acceptance
+criteria.
 
 ## Runtime evidence
 
 | Check | Result | What it establishes |
 | --- | --- | --- |
-| Windows x64 LiteRT segmenter and detector inference, CI run 46845605780 | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. Synthetic tensors only. |
-| Standalone one-file extraction and inference, CI run 46845605780 | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. Synthetic tensors only. |
-| GitHub-hosted Windows synthetic segmenter timing, CI run 46842633178 | Init 1,046 ms; cold 288 ms; warm 285 ms | Segmenter only; hosted runner, not the N100 target; not a photo-processing benchmark. |
-| Real portrait detection and mask review | Not run | No photographic quality conclusion is supported. |
+| Windows x64 LiteRT segmenter and detector inference, CI run [46850015868](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46850015868) | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. |
+| Licensed portrait inference, same run | Passed: 1304×1692; 1 face; 145,411 nonzero mask pixels | Confirms local inference and a nonempty mask on one real portrait; no mask accuracy or retouch quality conclusion. |
+| Licensed two-face composite inference, same run | Passed: 2015×1035; 2 faces; 457,162 nonzero mask pixels | Confirms two detections on a composite, not a natural group; no group quality conclusion. |
+| Standalone one-file extraction and inference, CI run 46850015868 | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. |
+| GitHub-hosted Windows synthetic segmenter timing, CI run 46850015868 | Init 269 ms; cold 298 ms; warm 261 ms | Segmenter only; hosted runner, not the N100 target; not a photo-processing benchmark. |
+| Real portrait visual review and retouch comparisons | Not done | No photographic quality conclusion is supported. |
 | Processing at 640×480, 1920×1080, and 6000×4000 | Not measured | Performance targets remain unverified. |
 | Target device, cold/warm latency, p50/p95, memory, CPU | Not measured | No deployment performance claim is made. |
 

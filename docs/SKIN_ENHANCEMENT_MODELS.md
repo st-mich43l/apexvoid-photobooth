@@ -1,9 +1,10 @@
 # Skin enhancement model and runtime evaluation
 
-Status: PE-2 remains incomplete. A Windows x64 CPU runtime and pinned
-segmentation model passed CI inference from a standalone portable executable
-using synthetic input. Face detection and mask composition are under
-implementation; they have not yet passed Windows inference or portrait review.
+Status: PE-2 remains incomplete. A Windows x64 CPU runtime, pinned
+segmentation and detection models, and face-mask composition passed CI
+inference on licensed real photographs. The resulting masks and retouch output
+have not received visual quality review; this is real-image inference evidence,
+not photographic acceptance.
 
 ## Candidate analysis stack
 
@@ -25,11 +26,8 @@ The current candidate is a two-model stack from Google MediaPipe:
    as a production-quality semantic face parser.
 
 Both model cards state Apache License 2.0. The source versions are pinned to the
-official Google Cloud Storage paths below. Before packaging, CI must download
-the exact artifacts, verify SHA-256, preserve the model cards and attribution,
-and run an actual CPU inference test. The hashes below are recorded from
-artifacts whose provenance identifies the corresponding official Google URL;
-the CI fetch must independently verify the bytes before they are trusted.
+official Google Cloud Storage paths below. CI downloads the exact artifacts,
+verifies SHA-256, preserves model cards and attribution, and runs CPU inference.
 
 | Asset | Pinned source | SHA-256 | License evidence |
 | --- | --- | --- | --- |
@@ -51,8 +49,12 @@ not committed or uploaded as artifacts.
 
 The second fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The first
-checks a real portrait. These tests provide real-image inference evidence, not
-ground-truth mask accuracy, demographic coverage, retouch quality, personality
+checks a real portrait. CI run
+[46850015868](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46850015868)
+passed both inferences using the bundled Windows models: portrait 1304×1692,
+one face, 145,411 nonzero mask pixels; composite 2015×1035, two faces, 457,162
+nonzero mask pixels. These tests provide real-image inference evidence, not
+ground-truth mask accuracy, demographic coverage, retouch quality, subject
 release evidence, or a professional-photo quality claim. Visual evaluation
 still requires a broader consented/licensed suite and a reviewer.
 
@@ -102,20 +104,22 @@ Apache-2.0 and is vendored under `internal/enhancement/vision/vendor/` with
 the original license headers. The codebase now contains the CGO-free C API
 binding, checksum-checked asset extraction path, and a Windows CI script to
 build the custom-op DLL with `/MT`, inspect DLL dependencies, and run the
-pinned models. Windows CI run
-[46842633178](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46842633178)
-and the subsequent full CI run
-[46845605780](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46845605780)
+pinned models. Windows CI runs
+[46842633178](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46842633178),
+[46845605780](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46845605780),
+and [46850015868](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46850015868)
 passed model and custom-op hash verification, Windows portable-package tests,
 actual CPU inference for both models, the single-file Windows build, and a
 fresh-cache self-test from that executable without adjacent developer DLLs.
+The latest run also passed the licensed real-photo inference checks above.
 The checks asserted segmenter output size (393,216 values) and detector output
-size (15,232 values). The standalone synthetic-input self-test in run 46842633178
-measured segmenter initialization at 1,046 ms, cold inference at 288 ms, and
-warm inference at 285 ms on a GitHub-hosted Windows Server 2025 runner. Those
+size (15,232 values). The standalone synthetic-input self-test in run 46850015868
+measured segmenter initialization at 269 ms, cold inference at 298 ms, and
+warm inference at 261 ms on a GitHub-hosted Windows Server 2025 runner. Those
 timings are not target-hardware benchmarks. Synthetic inputs establish runtime
-loading, packaging, and tensor contracts only; they do not establish real-photo
-face detection or image quality.
+loading, packaging, and tensor contracts only. Real-photo detection and mask
+construction now run in CI, but neither inference counts nor mask pixel totals
+establish mask accuracy or retouch quality.
 
 The segmentation model must also be checked for custom operators. Google
 MediaPipe models can use `Convolution2DTransposeBias`; the candidate bundled
@@ -127,29 +131,27 @@ unverified DLL or model conversion is accepted as a shortcut.
 The first Windows inference attempt confirmed that the raw model output
 includes values outside `[0,1]`. The runtime now rejects non-finite or
 implausibly large scores; a stable softmax extracts the face-skin class for
-mask construction. Synthetic output tests exercise normalization and geometry,
-but no photographic mask has passed visual review.
+mask construction. Real fixtures now exercise inference, face detection, and
+nonempty mask construction; no photographic mask has passed visual review.
 
 Remaining proof before production PE-2:
 
-- Repeat Windows x64 CPU runtime verification as the runtime or models change,
-  including output tensor shapes, checksums, notices, DLL dependencies, and
-  standalone first-run extraction. Run 46842633178 passed this gate for the
-  currently pinned assets.
 - Review real face detections, landmarks, segmentation masks, and retouched
-  output. Synthetic input validates execution only, not face detection quality.
+  output. The new fixtures validate inference and nonempty masks, not mask
+  accuracy or retouch quality.
 - Acquire and review licensed real portrait fixtures spanning individuals,
   couples, groups, face scales, skin tones, lighting, rotation, glasses,
   facial hair, and occlusion.
 - Add a dense feature parser or demonstrate that the current semantic mask and
   sparse protection are safe enough for the required cases. Do not infer safety
   from synthetic charts or model output dimensions.
-- Verify tensor names, dimensions, preprocessing, output classes, coordinate
-  transforms, and numerical stability on real portrait fixtures.
+- Continue validating tensor names, dimensions, preprocessing, output classes,
+  coordinate transforms, and numerical stability across a broader real portrait
+  suite.
 - Confirm CPU-only operation, cancellation, bounded threads, deterministic
   post-processing, and resource cleanup.
-- Repeat the runtime build or fetch in CI and verify every shipped asset before
-  producing a Windows portable executable.
+- Repeat runtime build/fetch, checksums, notices, DLL dependency checks, and
+  standalone extraction in CI for every release candidate.
 
 Until these gates pass, PE-2 remains unavailable and PE-1 behavior remains the
 only supported enhancement path.
