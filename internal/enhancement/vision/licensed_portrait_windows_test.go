@@ -65,51 +65,68 @@ func TestLicensedPortraitInference(t *testing.T) {
 			if analysis.SkinMask == nil || !nonEmptyMask(analysis.SkinMask) {
 				t.Fatal("expected non-empty semantic facial-skin mask")
 			}
-			profile, ok := enhancement.BeautyProfile("natural")
-			if !ok {
-				t.Fatal("natural beauty profile is unavailable")
-			}
 			regions := make([]image.Rectangle, 0, len(analysis.Faces))
 			for _, face := range analysis.Faces {
 				regions = append(regions, face.Bounds)
 			}
-			processingStart := time.Now()
-			out, err := enhancement.New(enhancement.Options{Workers: 1, MaxConcurrent: 1}).ProcessWithSkinRegions(
-				context.Background(), img,
-				enhancement.Config{Beauty: profile},
-				analysis.SkinMask, regions,
-			)
-			if err != nil {
-				t.Fatalf("process real licensed photo with natural profile: %v", err)
-			}
-			processingTime := time.Since(processingStart)
-			changed, outside := compareMaskConfined(img, out, analysis.SkinMask)
-			if changed == 0 || outside != 0 {
-				t.Fatalf("natural profile changed %d masked pixels and %d pixels outside the mask; want masked changes and exact outside preservation", changed, outside)
+			engine := enhancement.New(enhancement.Options{Workers: 1, MaxConcurrent: 1})
+			outputs := make(map[string]image.Image, 4)
+			outputs["Original"] = img
+			var naturalTime time.Duration
+			for _, id := range []string{"natural", "soft", "studio"} {
+				profile, ok := enhancement.BeautyProfile(id)
+				if !ok {
+					t.Fatalf("%s beauty profile is unavailable", id)
+				}
+				processingStart := time.Now()
+				out, err := engine.ProcessWithSkinRegions(
+					context.Background(), img,
+					enhancement.Config{Beauty: profile},
+					analysis.SkinMask, regions,
+				)
+				processingTime := time.Since(processingStart)
+				if err != nil {
+					t.Fatalf("process real licensed photo with %s profile: %v", id, err)
+				}
+				changed, outside := compareMaskConfined(img, out, analysis.SkinMask)
+				if changed == 0 || outside != 0 {
+					t.Fatalf("%s profile changed %d masked pixels and %d pixels outside the mask; want masked changes and exact outside preservation", id, changed, outside)
+				}
+				outputs[strings.ToUpper(id[:1])+id[1:]] = out
+				if id == "natural" {
+					naturalTime = processingTime
+				}
 			}
 			if evidenceDir := os.Getenv("PE2_PORTRAIT_EVIDENCE_DIR"); evidenceDir != "" {
-				if err := writePortraitEvidence(evidenceDir, tc.name, img, out, analysis.SkinMask, analysis.Faces); err != nil {
+				if err := writePortraitEvidence(evidenceDir, tc.name, img, outputs, analysis.SkinMask, analysis.Faces); err != nil {
 					t.Fatalf("write licensed-photo visual review evidence: %v", err)
 				}
 			}
 			// Logs contain only aggregate counts. When visual evidence is enabled,
 			// only attributed derivatives of these public CC fixtures are uploaded.
-			t.Logf("licensed photo inference and mask-confined Natural processing passed: dimensions=%dx%d faces=%d maskPixels=%d changedPixels=%d",
-				img.Bounds().Dx(), img.Bounds().Dy(), len(analysis.Faces), countMaskPixels(analysis.SkinMask), changed)
-			t.Logf("hosted Windows stage timings (not target-device benchmarks): analysis=%s naturalProcessing=%s", analysisTime.Round(time.Millisecond), processingTime.Round(time.Millisecond))
+			t.Logf("licensed photo inference and mask-confined Natural, Soft, and Studio processing passed: dimensions=%dx%d faces=%d maskPixels=%d",
+				img.Bounds().Dx(), img.Bounds().Dy(), len(analysis.Faces), countMaskPixels(analysis.SkinMask))
+			t.Logf("hosted Windows stage timings (not target-device benchmarks): analysis=%s naturalProcessing=%s", analysisTime.Round(time.Millisecond), naturalTime.Round(time.Millisecond))
 		})
 	}
 }
 
-func writePortraitEvidence(root, name string, src, result image.Image, mask *image.Gray, faces []Face) error {
+func writePortraitEvidence(root, name string, src image.Image, results map[string]image.Image, mask *image.Gray, faces []Face) error {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}
 	b := src.Bounds()
-	sheet := image.NewNRGBA(image.Rect(0, 0, 2*b.Dx(), b.Dy()))
-	draw.Draw(sheet, image.Rect(0, 0, b.Dx(), b.Dy()), src, b.Min, draw.Src)
-	draw.Draw(sheet, image.Rect(b.Dx(), 0, 2*b.Dx(), b.Dy()), result, result.Bounds().Min, draw.Src)
-	if err := saveJPEG(filepath.Join(root, name+"-original-natural.jpg"), sheet); err != nil {
+	labels := []string{"Original", "Natural", "Soft", "Studio"}
+	sheet := image.NewNRGBA(image.Rect(0, 0, 2*b.Dx(), 2*b.Dy()))
+	for i, label := range labels {
+		img := results[label]
+		if img == nil {
+			return fmt.Errorf("missing %s comparison image", label)
+		}
+		dst := image.Rect((i%2)*b.Dx(), (i/2)*b.Dy(), (i%2+1)*b.Dx(), (i/2+1)*b.Dy())
+		draw.Draw(sheet, dst, img, img.Bounds().Min, draw.Src)
+	}
+	if err := saveJPEG(filepath.Join(root, name+"-original-natural-soft-studio.jpg"), sheet); err != nil {
 		return err
 	}
 
@@ -167,12 +184,15 @@ func writePortraitEvidence(root, name string, src, result image.Image, mask *ima
 		}
 		padX, padY := fb.Dx()/3, fb.Dy()/3
 		cropBounds := image.Rect(fb.Min.X-padX, fb.Min.Y-padY, fb.Max.X+padX, fb.Max.Y+padY).Intersect(b)
-		crop := image.NewNRGBA(image.Rect(0, 0, 2*cropBounds.Dx(), cropBounds.Dy()))
-		draw.Draw(crop, image.Rect(0, 0, cropBounds.Dx(), cropBounds.Dy()), src, cropBounds.Min, draw.Src)
-		resultMin := result.Bounds().Min
-		resultPoint := image.Pt(resultMin.X+cropBounds.Min.X-b.Min.X, resultMin.Y+cropBounds.Min.Y-b.Min.Y)
-		draw.Draw(crop, image.Rect(cropBounds.Dx(), 0, 2*cropBounds.Dx(), cropBounds.Dy()), result, resultPoint, draw.Src)
-		if err := saveJPEG(filepath.Join(root, fmt.Sprintf("%s-face-%02d-detail.jpg", name, i+1)), crop); err != nil {
+		crop := image.NewNRGBA(image.Rect(0, 0, 2*cropBounds.Dx(), 2*cropBounds.Dy()))
+		for variant, label := range labels {
+			img := results[label]
+			resultMin := img.Bounds().Min
+			resultPoint := image.Pt(resultMin.X+cropBounds.Min.X-b.Min.X, resultMin.Y+cropBounds.Min.Y-b.Min.Y)
+			dst := image.Rect((variant%2)*cropBounds.Dx(), (variant/2)*cropBounds.Dy(), (variant%2+1)*cropBounds.Dx(), (variant/2+1)*cropBounds.Dy())
+			draw.Draw(crop, dst, img, resultPoint, draw.Src)
+		}
+		if err := saveJPEG(filepath.Join(root, fmt.Sprintf("%s-face-%02d-profile-detail.jpg", name, i+1)), crop); err != nil {
 			return err
 		}
 	}
