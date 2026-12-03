@@ -2,6 +2,7 @@ package vision
 
 import (
 	"container/list"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -23,6 +24,7 @@ type AnalysisCache struct {
 	used     int
 	items    map[string]*list.Element
 	lru      list.List
+	flights  map[string]*analysisFlight
 }
 
 type analysisCacheEntry struct {
@@ -31,10 +33,22 @@ type analysisCacheEntry struct {
 	bytes    int
 }
 
+type analysisFlight struct {
+	done          chan struct{}
+	analysis      Analysis
+	err           error
+	waiters       int
+	ownerCanceled bool
+}
+
 // NewAnalysisCache creates a cache with a strict memory bound. A non-positive
 // bound disables storage while preserving the same safe API.
 func NewAnalysisCache(maxBytes int) *AnalysisCache {
-	return &AnalysisCache{maxBytes: maxBytes, items: make(map[string]*list.Element)}
+	return &AnalysisCache{
+		maxBytes: maxBytes,
+		items:    make(map[string]*list.Element),
+		flights:  make(map[string]*analysisFlight),
+	}
 }
 
 // AnalysisCacheKey identifies all inputs that affect inference and geometry.
@@ -54,6 +68,96 @@ func (c *AnalysisCache) Get(key string) (Analysis, bool) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.getLocked(key)
+}
+
+// GetOrAnalyze returns a cached analysis or joins an in-flight calculation for
+// the same key. The analysis function runs outside the cache lock. Each caller
+// receives its own copy, and a canceled waiter leaves the shared calculation
+// running for other callers. A failure is shared only with current waiters and
+// is never cached.
+func (c *AnalysisCache) GetOrAnalyze(ctx context.Context, key string, analyze func(context.Context) (Analysis, error)) (Analysis, error) {
+	if analyze == nil {
+		return Analysis{}, fmt.Errorf("vision: nil analysis function")
+	}
+	if err := ctx.Err(); err != nil {
+		return Analysis{}, err
+	}
+	if c == nil || key == "" {
+		return invokeAnalysis(ctx, analyze)
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return Analysis{}, err
+		}
+		if analysis, ok := c.Get(key); ok {
+			return analysis, nil
+		}
+
+		c.mu.Lock()
+		if analysis, ok := c.getLocked(key); ok {
+			c.mu.Unlock()
+			return analysis, nil
+		}
+		if flight := c.flights[key]; flight != nil {
+			flight.waiters++
+			c.mu.Unlock()
+			select {
+			case <-flight.done:
+				c.mu.Lock()
+				flight.waiters--
+				ownerCanceled := flight.ownerCanceled
+				analysis, err := cloneAnalysis(flight.analysis), flight.err
+				c.mu.Unlock()
+				if err := ctx.Err(); err != nil {
+					return Analysis{}, err
+				}
+				// The caller that led the flight may have canceled its preview
+				// while this caller still needs the same source analysis. Retry
+				// ownership instead of propagating another request's cancellation.
+				if ownerCanceled {
+					continue
+				}
+				return analysis, err
+			case <-ctx.Done():
+				c.mu.Lock()
+				flight.waiters--
+				c.mu.Unlock()
+				return Analysis{}, ctx.Err()
+			}
+		}
+		flight := &analysisFlight{done: make(chan struct{})}
+		c.flights[key] = flight
+		c.mu.Unlock()
+
+		analysis, err := invokeAnalysis(ctx, analyze)
+		ownerCanceled := ctx.Err() != nil
+		if err == nil {
+			c.Put(key, analysis)
+		}
+		c.mu.Lock()
+		flight.analysis = cloneAnalysis(analysis)
+		flight.err = err
+		flight.ownerCanceled = ownerCanceled
+		delete(c.flights, key)
+		close(flight.done)
+		c.mu.Unlock()
+		return cloneAnalysis(analysis), err
+	}
+}
+
+func invokeAnalysis(ctx context.Context, analyze func(context.Context) (Analysis, error)) (analysis Analysis, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			analysis = Analysis{}
+			err = fmt.Errorf("vision: analysis panicked: %v", recovered)
+		}
+	}()
+	return analyze(ctx)
+}
+
+// getLocked returns an independent copy and updates the LRU. c.mu must be held.
+func (c *AnalysisCache) getLocked(key string) (Analysis, bool) {
 	e, ok := c.items[key]
 	if !ok {
 		return Analysis{}, false

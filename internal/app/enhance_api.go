@@ -235,15 +235,9 @@ func hasSkinMask(mask *image.Gray) bool {
 
 func (s *Service) analyzeSkin(ctx context.Context, analyzer vision.Analyzer, sourceIdentity string, src image.Image) (vision.Analysis, error) {
 	key := vision.AnalysisCacheKey(sourceIdentity, src.Bounds())
-	if analysis, ok := s.visionCache.Get(key); ok {
-		return analysis, nil
-	}
-	analysis, err := analyzer.Analyze(ctx, src)
-	if err != nil {
-		return vision.Analysis{}, err
-	}
-	s.visionCache.Put(key, analysis)
-	return analysis, nil
+	return s.visionCache.GetOrAnalyze(ctx, key, func(ctx context.Context) (vision.Analysis, error) {
+		return analyzer.Analyze(ctx, src)
+	})
 }
 
 // resizeSkinMask maps an ephemeral analysis mask to the reduced image used for
