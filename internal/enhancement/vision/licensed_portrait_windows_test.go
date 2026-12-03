@@ -4,9 +4,12 @@ package vision
 
 import (
 	"context"
+	"fmt"
 	"image"
 	"image/color"
-	_ "image/jpeg"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -72,12 +75,84 @@ func TestLicensedPortraitInference(t *testing.T) {
 			if changed == 0 || outside != 0 {
 				t.Fatalf("natural profile changed %d masked pixels and %d pixels outside the mask; want masked changes and exact outside preservation", changed, outside)
 			}
+			if evidenceDir := os.Getenv("PE2_PORTRAIT_EVIDENCE_DIR"); evidenceDir != "" {
+				if err := writePortraitEvidence(evidenceDir, tc.name, img, out, analysis.SkinMask, analysis.Faces); err != nil {
+					t.Fatalf("write licensed-photo visual review evidence: %v", err)
+				}
+			}
 			// Keep logs to anonymous aggregate metrics. Never log or upload image
 			// contents, face coordinates, or per-person analysis.
 			t.Logf("licensed photo inference and mask-confined Natural processing passed: dimensions=%dx%d faces=%d maskPixels=%d changedPixels=%d",
 				img.Bounds().Dx(), img.Bounds().Dy(), len(analysis.Faces), countMaskPixels(analysis.SkinMask), changed)
 		})
 	}
+}
+
+func writePortraitEvidence(root, name string, src, result image.Image, mask *image.Gray, faces []Face) error {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	b := src.Bounds()
+	sheet := image.NewNRGBA(image.Rect(0, 0, 2*b.Dx(), b.Dy()))
+	draw.Draw(sheet, image.Rect(0, 0, b.Dx(), b.Dy()), src, b.Min, draw.Src)
+	draw.Draw(sheet, image.Rect(b.Dx(), 0, 2*b.Dx(), b.Dy()), result, result.Bounds().Min, draw.Src)
+	if err := saveJPEG(filepath.Join(root, name+"-original-natural.jpg"), sheet); err != nil {
+		return err
+	}
+
+	overlay := image.NewNRGBA(b)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			base := color.NRGBAModel.Convert(src.At(x, y)).(color.NRGBA)
+			m := uint16(mask.GrayAt(mask.Bounds().Min.X+x-b.Min.X, mask.Bounds().Min.Y+y-b.Min.Y).Y)
+			// A translucent magenta mask overlay makes protected features and
+			// boundary coverage visible against the source photograph.
+			alpha := m * 3 / 5
+			blend := func(channel uint8) uint8 { return uint8((uint16(channel)*(255-alpha) + uint16(255)*alpha + 127) / 255) }
+			overlay.SetNRGBA(x, y, color.NRGBA{R: blend(base.R), G: uint8((uint16(base.G)*(255-alpha) + 127) / 255), B: blend(base.B), A: 255})
+		}
+	}
+	maskFile, err := os.Create(filepath.Join(root, name+"-skin-mask-overlay.png"))
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(maskFile, overlay); err != nil {
+		_ = maskFile.Close()
+		return err
+	}
+	if err := maskFile.Close(); err != nil {
+		return err
+	}
+
+	for i, face := range faces {
+		fb := face.Bounds.Intersect(b)
+		if fb.Empty() {
+			continue
+		}
+		padX, padY := fb.Dx()/3, fb.Dy()/3
+		cropBounds := image.Rect(fb.Min.X-padX, fb.Min.Y-padY, fb.Max.X+padX, fb.Max.Y+padY).Intersect(b)
+		crop := image.NewNRGBA(image.Rect(0, 0, 2*cropBounds.Dx(), cropBounds.Dy()))
+		draw.Draw(crop, image.Rect(0, 0, cropBounds.Dx(), cropBounds.Dy()), src, cropBounds.Min, draw.Src)
+		resultMin := result.Bounds().Min
+		resultPoint := image.Pt(resultMin.X+cropBounds.Min.X-b.Min.X, resultMin.Y+cropBounds.Min.Y-b.Min.Y)
+		draw.Draw(crop, image.Rect(cropBounds.Dx(), 0, 2*cropBounds.Dx(), cropBounds.Dy()), result, resultPoint, draw.Src)
+		if err := saveJPEG(filepath.Join(root, fmt.Sprintf("%s-face-%02d-detail.jpg", name, i+1)), crop); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func saveJPEG(path string, img image.Image) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := jpeg.Encode(file, img, &jpeg.Options{Quality: 92}); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
 }
 
 func compareMaskConfined(src, out image.Image, mask *image.Gray) (changed, outside int) {

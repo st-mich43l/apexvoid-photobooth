@@ -3,11 +3,11 @@
 ## Status
 
 No PE-2 image-quality benchmark has been completed. Two licensed real-photo
-fixtures now pass local face detection and mask inference in Windows CI, but
-their masks and retouched output have not been visually reviewed. There is no
-photo comparison sheet or target-hardware latency or peak-memory measurement.
-Synthetic tensors and unreviewed masks do not meet the visual acceptance
-criteria.
+fixtures pass local face detection and mask inference in Windows CI. CI creates
+attributed source/retouch comparisons, face-detail crops, and mask overlays for
+review, but no human quality review or target-hardware latency or peak-memory
+measurement has been completed. Synthetic tensors and unreviewed masks do not
+meet the visual acceptance criteria.
 
 ## Runtime evidence
 
@@ -19,7 +19,7 @@ criteria.
 | Standalone one-file extraction and inference, same run | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. |
 | Facial-analysis cache concurrency and cancellation, same run | Passed | Single-flight tests cover duplicate requests, canceled leaders/waiters, uncached large results, independent copies, and edit/dimension invalidation. |
 | GitHub-hosted Windows synthetic segmenter timing, CI run 46850015868 | Init 269 ms; cold 298 ms; warm 261 ms | Segmenter only; hosted runner, not the N100 target; not a photo-processing benchmark. |
-| Real portrait visual review and retouch comparisons | Not done | No photographic quality conclusion is supported. |
+| Real portrait visual review and retouch comparisons | Artifact pending human review | No photographic quality conclusion is supported. |
 | Face-size-adaptive smoothing behavior | Unit tested, not visually evaluated | Radius scales from 1 to 5 pixels according to rendered face height; the semantic mask remains the pixel-change boundary. This does not establish pleasing smoothing. |
 | Processing at 640×480, 1920×1080, and 6000×4000 | Not measured | Performance targets remain unverified. |
 | Target device, cold/warm latency, p50/p95, memory, CPU | Not measured | No deployment performance claim is made. |

@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 
-# Public CC-licensed real photographs used only for aggregate inference checks.
-# They are downloaded to the ephemeral GitHub runner and are never committed,
-# uploaded as artifacts, or written into test logs.
+# Public CC-licensed real photographs used for inference and short-lived visual
+# review. Inputs stay in ephemeral runner storage and are never committed or
+# uploaded; an attributed artifact contains only generated comparison images.
 $root = Join-Path $env:RUNNER_TEMP 'pe2-portrait-fixtures'
 if (Test-Path $root) { Remove-Item $root -Recurse -Force }
 New-Item $root -ItemType Directory -Force | Out-Null

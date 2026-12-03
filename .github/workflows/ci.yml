@@ -129,7 +129,30 @@ jobs:
         shell: bash
         env:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+          PE2_PORTRAIT_EVIDENCE_DIR: ${{ runner.temp }}\pe2-portrait-evidence
         run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestLicensedPortraitInference$'
+      - name: Attribute public CC fixtures and publish short-lived visual review evidence
+        shell: pwsh
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP 'pe2-portrait-evidence'
+          if (-not (Test-Path $evidence)) { throw 'Licensed-photo visual evidence was not generated' }
+          @'
+          # PE-2 visual review evidence
+
+          These comparison images and mask overlays are generated derivatives for internal engineering review.
+
+          - Portrait: Sabine Mondestin, “Face portrait (50242061457)”, CC BY 2.0. Source: https://commons.wikimedia.org/wiki/File:Face_portrait_(50242061457).jpg . License: https://creativecommons.org/licenses/by/2.0/ .
+          - Two-face composite: Autisticeditor 20, “Human faces”, CC BY-SA 4.0. Source: https://commons.wikimedia.org/wiki/File:Human_faces.jpg . License: https://creativecommons.org/licenses/by-sa/4.0/ . Derivatives of this fixture are shared under CC BY-SA 4.0.
+
+          Left side of each comparison is the source; right side is the Natural profile output. The mask overlay uses magenta to show inferred skin coverage. These public fixtures are narrow technical examples and do not establish demographic coverage or professional photo quality.
+          '@ | Set-Content (Join-Path $evidence 'ATTRIBUTION.md') -Encoding utf8
+      - name: Upload temporary PE-2 visual review evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: pe2-public-cc-visual-review
+          path: ${{ runner.temp }}\pe2-portrait-evidence\
+          if-no-files-found: error
+          retention-days: 3
       - name: Real pinned model inference (embedded runtime, no CGO)
         shell: bash
         run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestBundledSegmenter'

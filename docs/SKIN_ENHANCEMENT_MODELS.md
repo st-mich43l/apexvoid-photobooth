@@ -38,9 +38,10 @@ verifies SHA-256, preserves model cards and attribution, and runs CPU inference.
 
 Windows CI downloads two real photographs to the runner's temporary folder,
 checks the Commons-reported sizes and SHA-1 digests, then runs the actual bundled
-face detector and skin segmenter. It records only image dimensions, detected
-face count, and nonzero mask-pixel count. The photos and any rendered output are
-not committed or uploaded as artifacts.
+face detector and skin segmenter. The input files remain ephemeral and are not
+committed or uploaded. CI creates source/retouch comparisons, face crops, and
+mask overlays for visual review in an attributed artifact retained for three
+days; the artifact includes the applicable CC attribution and share-alike terms.
 
 | Fixture | License and attribution | Pinned source identity |
 | --- | --- | --- |
@@ -50,7 +51,7 @@ not committed or uploaded as artifacts.
 The second fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The first
 checks a real portrait. CI run
-[47025633068](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47025633068)
+[47031203520](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47031203520)
 passed both inferences and ran the Natural retouch pass using the bundled
 Windows models: portrait 1304×1692, one face, 145,411 nonzero mask pixels and
 134,928 changed pixels; composite 2015×1035, two faces, 457,162 nonzero mask
