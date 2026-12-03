@@ -36,7 +36,26 @@ $fixtures = @(
 
 foreach ($fixture in $fixtures) {
   $path = Join-Path $root $fixture.Name
-  Invoke-WebRequest -Uri $fixture.Url -OutFile $path
+  $downloaded = $false
+  for ($attempt = 1; $attempt -le 5; $attempt++) {
+    try {
+      Invoke-WebRequest -Uri $fixture.Url -OutFile $path -UserAgent 'ApexVoid-Photobooth-CI/1.0 (https://github.com/st-mich43l/apexvoid-photobooth)' -TimeoutSec 90
+      $downloaded = $true
+      break
+    }
+    catch {
+      if ($attempt -eq 5) { throw }
+      $delay = [Math]::Min(120, [Math]::Pow(2, $attempt) * 5)
+      $response = $_.Exception.Response
+      if ($null -ne $response -and $null -ne $response.Headers) {
+        $retryAfter = $response.Headers['Retry-After']
+        if ($retryAfter -match '^\d+$') { $delay = [Math]::Max($delay, [Math]::Min(120, [int]$retryAfter)) }
+      }
+      Write-Warning "Download failed for $($fixture.Name) (attempt $attempt/5); retrying in $delay seconds."
+      Start-Sleep -Seconds $delay
+    }
+  }
+  if (-not $downloaded) { throw "Unable to download public portrait fixture $($fixture.Name)" }
   $item = Get-Item $path
   $sha1 = (Get-FileHash $path -Algorithm SHA1).Hash.ToLowerInvariant()
   if ($item.Length -ne $fixture.Bytes) { throw "Portrait fixture size mismatch for $($fixture.Name)" }
