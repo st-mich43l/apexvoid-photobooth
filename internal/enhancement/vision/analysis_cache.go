@@ -39,6 +39,7 @@ type analysisFlight struct {
 	err           error
 	waiters       int
 	ownerCanceled bool
+	cached        bool
 }
 
 // NewAnalysisCache creates a cache with a strict memory bound. A non-positive
@@ -107,7 +108,13 @@ func (c *AnalysisCache) GetOrAnalyze(ctx context.Context, key string, analyze fu
 				c.mu.Lock()
 				flight.waiters--
 				ownerCanceled := flight.ownerCanceled
-				analysis, err := cloneAnalysis(flight.analysis), flight.err
+				analysis, ok := Analysis{}, false
+				if flight.cached {
+					analysis, ok = c.getLocked(key)
+				} else if flight.err == nil {
+					analysis, ok = cloneAnalysis(flight.analysis), true
+				}
+				err := flight.err
 				c.mu.Unlock()
 				if err := ctx.Err(); err != nil {
 					return Analysis{}, err
@@ -116,6 +123,9 @@ func (c *AnalysisCache) GetOrAnalyze(ctx context.Context, key string, analyze fu
 				// while this caller still needs the same source analysis. Retry
 				// ownership instead of propagating another request's cancellation.
 				if ownerCanceled {
+					continue
+				}
+				if err == nil && !ok {
 					continue
 				}
 				return analysis, err
@@ -132,17 +142,21 @@ func (c *AnalysisCache) GetOrAnalyze(ctx context.Context, key string, analyze fu
 
 		analysis, err := invokeAnalysis(ctx, analyze)
 		ownerCanceled := ctx.Err() != nil
-		if err == nil {
+		cached := err == nil && c.maxBytes > 0 && analysisSize(analysis) <= c.maxBytes
+		if cached {
 			c.Put(key, analysis)
 		}
 		c.mu.Lock()
-		flight.analysis = cloneAnalysis(analysis)
+		if !cached && err == nil {
+			flight.analysis = cloneAnalysis(analysis)
+		}
 		flight.err = err
 		flight.ownerCanceled = ownerCanceled
+		flight.cached = cached
 		delete(c.flights, key)
 		close(flight.done)
 		c.mu.Unlock()
-		return cloneAnalysis(analysis), err
+		return analysis, err
 	}
 }
 

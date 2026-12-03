@@ -30,8 +30,10 @@ Facial analysis is cached in memory with a 64 MiB LRU bound so beauty-slider
 changes can reuse face geometry and masks. Cache keys include source identity,
 post-EXIF-oriented dimensions, both pinned model checksums, and the preprocessing
 version. Cached masks and landmarks are copied on read and are never written to
-the session database or library. In-flight duplicate analysis is not yet
-coalesced.
+the session database or library. Concurrent requests for the same source join
+one in-flight analysis. A canceled waiter does not cancel work needed by other
+callers, and active waiters retry if the original leader cancels; failures are
+not cached.
 
 ## Profiles and controls
 
@@ -78,8 +80,8 @@ See [model/runtime provenance](SKIN_ENHANCEMENT_MODELS.md).
   that review.
 - Measure final-preview and print-resolution latency and memory on target
   hardware; synthetic runtime inference is not a photo benchmark.
-- Finish single-flight cache behavior, concurrency validation, frontend behavior, Booth applied
-  status, and complete product documentation.
+- Validate single-flight behavior under broader service-level concurrency, and
+  complete frontend/Booth applied-status regression coverage and product docs.
 
 Until these gates pass, keep the pull request in draft and do not advertise PE-2
 as a production capability.

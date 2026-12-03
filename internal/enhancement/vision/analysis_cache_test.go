@@ -112,6 +112,62 @@ func TestAnalysisCacheCoalescesConcurrentAnalysisAndCopiesResults(t *testing.T) 
 	}
 }
 
+func TestAnalysisCacheCoalescesResultsTooLargeToCache(t *testing.T) {
+	cache := NewAnalysisCache(1)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var calls atomic.Int32
+	result := make(chan error, 2)
+	analyze := func(context.Context) (Analysis, error) {
+		calls.Add(1)
+		close(started)
+		<-release
+		return Analysis{SkinMask: image.NewGray(image.Rect(0, 0, 2, 2))}, nil
+	}
+	for i := 0; i < 2; i++ {
+		go func() {
+			_, err := cache.GetOrAnalyze(context.Background(), "oversized", analyze)
+			result <- err
+		}()
+		if i == 0 {
+			<-started
+		} else {
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				cache.mu.Lock()
+				flight := cache.flights["oversized"]
+				joined := flight != nil && flight.waiters == 1
+				cache.mu.Unlock()
+				if joined {
+					break
+				}
+				if time.Now().After(deadline) {
+					close(release)
+					t.Fatal("second caller did not join the uncached in-flight result")
+				}
+				time.Sleep(time.Millisecond)
+			}
+		}
+	}
+	close(release)
+	for i := 0; i < 2; i++ {
+		select {
+		case err := <-result:
+			if err != nil {
+				t.Fatalf("GetOrAnalyze returned %v", err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("uncached in-flight result did not return")
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("ran analyzer %d times; want one", got)
+	}
+	if got := cache.Bytes(); got != 0 {
+		t.Fatalf("oversized analysis occupied %d cache bytes", got)
+	}
+}
+
 func TestAnalysisCacheCanceledWaiterDoesNotCancelSharedAnalysis(t *testing.T) {
 	cache := NewAnalysisCache(1024)
 	started := make(chan struct{})
