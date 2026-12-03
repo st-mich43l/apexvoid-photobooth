@@ -36,7 +36,7 @@ verifies SHA-256, preserves model cards and attribution, and runs CPU inference.
 
 ## Ephemeral real-photo inference fixtures
 
-Windows CI downloads two real photographs to the runner's temporary folder,
+Windows CI downloads four real photographs to the runner's temporary folder,
 checks the Commons-reported sizes and SHA-1 digests, then runs the actual bundled
 face detector and skin segmenter. The input files remain ephemeral and are not
 committed or uploaded. CI creates source/retouch comparisons, face crops, and
@@ -50,18 +50,18 @@ days; the artifact includes the applicable CC attribution and share-alike terms.
 | [Portrait-of-a-woman.jpg](https://commons.wikimedia.org/wiki/File:Portrait-of-a-woman.jpg) | CC BY 2.0; Mark Sherman; [license](https://creativecommons.org/licenses/by/2.0/) | 857,573 bytes; SHA-1 `f0fa4a68a171fafe466306fd9ecf00badbe5257d` |
 | [Bearded Man.jpg](https://commons.wikimedia.org/wiki/File:Bearded_Man.jpg) | CC BY-SA 4.0; Jlesly; [license](https://creativecommons.org/licenses/by-sa/4.0/) | 3,144,649 bytes; SHA-1 `30c7813a37f1e28c0877e1028205007f87b91889` |
 
-The workflow now includes all four fixtures. The cited prior run below verifies
-only the original portrait and composite; the two newly added portraits await
-the next Windows inference run.
-
 The two-face fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The other
 fixtures add portrait and facial-hair cases. CI run
-[47031203520](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47031203520)
-passed both inferences and ran the Natural retouch pass using the bundled
-Windows models: portrait 1304×1692, one face, 145,411 nonzero mask pixels and
-134,928 changed pixels; composite 2015×1035, two faces, 457,162 nonzero mask
-pixels and 340,844 changed pixels. The test also confirms exact pixel
+[47054816463](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47054816463)
+passed all four inferences and ran the Natural retouch pass with the bundled
+Windows models. Results: original portrait 1304×1692, one face, 145,411 mask
+pixels, 135,253 changed pixels; composite 2015×1035, two faces, 457,162 mask
+pixels, 343,816 changed pixels; Mark Sherman portrait 3177×3971, two faces,
+3,125,415 mask pixels, 2,854,943 changed pixels; Jlesly bearded portrait
+2976×1984, three faces, 2,375,005 mask pixels, 1,802,925 changed pixels. The
+last two counts exceed the apparent single-subject fixture intent and need
+review against the generated overlays. The test confirms exact pixel
 preservation outside each generated mask. These are real-image execution and
 mask-confinement results, not ground-truth mask accuracy, demographic coverage,
 retouch quality, subject release evidence, or a professional-photo quality

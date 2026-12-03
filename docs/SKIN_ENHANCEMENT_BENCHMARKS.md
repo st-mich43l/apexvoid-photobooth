@@ -2,14 +2,12 @@
 
 ## Status
 
-No PE-2 image-quality benchmark has been completed. Two licensed real-photo
-fixtures have passed local face detection and mask inference in Windows CI. The
-suite now adds a portrait and a bearded portrait; their first current-head CI
-run and attributed comparison artifact are pending. CI creates source/retouch
-comparisons, face-detail crops, and mask overlays for review, but no human
-quality review or target-hardware latency or peak-memory measurement has been
-completed. Synthetic tensors and unreviewed masks do not meet the visual
-acceptance criteria.
+No PE-2 image-quality benchmark has been completed. Four licensed real-photo
+fixtures now pass local face detection and mask inference in Windows CI. CI
+creates source/retouch comparisons, face-detail crops, and mask overlays for
+review, but no human quality review or target-hardware latency or peak-memory
+measurement has been completed. Synthetic tensors and unreviewed masks do not
+meet the visual acceptance criteria.
 
 ## Runtime evidence
 
@@ -25,6 +23,28 @@ acceptance criteria.
 | Face-size-adaptive smoothing behavior | Unit tested, not visually evaluated | Radius scales from 1 to 5 pixels according to rendered face height; the semantic mask remains the pixel-change boundary. This does not establish pleasing smoothing. |
 | Processing at 640×480, 1920×1080, and 6000×4000 | Not measured | Performance targets remain unverified. |
 | Target device, cold/warm latency, p50/p95, memory, CPU | Not measured | No deployment performance claim is made. |
+
+Current four-fixture Windows run
+[47054816463](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47054816463)
+passed on commit `8070a13d77edc9ddc2c4f5a6c7e0e78b898c6f6a`. The integration
+test ran the Natural profile and verified exact pixel preservation outside
+each inferred mask:
+
+| Fixture | Dimensions | Detector faces | Mask pixels | Changed pixels |
+| --- | ---: | ---: | ---: | ---: |
+| Sabine Mondestin portrait | 1304×1692 | 1 | 145,411 | 135,253 |
+| Autisticeditor 20 two-face composite | 2015×1035 | 2 | 457,162 | 343,816 |
+| Mark Sherman portrait | 3177×3971 | 2 | 3,125,415 | 2,854,943 |
+| Jlesly bearded portrait | 2976×1984 | 3 | 2,375,005 | 1,802,925 |
+
+The last two detector counts exceed the apparent single-subject fixture intent.
+They must be checked against the attributed detection and mask overlays before
+claiming reliable single- and multi-face localization. Pixel and face counts
+only show that inference ran; they do not establish mask precision or photo
+quality. This run's synthetic-input measurements were segmenter init 264 ms,
+cold 426 ms, warm 395 ms, and standalone-executable init 356 ms, cold 318 ms,
+warm 300 ms. These are GitHub-hosted Windows runner measurements, not source
+photo processing or target hardware benchmarks.
 
 ## Required benchmark matrix
 
