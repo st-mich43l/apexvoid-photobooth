@@ -45,19 +45,20 @@ const (
 
 // enhancementRecord is stored on a composed image (media.enhancement).
 type enhancementRecord struct {
-	Applied             bool    `json:"applied"`
-	PresetID            string  `json:"presetId,omitempty"`
-	PresetVersion       int     `json:"presetVersion,omitempty"`
-	Intensity           float64 `json:"intensity"`
-	Engine              string  `json:"engine,omitempty"`
-	Photos              int     `json:"photos,omitempty"`
-	DurationMs          int64   `json:"durationMs,omitempty"`
-	Fallback            string  `json:"fallback,omitempty"`
-	BeautyProfile       string  `json:"beautyProfile,omitempty"`
-	BeautyApplied       bool    `json:"beautyApplied,omitempty"`
-	BeautyFallback      string  `json:"beautyFallback,omitempty"`
-	NoFacePhotos        int     `json:"noFacePhotos,omitempty"`
-	SkippedBeautyPhotos int     `json:"skippedBeautyPhotos,omitempty"`
+	Applied             bool                             `json:"applied"`
+	PresetID            string                           `json:"presetId,omitempty"`
+	PresetVersion       int                              `json:"presetVersion,omitempty"`
+	Intensity           float64                          `json:"intensity"`
+	Engine              string                           `json:"engine,omitempty"`
+	Photos              int                              `json:"photos,omitempty"`
+	DurationMs          int64                            `json:"durationMs,omitempty"`
+	Fallback            string                           `json:"fallback,omitempty"`
+	BeautyProfile       string                           `json:"beautyProfile,omitempty"`
+	BeautyApplied       bool                             `json:"beautyApplied,omitempty"`
+	BeautyModel         *enhancement.BeautyModelIdentity `json:"beautyModel,omitempty"`
+	BeautyFallback      string                           `json:"beautyFallback,omitempty"`
+	NoFacePhotos        int                              `json:"noFacePhotos,omitempty"`
+	SkippedBeautyPhotos int                              `json:"skippedBeautyPhotos,omitempty"`
 }
 
 func (r enhancementRecord) String() string {
@@ -81,11 +82,25 @@ func (s *Service) SkinEnhancementStatus() vision.Status {
 	return vision.Status{State: vision.StateReady, Version: enhancement.ProcessingVersion}
 }
 
+func currentBeautyModelIdentity() enhancement.BeautyModelIdentity {
+	m := vision.BundledModelIdentity()
+	return enhancement.BeautyModelIdentity{
+		Runtime: m.Runtime, RuntimeSHA256: m.RuntimeSHA256,
+		Detector: m.Detector, DetectorVersion: m.DetectorVersion, DetectorSHA256: m.DetectorSHA256,
+		Segmenter: m.Segmenter, SegmenterVersion: m.SegmenterVersion, SegmenterSHA256: m.SegmenterSHA256,
+		Preprocessing: m.Preprocessing,
+	}
+}
+
 // snapshotEnhancement freezes the current enhancement settings for a new session.
 // A failure leaves the session unenhanced (consistent: ” means none) and is logged.
 func (s *Service) snapshotEnhancement(sessionID string) {
 	st := s.settings.Get().Enhancement
 	snap := s.presets.SnapshotWithBeauty(st.Enabled, st.DefaultPresetID, st.DefaultIntensity, st.Beauty)
+	if snap.Beauty.Enabled {
+		model := currentBeautyModelIdentity()
+		snap.BeautyModel = &model
+	}
 	if snap.Fallback != "" {
 		s.log.Warn("enhancement style unavailable; the session uses Original", "session_id", sessionID, "preset_id", st.DefaultPresetID, "fallback_reason", snap.Fallback)
 	}
@@ -117,6 +132,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 	defer cancel()
 	start := time.Now()
 	var inW, inH, outW, outH int
+	currentModel := currentBeautyModelIdentity()
 	imgs, err := s.photoImages(sessionID, func(id, sha, contentSHA string, img image.Image) (image.Image, error) {
 		src := renderSource(t, img)
 		cfg, err := s.presets.Config(snap, enhancement.Seed(id, sha))
@@ -129,6 +145,9 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 		}
 		var out image.Image
 		if cfg.Beauty.Enabled {
+			if snap.BeautyModel != nil && *snap.BeautyModel != currentModel {
+				return nil, &enhanceError{reason: "beauty_model_unavailable", err: errors.New("the model assets pinned by this session are unavailable in this build")}
+			}
 			analyzer, analyzerErr := s.skinAnalyzer()
 			if analyzerErr != nil {
 				return nil, &enhanceError{reason: "beauty_unavailable", err: analyzerErr}
@@ -171,6 +190,10 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 	if err == nil {
 		rec.Photos = len(imgs)
 		rec.BeautyApplied = snap.Beauty.Enabled && rec.SkippedBeautyPhotos < len(imgs)
+		if rec.BeautyApplied {
+			model := currentModel
+			rec.BeautyModel = &model
+		}
 		rec.Applied = rec.BeautyApplied || (snap.Enabled && snap.PresetID != presets.OriginalID && snap.Intensity > 0)
 		if snap.Beauty.Enabled && rec.SkippedBeautyPhotos == len(imgs) && !rec.Applied {
 			if rec.NoFacePhotos == len(imgs) {

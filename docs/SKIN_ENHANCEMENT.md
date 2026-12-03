@@ -52,9 +52,11 @@ Beauty profiles are separate from vibe styles:
 
 Studio offers independent controls and a skin-color protection switch. The
 configuration is stored under `settings.enhancement.beauty` and copied into
-new-session snapshot schema 2. Schema 1 snapshots continue to load with beauty
-disabled. Color intensity zero does not disable a separately enabled beauty
-pass.
+new-session snapshot schema 3 with pinned runtime, detector and segmenter
+identities/checksums and the preprocessing identity. Schema 1/2 snapshots
+continue to load; schema 1 remains beauty-disabled. The composed-media record
+stores the model identity only when beauty processing was actually applied.
+Color intensity zero does not disable a separately enabled beauty pass.
 
 ## Failure behavior
 

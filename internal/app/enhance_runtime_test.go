@@ -80,6 +80,32 @@ func TestEnhancementChoiceSurvivesRestartAndReachesTheNextSession(t *testing.T) 
 	}
 }
 
+func TestBeautySnapshotPinsRequestedModelsAndRecordsUnavailableFallback(t *testing.T) {
+	s, _, _ := newTestApp(t)
+	connectMock(t, s)
+	beauty, ok := enhancement.BeautyProfile("natural")
+	if !ok {
+		t.Fatal("Natural beauty profile is missing")
+	}
+	setEnhancement(t, s, settings.Enhancement{Beauty: beauty})
+	done := shoot(t, s, frameFor(1), 1, []int{0})
+	raw, err := s.store.Enhancement(done.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := enhancement.ParseSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.Schema != 3 || snap.BeautyModel == nil || *snap.BeautyModel != currentBeautyModelIdentity() {
+		t.Fatalf("beauty snapshot did not pin the requested assets: %s", raw)
+	}
+	rec := record(t, s, done.ResultID)
+	if rec.BeautyApplied || rec.BeautyModel != nil || rec.BeautyFallback == "" {
+		t.Fatalf("unavailable inference was incorrectly recorded as applied: %+v", rec)
+	}
+}
+
 // Both print formats are enhanced end to end through real sessions, and the sizes are the frame's own.
 func TestBothPrintFormatsAreEnhancedEndToEnd(t *testing.T) {
 	s, _, _ := newTestApp(t)

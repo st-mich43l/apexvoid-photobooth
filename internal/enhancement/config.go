@@ -15,7 +15,7 @@ import (
 // ProcessingVersion identifies the pixel algorithm. It is stored with every
 // session snapshot and is part of every cache key; it must change whenever the
 // output for an unchanged configuration changes.
-const ProcessingVersion = "pe2.2"
+const ProcessingVersion = "pe2.3"
 
 // Point is a tone-curve control point; both coordinates are 0..1 in the
 // display (sRGB-encoded) working space.
@@ -144,7 +144,10 @@ func (b BeautyConfig) Validate() error {
 }
 
 func (b BeautyConfig) IsIdentity() bool {
-	return !b.Enabled || (!b.ProtectSkinColors && b.Smoothing == 0 && b.ToneBalance == 0 && b.Illumination == 0 && b.RednessCorrection == 0)
+	// Skin-color protection modifies the PE-1 grade in the color pipeline; it
+	// does not make a beauty-only request active by itself. A neutral PE-1
+	// request with zero retouch controls is still an exact bypass.
+	return !b.Enabled || (b.Smoothing == 0 && b.ToneBalance == 0 && b.Illumination == 0 && b.RednessCorrection == 0)
 }
 
 var sha256Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -251,7 +254,8 @@ func (c Config) Hash() string {
 	}
 	version := "pe1.1" // retain PE-1 grain seeds and pixel output byte-for-byte
 	var beauty *BeautyConfig
-	if c.Beauty.Enabled {
+	beautyChangesPixels := c.Beauty.Enabled && (!c.Beauty.IsIdentity() || (c.Beauty.ProtectSkinColors && !c.Adjustments.Mono.Enabled))
+	if beautyChangesPixels {
 		version = ProcessingVersion
 		value := c.Beauty
 		beauty = &value

@@ -11,22 +11,37 @@ import (
 )
 
 // SnapshotSchema is the version of the Snapshot JSON layout.
-const SnapshotSchema = 2
+const SnapshotSchema = 3
+
+// BeautyModelIdentity pins the assets and preprocessing used by a session.
+// It contains no per-image analysis output or biometric information.
+type BeautyModelIdentity struct {
+	Runtime          string `json:"runtime"`
+	RuntimeSHA256    string `json:"runtimeSha256"`
+	Detector         string `json:"detector"`
+	DetectorVersion  string `json:"detectorVersion"`
+	DetectorSHA256   string `json:"detectorSha256"`
+	Segmenter        string `json:"segmenter"`
+	SegmenterVersion string `json:"segmenterVersion"`
+	SegmenterSHA256  string `json:"segmenterSha256"`
+	Preprocessing    string `json:"preprocessing"`
+}
 
 // Snapshot is the enhancement a session was started with. It carries the
 // effective recipe (not just a preset name), so changing global settings or a
 // later preset revision never alters an existing session's output. LUTs are
 // referenced by content checksum; their bytes live once in the library.
 type Snapshot struct {
-	Schema        int          `json:"schema"`
-	Enabled       bool         `json:"enabled"`
-	PresetID      string       `json:"presetId,omitempty"`
-	PresetVersion int          `json:"presetVersion,omitempty"`
-	Intensity     float64      `json:"intensity"`
-	Engine        string       `json:"engine,omitempty"`
-	Adjustments   *Adjustments `json:"adjustments,omitempty"`
-	LUT           *LUTRef      `json:"lut,omitempty"`
-	Beauty        BeautyConfig `json:"beauty,omitempty"`
+	Schema        int                  `json:"schema"`
+	Enabled       bool                 `json:"enabled"`
+	PresetID      string               `json:"presetId,omitempty"`
+	PresetVersion int                  `json:"presetVersion,omitempty"`
+	Intensity     float64              `json:"intensity"`
+	Engine        string               `json:"engine,omitempty"`
+	Adjustments   *Adjustments         `json:"adjustments,omitempty"`
+	LUT           *LUTRef              `json:"lut,omitempty"`
+	Beauty        BeautyConfig         `json:"beauty,omitempty"`
+	BeautyModel   *BeautyModelIdentity `json:"beautyModel,omitempty"`
 	// Fallback says why the configured style was replaced by Original when the
 	// snapshot was taken (for example "preset_unavailable").
 	Fallback string `json:"fallback,omitempty"`

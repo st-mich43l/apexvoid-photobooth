@@ -15,7 +15,34 @@ const (
 	liteRTDLLSHA256 = "44d5d07fef8a4d5b7c58b8e8b283ec1e900081eb60464ee7ed96a18b662c1476"
 	segmenterSHA256 = "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0"
 	detectorSHA256  = "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f"
+	liteRTSource    = "google-ai-edge/flutter_litert@f31048612092d3eceaad4a034d88248a6c909678"
 )
+
+// ModelIdentity describes only the pinned components and preprocessing path.
+// It is safe to persist with a session because it contains no image analysis.
+type ModelIdentity struct {
+	Runtime          string
+	RuntimeSHA256    string
+	Detector         string
+	DetectorVersion  string
+	DetectorSHA256   string
+	Segmenter        string
+	SegmenterVersion string
+	SegmenterSHA256  string
+	Preprocessing    string
+}
+
+// BundledModelIdentity returns the current pinned model/runtime identity.
+// It remains available in non-Windows builds so snapshots can explain that
+// the requested assets are unavailable on that platform.
+func BundledModelIdentity() ModelIdentity {
+	return ModelIdentity{
+		Runtime: liteRTSource, RuntimeSHA256: liteRTDLLSHA256,
+		Detector: "MediaPipe BlazeFace Short Range float16", DetectorVersion: "v1", DetectorSHA256: detectorSHA256,
+		Segmenter: "MediaPipe Selfie Multiclass 256x256 float32", SegmenterVersion: "v1", SegmenterSHA256: segmenterSHA256,
+		Preprocessing: analysisPreprocessVersion,
+	}
+}
 
 type runtimeAssetBytes struct {
 	runtimeGzip  []byte
