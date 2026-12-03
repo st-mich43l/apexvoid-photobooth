@@ -2,63 +2,60 @@
 
 ## Status
 
-No PE-2 image-quality benchmark has been completed. Four licensed real-photo
-fixtures now pass local face detection and mask inference in Windows CI. CI
-creates source/retouch comparisons, face-detail crops, and mask overlays for
-review, but no human quality review or target-hardware latency or peak-memory
-measurement has been completed. Synthetic tensors and unreviewed masks do not
-meet the visual acceptance criteria.
+No PE-2 image-quality acceptance benchmark has been completed. Four licensed
+real-photo fixtures pass local face detection, semantic mask inference, and
+mask-confined Natural, Soft, and Studio processing in Windows CI. CI generates
+four-panel Original/Natural/Soft/Studio comparisons and matching face-detail
+crops, plus mask and detector overlays. Human visual review and deployment
+hardware measurements remain outstanding; passing inference and pixel-boundary
+tests do not establish photographic quality.
 
-## Runtime evidence
+## Runtime and integration evidence
 
 | Check | Result | What it establishes |
 | --- | --- | --- |
-| Windows x64 LiteRT segmenter and detector inference, CI run [47027558467](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47027558467) | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. |
-| Licensed portrait inference and Natural processing, same run | Passed: 1304×1692; 1 face; 145,411 mask pixels; 134,928 changed pixels | Confirms local processing and exact preservation outside the inferred mask; not mask accuracy or retouch quality. |
-| Licensed two-face composite inference and Natural processing, same run | Passed: 2015×1035; 2 faces; 457,162 mask pixels; 340,844 changed pixels | Confirms two detections and mask-confined processing on a composite, not a natural group; no group quality conclusion. |
+| Windows x64 LiteRT segmenter and detector inference, [CI run 47071137016](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47071137016) | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. |
+| Four licensed portraits, Natural/Soft/Studio processing, same run | Passed | Each profile changed pixels within the inferred mask and exactly preserved pixels outside it. This does not establish mask accuracy, complexion quality, or feature protection. |
+| Production frame-resolution path, same run | Passed on all four fixtures | Analysis runs on each source, then `renderSource`, mask/face scaling, and beauty processing follow the application path. |
 | Standalone one-file extraction and inference, same run | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. |
-| Facial-analysis cache concurrency and cancellation, same run | Passed | Single-flight tests cover duplicate requests, canceled leaders/waiters, uncached large results, independent copies, and edit/dimension invalidation. |
-| GitHub-hosted Windows synthetic segmenter timing, CI run 46850015868 | Init 269 ms; cold 298 ms; warm 261 ms | Segmenter only; hosted runner, not the N100 target; not a photo-processing benchmark. |
-| Real portrait visual review and retouch comparisons | Artifact pending human review | No photographic quality conclusion is supported. |
-| Face-size-adaptive smoothing behavior | Unit tested, not visually evaluated | Radius scales from 1 to 5 pixels according to rendered face height; the semantic mask remains the pixel-change boundary. This does not establish pleasing smoothing. |
-| Independent fine-detail restoration | Synthetic unit test passed on the PE-2.4 code; no portrait visual review | An edge-aware 3×3 luminance residual is controlled separately from wider bilateral smoothing. Natural texture and noise behavior remain unverified. |
-| Processing at 640×480, 1920×1080, and 6000×4000 | Not measured | Performance targets remain unverified. |
-| Target device, cold/warm latency, p50/p95, memory, CPU | Not measured | No deployment performance claim is made. |
+| Portable Windows executable and startup/session self-tests, same run | Passed | Single-file packaging starts and completes the app self-test without a neighboring FFmpeg or model directory. |
+| Notices, camera enumeration, Windows spooler/GDI file-port test, same run | Passed | Native packaging and OS-level checks pass. No physical camera or paper output was tested. |
+| Facial-analysis cache concurrency and cancellation | Passed in Go CI | Tests cover single-flight requests, cancellation, caller-owned copies, and invalidation. |
+| Real portrait visual review | [Artifact pending human review](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47071137016) | No photographic quality conclusion is supported. Artifact expires 2026-12-06 09:09 UTC. |
+| Target hardware at 640×480, 1920×1080, and 6000×4000 | Not measured | The N100 latency, p50/p95, CPU, and memory targets remain unverified. |
 
-Current four-fixture Windows run
-[47054816463](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47054816463)
-passed on commit `8070a13d77edc9ddc2c4f5a6c7e0e78b898c6f6a`. The integration
-test ran the Natural profile and verified exact pixel preservation outside
-each inferred mask:
+The four fixture detection counts were 1, 2, 2, and 3. The last two exceed the
+apparent single-subject fixture intent and require review against the detector
+overlays before claiming reliable localization. The two-face source is a
+composite, not a natural group photograph.
 
-| Fixture | Dimensions | Detector faces | Mask pixels | Changed pixels |
-| --- | ---: | ---: | ---: | ---: |
-| Sabine Mondestin portrait | 1304×1692 | 1 | 145,411 | 135,253 |
-| Autisticeditor 20 two-face composite | 2015×1035 | 2 | 457,162 | 343,816 |
-| Mark Sherman portrait | 3177×3971 | 2 | 3,125,415 | 2,854,943 |
-| Jlesly bearded portrait | 2976×1984 | 3 | 2,375,005 | 1,802,925 |
+## Hosted Windows production-path timings
 
-The last two detector counts exceed the apparent single-subject fixture intent.
-They must be checked against the attributed detection and mask overlays before
-claiming reliable single- and multi-face localization. Pixel and face counts
-only show that inference ran; they do not establish mask precision or photo
-quality. This run's synthetic-input measurements were segmenter init 264 ms,
-cold 426 ms, warm 395 ms, and standalone-executable init 356 ms, cold 318 ms,
-warm 300 ms. These are GitHub-hosted Windows runner measurements, not source
-photo processing or target hardware benchmarks.
+These are timings from a GitHub-hosted Windows runner, not deployment hardware.
+The test analyzes the original source and processes the same render resolution
+used by the production frame path.
+
+| Source → render | Faces | Analysis | Natural processing |
+| --- | ---: | ---: | ---: |
+| 1304×1692 → 652×846 | 1 | 382 ms | 19 ms |
+| 2015×1035 → 2015×1035 | 2 | 384 ms | 793 ms |
+| 3177×3971 → 636×795 | 2 | 587 ms | 86 ms |
+| 2976×1984 → 1488×992 | 3 | 506 ms | 1.068 s |
+
+These four samples are not p50/p95 measurements and do not include peak memory
+or CPU utilization. They do not satisfy the requested benchmark targets.
 
 ## Required benchmark matrix
 
-Run the same licensed or consented portraits through Original, Natural, Soft,
-Studio, PE-1-only, and combined PE-1/PE-2 styles. Include single people,
-couples, groups, multiple natural complexions and undertones, makeup, facial
-hair, glasses, rotated and occluded faces, and under/overexposure. Export both
-full images and face-detail crops plus mask visualizations. Record the source
-license/consent, source dimensions, target hardware, profile values, measured
-time, peak memory, and reviewer findings. Never include personal portraits in
-CI logs or support uploads.
+Run licensed or consented portraits through Original, Natural, Soft, Studio,
+PE-1-only, and combined PE-1/PE-2 styles. Include single people, couples,
+natural groups, multiple complexions and undertones, makeup, facial hair,
+glasses, rotated and occluded faces, and under/overexposure. Export full images,
+face-detail crops, and mask visualizations. Record license/consent, dimensions,
+profile values, target hardware, latency, peak memory, CPU use, and reviewer
+findings. Never include private portraits in CI logs or support uploads.
 
-Acceptance requires intact eyes/lips/teeth/hair/clothing/background, smooth mask
-edges without halos, preserved texture, natural complexion, stable group
-results, and matching preview-to-print behavior. A synthetic chart is useful
-for deterministic code tests but cannot substitute for this review.
+Acceptance requires intact eyes, lips, teeth, hair, clothing, and background;
+smooth mask edges without halos; preserved texture; natural complexion; stable
+results across people; and matching preview-to-print behavior. Synthetic charts
+and unreviewed public fixtures cannot substitute for this review.
