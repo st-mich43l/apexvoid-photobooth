@@ -6,10 +6,11 @@ This feature is being implemented on `feat/pe2-intelligent-skin-enhancement`.
 It is not release-ready. The UI, settings, session snapshot, preview, and final
 composition paths now carry an independent skin profile. The bundled Windows
 runtime, detector, segmenter, and combined analyzer passed CI inference on four
-licensed real-photo fixtures. CI publishes a short-lived, attributed artifact
-with source/retouch comparisons, skin masks, and annotated detector results;
-visual review is still pending, and this document makes no professional-quality
-claim.
+licensed real-photo fixtures. Natural, Soft, and Studio each passed mask-confined
+processing. CI publishes a short-lived, attributed artifact with
+Original/Natural/Soft/Studio comparisons, matching face-detail crops, skin
+masks, and annotated detector results. Human visual review and target-device
+benchmarks remain pending; this document makes no professional-quality claim.
 
 ## Processing path
 
