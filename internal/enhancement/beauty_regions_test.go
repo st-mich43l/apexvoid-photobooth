@@ -103,3 +103,50 @@ func TestApplyBeautyScalesSmoothingWithRenderedFaceSize(t *testing.T) {
 		t.Fatal("large rendered face did not change the smoothing neighborhood")
 	}
 }
+
+func TestTexturePreservationRestoresFineDetailIndependently(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 48, 48))
+	for y := 0; y < 48; y++ {
+		for x := 0; x < 48; x++ {
+			v := uint8(120)
+			if x%2 == 0 {
+				v = 150
+			}
+			src.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	mask := image.NewGray(src.Bounds())
+	for i := range mask.Pix {
+		mask.Pix[i] = 255
+	}
+	base := BeautyConfig{Enabled: true, Smoothing: 0.8}
+	withoutTexture, err := ApplyBeauty(context.Background(), src, mask, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.TexturePreservation = 1
+	withTexture, err := ApplyBeauty(context.Background(), src, mask, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meanHorizontalDetail(withTexture, 8, 40) <= meanHorizontalDetail(withoutTexture, 8, 40) {
+		t.Fatal("texture preservation did not restore fine detail independently of smoothing")
+	}
+}
+
+func meanHorizontalDetail(img *image.NRGBA, minX, maxX int) float64 {
+	var total float64
+	var count int
+	for y := 8; y < img.Bounds().Dy()-8; y++ {
+		for x := minX; x < maxX; x++ {
+			a := int(img.NRGBAAt(x, y).R)
+			b := int(img.NRGBAAt(x+1, y).R)
+			if b < a {
+				a, b = b, a
+			}
+			total += float64(b - a)
+			count++
+		}
+	}
+	return total / float64(count)
+}

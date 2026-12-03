@@ -5,10 +5,11 @@
 This feature is being implemented on `feat/pe2-intelligent-skin-enhancement`.
 It is not release-ready. The UI, settings, session snapshot, preview, and final
 composition paths now carry an independent skin profile. The bundled Windows
-runtime, detector, segmenter, and combined analyzer passed CI inference on two
-licensed real-photo fixtures. CI now produces a short-lived, attributed visual
-review artifact from those public Commons fixtures; the results still require
-human review, and this document makes no professional-quality claim.
+runtime, detector, segmenter, and combined analyzer passed CI inference on four
+licensed real-photo fixtures. CI publishes a short-lived, attributed artifact
+with source/retouch comparisons, skin masks, and annotated detector results;
+visual review is still pending, and this document makes no professional-quality
+claim.
 
 ## Processing path
 
@@ -29,6 +30,12 @@ prototype that needs real portrait review and quality work before release.
 The fixed-size segmenter input and confidence map are bilinearly resampled;
 this reduces blocky nearest-neighbour mask edges but does not add feature-level
 segmentation or establish halo-free results.
+
+The current pixel algorithm is versioned `pe2.4`. Bilateral low/mid-frequency
+smoothing is controlled by Smoothing; a separate edge-aware 3×3 luminance
+residual is restored according to Texture Preservation. This separation is
+covered by synthetic unit tests, but the texture effect has not passed visual
+portrait review and is not a quality claim.
 
 Facial analysis is cached in memory with a 64 MiB LRU bound so beauty-slider
 changes can reuse face geometry and masks. Cache keys include source identity,
@@ -76,7 +83,7 @@ See [model/runtime provenance](SKIN_ENHANCEMENT_MODELS.md).
 
 ## Remaining acceptance work
 
-- Expand real-photo detector and segmenter coverage beyond the two current CI
+- Expand real-photo detector and segmenter coverage beyond the four current CI
   fixtures; the existing pass proves inference and nonempty masks, not mask
   accuracy.
 - Review licensed real portraits and mask diagnostics across faces, groups,

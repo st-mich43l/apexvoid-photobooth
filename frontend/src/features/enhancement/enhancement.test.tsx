@@ -25,7 +25,7 @@ const settings = (e?: Partial<Settings["enhancement"]>): Settings => ({ language
 beforeEach(() => {
   h.S = { settings: settings({ enabled: true }), setSettings: vi.fn(), toast: vi.fn(), boot: { mediaBase: "http://127.0.0.1:9", mediaToken: "tok" } };
   h.api.enhancementPresets.mockReset().mockResolvedValue(presets);
-  h.api.skinEnhancementStatus.mockReset().mockResolvedValue({ state: "ready", version: "pe2.3" });
+  h.api.skinEnhancementStatus.mockReset().mockResolvedValue({ state: "ready", version: "pe2.4" });
   h.api.listMedia.mockReset().mockResolvedValue([]);
   h.api.getMedia.mockReset();
   h.api.patchSettings.mockReset().mockImplementation(async (p: Partial<Settings>) => ({ restartRequired: false, settings: { ...(h.S.settings as Settings), ...p } }));

@@ -1,8 +1,9 @@
 # Photo enhancement (PE-1: native colour grading)
 
 PE-2 intelligent skin enhancement is under development on a separate feature
-branch. Its pinned Windows inference runtime is being evaluated; it is not
-available in normal application builds yet. See
+branch. The pinned Windows inference runtime passes feature-branch portable
+build and local inference checks; PE-2 is not part of current release builds.
+See
 [the PE-2 model and runtime evaluation](SKIN_ENHANCEMENT_MODELS.md) for status
 and remaining proof requirements.
 
@@ -369,7 +370,7 @@ sheets.
 PE-2 is in development on a draft feature branch. It adds independent beauty
 profiles, local vision runtime packaging, session snapshots, preview and final
 composition hooks. Windows CI has passed bundled detector and segmenter
-inference on two licensed photos, but masks and retouched results have not
+inference on four licensed photos, but masks and retouched results have not
 passed visual quality review. PE-2 is not release-ready. See
 [skin enhancement](SKIN_ENHANCEMENT.md), [model provenance](SKIN_ENHANCEMENT_MODELS.md),
 and [quality evidence](SKIN_ENHANCEMENT_BENCHMARKS.md). PE-1 remains the only

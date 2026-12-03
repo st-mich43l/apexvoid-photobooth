@@ -145,6 +145,12 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 		}
 		var out image.Image
 		if cfg.Beauty.Enabled {
+			if snap.Engine != enhancement.ProcessingVersion {
+				return nil, &enhanceError{
+					reason: "beauty_processing_version_unavailable",
+					err:    fmt.Errorf("session requires %s but this build provides %s", snap.Engine, enhancement.ProcessingVersion),
+				}
+			}
 			if snap.BeautyModel != nil && *snap.BeautyModel != currentModel {
 				return nil, &enhanceError{reason: "beauty_model_unavailable", err: errors.New("the model assets pinned by this session are unavailable in this build")}
 			}

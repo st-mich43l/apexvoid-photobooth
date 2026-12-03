@@ -464,5 +464,5 @@ func ExampleRegistry_Snapshot() {
 	r, _, _ := New("")
 	s := r.Snapshot(true, "seoul-soft", 0.8)
 	fmt.Println(s.PresetID, s.PresetVersion, s.Intensity, s.Engine)
-	// Output: seoul-soft 1 0.8 pe2.3
+	// Output: seoul-soft 1 0.8 pe2.4
 }

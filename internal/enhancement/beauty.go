@@ -40,9 +40,11 @@ func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gr
 	dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	read := rowReader(src)
 	rows := make([][]uint8, 2*maxBeautyRadius+1)
+	yccRows := make([][]float64, len(rows))
 	loadedRows := make([]int, len(rows))
 	for i := range rows {
 		rows[i] = make([]uint8, 4*b.Dx())
+		yccRows[i] = make([]float64, 3*b.Dx())
 		loadedRows[i] = -1
 	}
 	radiusRegions := makeBeautyRegions(b, regions)
@@ -56,6 +58,13 @@ func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gr
 			slot := sy % len(rows)
 			if loadedRows[slot] != sy {
 				read(rows[slot], b.Min.Y+sy)
+				row := rows[slot]
+				converted := yccRows[slot]
+				for x := 0; x < b.Dx(); x++ {
+					i := x * 4
+					j := x * 3
+					converted[j], converted[j+1], converted[j+2] = ycc(float64(row[i])/255, float64(row[i+1])/255, float64(row[i+2])/255)
+				}
 				loadedRows[slot] = sy
 			}
 		}
@@ -68,16 +77,16 @@ func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gr
 				copy(dst.Pix[di:di+3], center[:3])
 				continue
 			}
-			r0, g0, b0 := float64(center[0])/255, float64(center[1])/255, float64(center[2])/255
-			y0, cb0, cr0 := ycc(r0, g0, b0)
+			centerYCC := yccRows[y%len(rows)][3*x : 3*x+3]
+			y0, cb0, cr0 := centerYCC[0], centerYCC[1], centerYCC[2]
 			radius := beautyRadiusAt(x+b.Min.X, y+b.Min.Y, radiusRegions)
-			var sw, sy, scb, scr float64
+			var sw, sy, scb, scr, fineW, fineY float64
 			for oy := -radius; oy <= radius; oy++ {
 				yy := y + oy
 				if yy < 0 || yy >= b.Dy() {
 					continue
 				}
-				row := rows[yy%len(rows)]
+				converted := yccRows[yy%len(rows)]
 				for ox := -radius; ox <= radius; ox++ {
 					xx := x + ox
 					if xx < 0 || xx >= b.Dx() {
@@ -87,14 +96,19 @@ func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gr
 					if neighborMask == 0 {
 						continue
 					}
-					j := xx * 4
-					y1, cb1, cr1 := ycc(float64(row[j])/255, float64(row[j+1])/255, float64(row[j+2])/255)
+					j := xx * 3
+					y1, cb1, cr1 := converted[j], converted[j+1], converted[j+2]
 					difference := int(math.Round(math.Abs(y1-y0) * 255))
 					weight := neighborMask * spatialWeights[radius][(oy+maxBeautyRadius)*(2*maxBeautyRadius+1)+ox+maxBeautyRadius] * rangeWeights[difference]
 					sw += weight
 					sy += y1 * weight
 					scb += cb1 * weight
 					scr += cr1 * weight
+					if absInt(ox) <= 1 && absInt(oy) <= 1 {
+						fineWeight := neighborMask * spatialWeights[1][(oy+maxBeautyRadius)*(2*maxBeautyRadius+1)+ox+maxBeautyRadius] * rangeWeights[difference]
+						fineW += fineWeight
+						fineY += y1 * fineWeight
+					}
 				}
 			}
 			if sw == 0 {
@@ -103,8 +117,16 @@ func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gr
 			}
 			meanY, meanCB, meanCR := sy/sw, scb/sw, scr/sw
 			maskWeight := alpha
-			// Bilateral low/mid-frequency reduction with independent texture recovery.
-			yOut := y0 + (meanY-y0)*cfg.Smoothing*(1-0.82*cfg.TexturePreservation)*maskWeight
+			// Smooth the broader bilateral base, then restore a separately
+			// controlled edge-aware fine residual from a 3x3 neighborhood.
+			// This keeps TexturePreservation distinct from smoothing strength.
+			fineMean := y0
+			if fineW > 0 {
+				fineMean = fineY / fineW
+			}
+			fineDetail := y0 - fineMean
+			yOut := y0 + (meanY-y0)*cfg.Smoothing*maskWeight
+			yOut += fineDetail * cfg.TexturePreservation * 0.5 * cfg.Smoothing * maskWeight
 			cbOut := cb0 + (meanCB-cb0)*cfg.ToneBalance*maskWeight
 			crOut := cr0 + (meanCR-cr0)*cfg.ToneBalance*maskWeight
 			// Correct only local red excess; normal warm undertones remain unchanged.

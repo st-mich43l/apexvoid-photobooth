@@ -57,7 +57,7 @@ Every built-in style is checked by tests in `internal/enhancement/presets`:
 - Each style has a `version`. **Any recipe change must bump it.** The golden-image test fails on a silent change.
 - Sessions store the effective recipe, preset version and engine version (`pe1.1`), so a new version never changes
   an existing session. PE-1 sessions retain `pe1.1`; PE-2 beauty snapshots use
-  schema 3, pin model/runtime checksums, and carry the `pe2.3` processing
+  schema 3, pin model/runtime checksums, and carry the `pe2.4` processing
   identity.
 - IDs are stable and never reused for a different look.
 - Built-in styles cannot be removed or shadowed by a custom style.

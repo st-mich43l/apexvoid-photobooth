@@ -21,6 +21,7 @@ meet the visual acceptance criteria.
 | GitHub-hosted Windows synthetic segmenter timing, CI run 46850015868 | Init 269 ms; cold 298 ms; warm 261 ms | Segmenter only; hosted runner, not the N100 target; not a photo-processing benchmark. |
 | Real portrait visual review and retouch comparisons | Artifact pending human review | No photographic quality conclusion is supported. |
 | Face-size-adaptive smoothing behavior | Unit tested, not visually evaluated | Radius scales from 1 to 5 pixels according to rendered face height; the semantic mask remains the pixel-change boundary. This does not establish pleasing smoothing. |
+| Independent fine-detail restoration | Synthetic unit test passed on the PE-2.4 code; no portrait visual review | An edge-aware 3×3 luminance residual is controlled separately from wider bilateral smoothing. Natural texture and noise behavior remain unverified. |
 | Processing at 640×480, 1920×1080, and 6000×4000 | Not measured | Performance targets remain unverified. |
 | Target device, cold/warm latency, p50/p95, memory, CPU | Not measured | No deployment performance claim is made. |
 

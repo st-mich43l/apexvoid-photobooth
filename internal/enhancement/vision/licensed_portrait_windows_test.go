@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 )
@@ -52,7 +53,9 @@ func TestLicensedPortraitInference(t *testing.T) {
 			if closeErr != nil {
 				t.Fatal(closeErr)
 			}
+			analysisStart := time.Now()
 			analysis, err := analyzer.Analyze(context.Background(), img)
+			analysisTime := time.Since(analysisStart)
 			if err != nil {
 				t.Fatalf("analyze real licensed photo: %v", err)
 			}
@@ -70,6 +73,7 @@ func TestLicensedPortraitInference(t *testing.T) {
 			for _, face := range analysis.Faces {
 				regions = append(regions, face.Bounds)
 			}
+			processingStart := time.Now()
 			out, err := enhancement.New(enhancement.Options{Workers: 1, MaxConcurrent: 1}).ProcessWithSkinRegions(
 				context.Background(), img,
 				enhancement.Config{Beauty: profile},
@@ -78,6 +82,7 @@ func TestLicensedPortraitInference(t *testing.T) {
 			if err != nil {
 				t.Fatalf("process real licensed photo with natural profile: %v", err)
 			}
+			processingTime := time.Since(processingStart)
 			changed, outside := compareMaskConfined(img, out, analysis.SkinMask)
 			if changed == 0 || outside != 0 {
 				t.Fatalf("natural profile changed %d masked pixels and %d pixels outside the mask; want masked changes and exact outside preservation", changed, outside)
@@ -91,6 +96,7 @@ func TestLicensedPortraitInference(t *testing.T) {
 			// only attributed derivatives of these public CC fixtures are uploaded.
 			t.Logf("licensed photo inference and mask-confined Natural processing passed: dimensions=%dx%d faces=%d maskPixels=%d changedPixels=%d",
 				img.Bounds().Dx(), img.Bounds().Dy(), len(analysis.Faces), countMaskPixels(analysis.SkinMask), changed)
+			t.Logf("hosted Windows stage timings (not target-device benchmarks): analysis=%s naturalProcessing=%s", analysisTime.Round(time.Millisecond), processingTime.Round(time.Millisecond))
 		})
 	}
 }
