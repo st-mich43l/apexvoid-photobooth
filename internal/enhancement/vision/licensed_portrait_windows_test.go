@@ -63,10 +63,14 @@ func TestLicensedPortraitInference(t *testing.T) {
 			if !ok {
 				t.Fatal("natural beauty profile is unavailable")
 			}
-			out, err := enhancement.New(enhancement.Options{Workers: 1, MaxConcurrent: 1}).ProcessWithSkin(
+			regions := make([]image.Rectangle, 0, len(analysis.Faces))
+			for _, face := range analysis.Faces {
+				regions = append(regions, face.Bounds)
+			}
+			out, err := enhancement.New(enhancement.Options{Workers: 1, MaxConcurrent: 1}).ProcessWithSkinRegions(
 				context.Background(), img,
 				enhancement.Config{Beauty: profile},
-				analysis.SkinMask,
+				analysis.SkinMask, regions,
 			)
 			if err != nil {
 				t.Fatalf("process real licensed photo with natural profile: %v", err)
@@ -80,8 +84,8 @@ func TestLicensedPortraitInference(t *testing.T) {
 					t.Fatalf("write licensed-photo visual review evidence: %v", err)
 				}
 			}
-			// Keep logs to anonymous aggregate metrics. Never log or upload image
-			// contents, face coordinates, or per-person analysis.
+			// Logs contain only aggregate counts. When visual evidence is enabled,
+			// only attributed derivatives of these public CC fixtures are uploaded.
 			t.Logf("licensed photo inference and mask-confined Natural processing passed: dimensions=%dx%d faces=%d maskPixels=%d changedPixels=%d",
 				img.Bounds().Dx(), img.Bounds().Dy(), len(analysis.Faces), countMaskPixels(analysis.SkinMask), changed)
 		})
