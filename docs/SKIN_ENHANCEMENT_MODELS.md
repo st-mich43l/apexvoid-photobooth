@@ -50,7 +50,7 @@ not committed or uploaded as artifacts.
 The second fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The first
 checks a real portrait. CI run
-[46850015868](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46850015868)
+[47025633068](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47025633068)
 passed both inferences and ran the Natural retouch pass using the bundled
 Windows models: portrait 1304×1692, one face, 145,411 nonzero mask pixels and
 134,928 changed pixels; composite 2015×1035, two faces, 457,162 nonzero mask
@@ -110,7 +110,7 @@ build the custom-op DLL with `/MT`, inspect DLL dependencies, and run the
 pinned models. Windows CI runs
 [46842633178](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46842633178),
 [46845605780](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46845605780),
-and [46850015868](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46850015868)
+and [47025633068](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47025633068)
 passed model and custom-op hash verification, Windows portable-package tests,
 actual CPU inference for both models, the single-file Windows build, and a
 fresh-cache self-test from that executable without adjacent developer DLLs.

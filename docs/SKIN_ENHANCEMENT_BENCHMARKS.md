@@ -13,10 +13,11 @@ criteria.
 
 | Check | Result | What it establishes |
 | --- | --- | --- |
-| Windows x64 LiteRT segmenter and detector inference, CI run [46850015868](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/46850015868) | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. |
+| Windows x64 LiteRT segmenter and detector inference, CI run [47025633068](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47025633068) | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. |
 | Licensed portrait inference and Natural processing, same run | Passed: 1304×1692; 1 face; 145,411 mask pixels; 134,928 changed pixels | Confirms local processing and exact preservation outside the inferred mask; not mask accuracy or retouch quality. |
 | Licensed two-face composite inference and Natural processing, same run | Passed: 2015×1035; 2 faces; 457,162 mask pixels; 340,844 changed pixels | Confirms two detections and mask-confined processing on a composite, not a natural group; no group quality conclusion. |
-| Standalone one-file extraction and inference, CI run 46850015868 | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. |
+| Standalone one-file extraction and inference, CI run 47025633068 | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. |
+| Facial-analysis cache concurrency and cancellation, CI run 47025633068 | Passed | Single-flight tests cover duplicate requests, canceled leaders/waiters, uncached large results, independent copies, and edit/dimension invalidation. |
 | GitHub-hosted Windows synthetic segmenter timing, CI run 46850015868 | Init 269 ms; cold 298 ms; warm 261 ms | Segmenter only; hosted runner, not the N100 target; not a photo-processing benchmark. |
 | Real portrait visual review and retouch comparisons | Not done | No photographic quality conclusion is supported. |
 | Processing at 640×480, 1920×1080, and 6000×4000 | Not measured | Performance targets remain unverified. |
