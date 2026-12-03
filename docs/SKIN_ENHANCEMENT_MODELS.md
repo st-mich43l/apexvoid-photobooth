@@ -39,11 +39,12 @@ verifies SHA-256, preserves model cards and attribution, and runs CPU inference.
 Windows CI downloads four real photographs to the runner's temporary folder,
 checks the Commons-reported sizes and SHA-1 digests, then runs the actual bundled
 face detector and skin segmenter. The input files remain ephemeral and are not
-committed or uploaded. CI creates source/retouch comparisons, face crops, skin
-mask overlays, and separate detector overlays. A text manifest records each
-detection's confidence and normalized box/landmark coordinates. These are
-available for review in an attributed artifact retained for three days; the
-artifact includes the applicable CC attribution and share-alike terms.
+committed or uploaded. CI creates four-panel Original/Natural/Soft/Studio
+comparisons, matching face-detail crops, skin mask overlays, and separate
+detector overlays. A text manifest records each detection's confidence and
+normalized box/landmark coordinates. These are available for review in an
+attributed artifact retained for three days; the artifact includes the
+applicable CC attribution and share-alike terms.
 
 | Fixture | License and attribution | Pinned source identity |
 | --- | --- | --- |
@@ -55,20 +56,31 @@ artifact includes the applicable CC attribution and share-alike terms.
 The two-face fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The other
 fixtures add portrait and facial-hair cases. CI run
-[47054816463](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47054816463)
-passed all four inferences and ran the Natural retouch pass with the bundled
-Windows models. Results: original portrait 1304×1692, one face, 145,411 mask
-pixels, 135,253 changed pixels; composite 2015×1035, two faces, 457,162 mask
-pixels, 343,816 changed pixels; Mark Sherman portrait 3177×3971, two faces,
-3,125,415 mask pixels, 2,854,943 changed pixels; Jlesly bearded portrait
-2976×1984, three faces, 2,375,005 mask pixels, 1,802,925 changed pixels. The
-last two counts exceed the apparent single-subject fixture intent and need
-review against the generated overlays. The test confirms exact pixel
-preservation outside each generated mask. These are real-image execution and
-mask-confinement results, not ground-truth mask accuracy, demographic coverage,
-retouch quality, subject release evidence, or a professional-photo quality
-claim. Visual evaluation still requires a broader consented/licensed suite and
-a reviewer.
+[47071137016](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47071137016)
+passed all four inferences and verified mask-confined Natural, Soft, and Studio
+processing with the bundled Windows models. Results: original portrait
+1304×1692, one face, 145,411 mask pixels; composite 2015×1035, two faces,
+457,162 mask pixels; Mark Sherman portrait 3177×3971, two faces, 3,125,415
+mask pixels; Jlesly bearded portrait 2976×1984, three faces, 2,375,005 mask
+pixels. Each profile changed pixels inside its inferred mask and preserved
+pixels exactly outside it. The last two detection counts exceed the apparent
+single-subject fixture intent and need review against the generated overlays.
+These are real-image execution and mask-confinement results, not ground-truth
+mask accuracy, demographic coverage, retouch quality, subject release evidence,
+or a professional-photo quality claim. Visual evaluation still requires a
+broader consented/licensed suite and a reviewer.
+
+The same CI run exercised the app's production frame-resolution route: analysis
+ran at source resolution, then `renderSource` reduced each photo to the
+selected frame window before mask/face-region scaling and Natural processing.
+Hosted Windows runner timings (not target-device measurements): 1304×1692 to
+652×846, one face, analysis 382 ms and processing 19 ms; 2015×1035 to
+2015×1035, two faces, 384 ms and 793 ms; 3177×3971 to 636×795, two faces,
+587 ms and 86 ms; 2976×1984 to 1488×992, three faces, 506 ms and 1.068 s.
+These four individual samples do not provide p50/p95, memory, CPU, or N100
+performance evidence. The run also passed standalone executable inference,
+fresh-cache runtime extraction, app startup/session tests, notices, camera
+enumeration, and Windows spooler/GDI file-port printing.
 
 The BlazeFace detector is configured for 128×128 letterboxed RGB input,
 896 anchors, sigmoid confidence, and weighted NMS. Its six sparse points are
