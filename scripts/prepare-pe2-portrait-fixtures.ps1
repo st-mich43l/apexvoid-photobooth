@@ -19,6 +19,18 @@ $fixtures = @(
     Url = 'https://upload.wikimedia.org/wikipedia/commons/2/2a/Human_faces.jpg'
     Bytes = 308325
     Sha1 = 'e4b4d738f03ef89788a6a18922e6e140d139f494'
+  },
+  @{
+    Name = 'portrait-woman-cc-by-2.0.jpg'
+    Url = 'https://upload.wikimedia.org/wikipedia/commons/0/01/Portrait-of-a-woman.jpg'
+    Bytes = 857573
+    Sha1 = 'f0fa4a68a171fafe466306fd9ecf00badbe5257d'
+  },
+  @{
+    Name = 'bearded-man-cc-by-sa-4.0.jpg'
+    Url = 'https://upload.wikimedia.org/wikipedia/commons/c/c0/Bearded_Man.jpg'
+    Bytes = 3144649
+    Sha1 = '30c7813a37f1e28c0877e1028205007f87b91889'
   }
 )
 

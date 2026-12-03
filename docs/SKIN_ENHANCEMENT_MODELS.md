@@ -47,10 +47,16 @@ days; the artifact includes the applicable CC attribution and share-alike terms.
 | --- | --- | --- |
 | [Face portrait (50242061457).jpg](https://commons.wikimedia.org/wiki/File:Face_portrait_(50242061457).jpg) | CC BY 2.0; Sabine Mondestin; [license](https://creativecommons.org/licenses/by/2.0/) | 318,215 bytes; SHA-1 `4d3b649c49b879482af58c8634a6bd14a86fdf65` |
 | [Human faces.jpg](https://commons.wikimedia.org/wiki/File:Human_faces.jpg) | CC BY-SA 4.0; Autisticeditor 20; composite sourced from two credited face photographs; [license](https://creativecommons.org/licenses/by-sa/4.0/) | 308,325 bytes; SHA-1 `e4b4d738f03ef89788a6a18922e6e140d139f494` |
+| [Portrait-of-a-woman.jpg](https://commons.wikimedia.org/wiki/File:Portrait-of-a-woman.jpg) | CC BY 2.0; Mark Sherman; [license](https://creativecommons.org/licenses/by/2.0/) | 857,573 bytes; SHA-1 `f0fa4a68a171fafe466306fd9ecf00badbe5257d` |
+| [Bearded Man.jpg](https://commons.wikimedia.org/wiki/File:Bearded_Man.jpg) | CC BY-SA 4.0; Jlesly; [license](https://creativecommons.org/licenses/by-sa/4.0/) | 3,144,649 bytes; SHA-1 `30c7813a37f1e28c0877e1028205007f87b91889` |
 
-The second fixture checks whether two separated faces survive detector
-post-processing; it is a composite, not a natural group photograph. The first
-checks a real portrait. CI run
+The workflow now includes all four fixtures. The cited prior run below verifies
+only the original portrait and composite; the two newly added portraits await
+the next Windows inference run.
+
+The two-face fixture checks whether two separated faces survive detector
+post-processing; it is a composite, not a natural group photograph. The other
+fixtures add portrait and facial-hair cases. CI run
 [47031203520](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47031203520)
 passed both inferences and ran the Natural retouch pass using the bundled
 Windows models: portrait 1304×1692, one face, 145,411 nonzero mask pixels and

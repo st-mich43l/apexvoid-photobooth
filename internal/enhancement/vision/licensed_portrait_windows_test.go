@@ -34,6 +34,8 @@ func TestLicensedPortraitInference(t *testing.T) {
 	}{
 		{name: "portrait-cc-by-2.0.jpg", minimumFaces: 1},
 		{name: "two-faces-cc-by-sa-4.0.jpg", minimumFaces: 2},
+		{name: "portrait-woman-cc-by-2.0.jpg", minimumFaces: 1},
+		{name: "bearded-man-cc-by-sa-4.0.jpg", minimumFaces: 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

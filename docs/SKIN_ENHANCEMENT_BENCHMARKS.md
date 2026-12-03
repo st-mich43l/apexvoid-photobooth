@@ -3,11 +3,13 @@
 ## Status
 
 No PE-2 image-quality benchmark has been completed. Two licensed real-photo
-fixtures pass local face detection and mask inference in Windows CI. CI creates
-attributed source/retouch comparisons, face-detail crops, and mask overlays for
-review, but no human quality review or target-hardware latency or peak-memory
-measurement has been completed. Synthetic tensors and unreviewed masks do not
-meet the visual acceptance criteria.
+fixtures have passed local face detection and mask inference in Windows CI. The
+suite now adds a portrait and a bearded portrait; their first current-head CI
+run and attributed comparison artifact are pending. CI creates source/retouch
+comparisons, face-detail crops, and mask overlays for review, but no human
+quality review or target-hardware latency or peak-memory measurement has been
+completed. Synthetic tensors and unreviewed masks do not meet the visual
+acceptance criteria.
 
 ## Runtime evidence
 
