@@ -131,6 +131,11 @@ jobs:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
           PE2_PORTRAIT_EVIDENCE_DIR: ${{ runner.temp }}\pe2-portrait-evidence
         run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestLicensedPortraitInference$'
+      - name: Licensed portraits through production frame-resolution processing
+        shell: bash
+        env:
+          PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+        run: go test -count=1 -v -tags embedvision ./internal/app -run '^TestLicensedPortraitProductionResolution$'
       - name: Attribute public CC fixtures and publish short-lived visual review evidence
         shell: pwsh
         run: |
