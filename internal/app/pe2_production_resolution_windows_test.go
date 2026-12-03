@@ -17,6 +17,7 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/media"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
 )
 
@@ -51,17 +52,14 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 	}
 	for _, name := range fixtures {
 		t.Run(name, func(t *testing.T) {
-			file, err := os.Open(filepath.Join(root, name))
+			fixturePath := filepath.Join(root, name)
+			data, err := os.ReadFile(fixturePath)
 			if err != nil {
 				t.Fatal(err)
 			}
-			original, _, decodeErr := image.Decode(file)
-			closeErr := file.Close()
-			if decodeErr != nil {
-				t.Fatalf("decode portrait: %v", decodeErr)
-			}
-			if closeErr != nil {
-				t.Fatal(closeErr)
+			original, err := media.Decode(data)
+			if err != nil {
+				t.Fatalf("decode portrait with production media decoder: %v", err)
 			}
 
 			analysisStart := time.Now()
@@ -90,7 +88,7 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 			if changed == 0 || outside != 0 {
 				t.Fatalf("production resolution changed %d masked pixels and %d outside; want masked changes and exact outside preservation", changed, outside)
 			}
-			verifyLicensedPortraitSessionComposition(t, s, name, filepath.Join(root, name), original, profile)
+			verifyLicensedPortraitSessionComposition(t, s, name, data, original, profile)
 			t.Logf("production-path timings (GitHub Windows runner, not target device): source=%dx%d render=%dx%d faces=%d analysis=%s NaturalProcessing=%s",
 				original.Bounds().Dx(), original.Bounds().Dy(), src.Bounds().Dx(), src.Bounds().Dy(), len(analysis.Faces),
 				analysisTime.Round(time.Millisecond), processingTime.Round(time.Millisecond))
@@ -101,12 +99,8 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 // Exercise the real session photo loader, snapshot handling and final strip
 // composition with the public photo as an original media asset. This closes the
 // gap between testing the frame-resolution math and the actual operator result.
-func verifyLicensedPortraitSessionComposition(t *testing.T, s *Service, name, path string, original image.Image, profile enhancement.BeautyConfig) {
+func verifyLicensedPortraitSessionComposition(t *testing.T, s *Service, name string, data []byte, original image.Image, profile enhancement.BeautyConfig) {
 	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := s.store.Create("photo", 1, "plain.single", true)
 	if err != nil {
 		t.Fatalf("create fixture session: %v", err)
