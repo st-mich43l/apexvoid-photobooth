@@ -15,7 +15,7 @@ import (
 // ProcessingVersion identifies the pixel algorithm. It is stored with every
 // session snapshot and is part of every cache key; it must change whenever the
 // output for an unchanged configuration changes.
-const ProcessingVersion = "pe2.1"
+const ProcessingVersion = "pe2.2"
 
 // Point is a tone-curve control point; both coordinates are 0..1 in the
 // display (sRGB-encoded) working space.

@@ -124,6 +124,29 @@ func TestComposeFaceSkinMaskRestrictsFacesAndProtectsFeatures(t *testing.T) {
 	}
 }
 
+func TestComposeFaceSkinMaskBilinearlyUpsamplesConfidence(t *testing.T) {
+	frame := image.Rect(0, 0, 1024, 512)
+	face := Face{Bounds: frame, Landmarks: []Landmark{
+		{X: -1000, Y: -1000}, {X: -1000, Y: -1000}, {X: -1000, Y: -1000},
+		{X: -1000, Y: -1000}, {X: -1000, Y: -1000}, {X: -1000, Y: -1000},
+	}}
+	confidence := make([]float32, segmenterWidth*segmenterHeight)
+	for y := 0; y < segmenterHeight; y++ {
+		for x := 0; x < segmenterWidth; x++ {
+			if x >= 1 {
+				confidence[y*segmenterWidth+x] = 1
+			}
+		}
+	}
+	mask, err := ComposeFaceSkinMask(frame, []Face{face}, confidence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := mask.GrayAt(3, 256).Y; got != 96 {
+		t.Fatalf("bilinearly interpolated mask alpha at x=3 = %d, want 96", got)
+	}
+}
+
 func TestSegmenterRGBRejectsEmptyAndReturnsNormalizedTensor(t *testing.T) {
 	if _, err := SegmenterRGB(nil); err == nil {
 		t.Fatal("accepted nil image")
@@ -136,5 +159,19 @@ func TestSegmenterRGBRejectsEmptyAndReturnsNormalizedTensor(t *testing.T) {
 	}
 	if len(input) != segmenterInputN || input[0] != 1 || input[1] < 0 || input[1] > 0.01 || input[2] != -1 {
 		t.Fatalf("unexpected normalized input: %v", input[:3])
+	}
+}
+
+func TestSegmenterRGBUsesBilinearResize(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(7, 11, 9, 12))
+	src.SetNRGBA(7, 11, color.NRGBA{A: 255})
+	src.SetNRGBA(8, 11, color.NRGBA{R: 255, A: 255})
+	input, err := SegmenterRGB(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	red := input[127*3]
+	if red < -0.02 || red > 0.02 {
+		t.Fatalf("midpoint red channel after bilinear resize = %v, want near zero", red)
 	}
 }

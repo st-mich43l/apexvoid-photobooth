@@ -26,6 +26,9 @@ The originals are read only. Analysis output and masks are ephemeral. The
 current mask uses sparse BlazeFace keypoints and does not yet prove protection
 for every feature in the PE-2 requirements. The current CPU retouch pass is a
 prototype that needs real portrait review and quality work before release.
+The fixed-size segmenter input and confidence map are bilinearly resampled;
+this reduces blocky nearest-neighbour mask edges but does not add feature-level
+segmentation or establish halo-free results.
 
 Facial analysis is cached in memory with a 64 MiB LRU bound so beauty-slider
 changes can reuse face geometry and masks. Cache keys include source identity,

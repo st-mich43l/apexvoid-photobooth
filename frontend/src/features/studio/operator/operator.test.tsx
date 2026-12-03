@@ -52,7 +52,7 @@ const caps = { liveView: "supported", stillCapture: "unverified", originalTransf
 beforeEach(() => {
   for (const f of Object.values(h.api)) f.mockReset().mockResolvedValue(undefined);
   h.api.listPrinters.mockResolvedValue({ printers: [{ name: "Lab", default: true, status: "ready" }], driver: "fake", default: "Lab", note: "" });
-  h.api.skinEnhancementStatus.mockResolvedValue({ state: "ready", version: "pe2.1" });
+  h.api.skinEnhancementStatus.mockResolvedValue({ state: "ready", version: "pe2.2" });
   h.api.listFrames.mockResolvedValue({ frames: [{ id: "plain.strip4", name: "Plain", format: "2×6 strip", photos: 4 }], categories: [], errors: [], dir: "", default: "plain.strip4" });
   h.api.librarySummary.mockResolvedValue({ photos: 0, videos: 0, sessions: 0, freeBytes: 50 * 1024 ** 3, interrupted: [], recovered: 0, missing: 0 });
   h.api.listCameraSources.mockResolvedValue({ devices: [web], activeId: "", photoPreferred: {}, videoPreferred: {}, photoMatchId: "", videoMatchId: "", restoreNote: "", ffmpegFound: true });

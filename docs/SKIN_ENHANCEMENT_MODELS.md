@@ -135,8 +135,11 @@ unverified DLL or model conversion is accepted as a shortcut.
 The first Windows inference attempt confirmed that the raw model output
 includes values outside `[0,1]`. The runtime now rejects non-finite or
 implausibly large scores; a stable softmax extracts the face-skin class for
-mask construction. Real fixtures now exercise inference, face detection, and
-nonempty mask construction; no photographic mask has passed visual review.
+mask construction. Segmenter input and confidence-map scaling use bilinear
+resampling (preprocessing identity `selfie-bilinear-square-v2`) to avoid
+nearest-neighbour mask stair-stepping. Real fixtures now exercise inference,
+face detection, and nonempty mask construction; no photographic mask has
+passed visual review.
 
 Remaining proof before production PE-2:
 

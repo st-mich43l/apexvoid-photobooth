@@ -18,10 +18,8 @@ func SegmenterRGB(src image.Image) ([]float32, error) {
 	b := src.Bounds()
 	input := make([]float32, segmenterInputN)
 	for y := 0; y < segmenterHeight; y++ {
-		sy := b.Min.Y + min(b.Dy()-1, y*b.Dy()/segmenterHeight)
 		for x := 0; x < segmenterWidth; x++ {
-			sx := b.Min.X + min(b.Dx()-1, x*b.Dx()/segmenterWidth)
-			c := color.NRGBAModel.Convert(src.At(sx, sy)).(color.NRGBA)
+			c := bilinearNRGBA(src, b, (float64(x)+0.5)*float64(b.Dx())/segmenterWidth-0.5, (float64(y)+0.5)*float64(b.Dy())/segmenterHeight-0.5)
 			i := (y*segmenterWidth + x) * 3
 			input[i] = float32(c.R)/127.5 - 1
 			input[i+1] = float32(c.G)/127.5 - 1
@@ -51,13 +49,13 @@ func ComposeFaceSkinMask(src image.Rectangle, faces []Face, confidence []float32
 				if protectedFeature(float64(x)+0.5, float64(y)+0.5, f) {
 					continue
 				}
-				sx := min(segmenterWidth-1, max(0, (x-src.Min.X)*segmenterWidth/src.Dx()))
-				sy := min(segmenterHeight-1, max(0, (y-src.Min.Y)*segmenterHeight/src.Dy()))
-				v := confidence[sy*segmenterWidth+sx]
-				if !validScore(float64(v)) || v < 0 || v > 1 {
+				fx := (float64(x-src.Min.X)+0.5)*segmenterWidth/float64(src.Dx()) - 0.5
+				fy := (float64(y-src.Min.Y)+0.5)*segmenterHeight/float64(src.Dy()) - 0.5
+				v, ok := bilinearConfidence(confidence, fx, fy)
+				if !ok {
 					return nil, errors.New("vision: invalid skin confidence")
 				}
-				alpha := uint8(math.Round(float64(v) * 255))
+				alpha := uint8(math.Round(v * 255))
 				p := mask.PixOffset(x, y)
 				if alpha > mask.Pix[p] {
 					mask.Pix[p] = alpha
@@ -66,6 +64,48 @@ func ComposeFaceSkinMask(src image.Rectangle, faces []Face, confidence []float32
 		}
 	}
 	return mask, nil
+}
+
+func bilinearConfidence(confidence []float32, x, y float64) (float64, bool) {
+	x = max(0, min(float64(segmenterWidth-1), x))
+	y = max(0, min(float64(segmenterHeight-1), y))
+	x0, y0 := int(math.Floor(x)), int(math.Floor(y))
+	x1, y1 := min(segmenterWidth-1, x0+1), min(segmenterHeight-1, y0+1)
+	tx, ty := x-float64(x0), y-float64(y0)
+	values := [4]float64{
+		float64(confidence[y0*segmenterWidth+x0]),
+		float64(confidence[y0*segmenterWidth+x1]),
+		float64(confidence[y1*segmenterWidth+x0]),
+		float64(confidence[y1*segmenterWidth+x1]),
+	}
+	for _, value := range values {
+		if !validScore(value) || value < 0 || value > 1 {
+			return 0, false
+		}
+	}
+	top := values[0] + (values[1]-values[0])*tx
+	bottom := values[2] + (values[3]-values[2])*tx
+	return top + (bottom-top)*ty, true
+}
+
+func bilinearNRGBA(src image.Image, bounds image.Rectangle, x, y float64) color.NRGBA {
+	x += float64(bounds.Min.X)
+	y += float64(bounds.Min.Y)
+	x = max(float64(bounds.Min.X), min(float64(bounds.Max.X-1), x))
+	y = max(float64(bounds.Min.Y), min(float64(bounds.Max.Y-1), y))
+	x0, y0 := int(math.Floor(x)), int(math.Floor(y))
+	x1, y1 := min(bounds.Max.X-1, x0+1), min(bounds.Max.Y-1, y0+1)
+	tx, ty := x-float64(x0), y-float64(y0)
+	c00 := color.NRGBAModel.Convert(src.At(x0, y0)).(color.NRGBA)
+	c10 := color.NRGBAModel.Convert(src.At(x1, y0)).(color.NRGBA)
+	c01 := color.NRGBAModel.Convert(src.At(x0, y1)).(color.NRGBA)
+	c11 := color.NRGBAModel.Convert(src.At(x1, y1)).(color.NRGBA)
+	channel := func(a, b, c, d uint8) uint8 {
+		top := float64(a) + (float64(b)-float64(a))*tx
+		bottom := float64(c) + (float64(d)-float64(c))*tx
+		return uint8(math.Round(top + (bottom-top)*ty))
+	}
+	return color.NRGBA{R: channel(c00.R, c10.R, c01.R, c11.R), G: channel(c00.G, c10.G, c01.G, c11.G), B: channel(c00.B, c10.B, c01.B, c11.B), A: channel(c00.A, c10.A, c01.A, c11.A)}
 }
 
 func protectedFeature(x, y float64, face Face) bool {
