@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
@@ -130,10 +131,33 @@ func writePortraitEvidence(root, name string, src, result image.Image, mask *ima
 		return err
 	}
 
+	detections := image.NewNRGBA(b)
+	draw.Draw(detections, b, src, b.Min, draw.Src)
+	var manifest strings.Builder
+	fmt.Fprintf(&manifest, "Fixture: %s\nImage: %d x %d\nDetections: %d\n\n", name, b.Dx(), b.Dy(), len(faces))
+	palette := []color.NRGBA{
+		{R: 0, G: 255, B: 255, A: 255},
+		{R: 255, G: 210, B: 0, A: 255},
+		{R: 80, G: 255, B: 80, A: 255},
+		{R: 255, G: 80, B: 220, A: 255},
+	}
 	for i, face := range faces {
 		fb := face.Bounds.Intersect(b)
 		if fb.Empty() {
 			continue
+		}
+		boxColor := palette[i%len(palette)]
+		drawOutline(detections, fb, boxColor, 3)
+		fmt.Fprintf(&manifest, "Face %d: confidence=%.4f bounds=(%d,%d)-(%d,%d) normalized=(x=%.5f,y=%.5f,w=%.5f,h=%.5f)\n",
+			i+1, face.Confidence, fb.Min.X-b.Min.X, fb.Min.Y-b.Min.Y, fb.Max.X-b.Min.X, fb.Max.Y-b.Min.Y,
+			float64(fb.Min.X-b.Min.X)/float64(b.Dx()), float64(fb.Min.Y-b.Min.Y)/float64(b.Dy()),
+			float64(fb.Dx())/float64(b.Dx()), float64(fb.Dy())/float64(b.Dy()))
+		for j, point := range face.Landmarks {
+			px, py := int(point.X), int(point.Y)
+			draw.Draw(detections, image.Rect(px-3, py-3, px+4, py+4).Intersect(b), &image.Uniform{C: boxColor}, image.Point{}, draw.Src)
+			fmt.Fprintf(&manifest, "  landmark %d: (x=%.5f,y=%.5f)\n", j+1,
+				(float64(point.X)-float64(b.Min.X))/float64(b.Dx()),
+				(float64(point.Y)-float64(b.Min.Y))/float64(b.Dy()))
 		}
 		padX, padY := fb.Dx()/3, fb.Dy()/3
 		cropBounds := image.Rect(fb.Min.X-padX, fb.Min.Y-padY, fb.Max.X+padX, fb.Max.Y+padY).Intersect(b)
@@ -146,7 +170,28 @@ func writePortraitEvidence(root, name string, src, result image.Image, mask *ima
 			return err
 		}
 	}
+	if err := savePNG(filepath.Join(root, name+"-face-detections.png"), detections); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(root, name+"-detections.txt"), []byte(manifest.String()), 0o644); err != nil {
+		return err
+	}
 	return nil
+}
+
+func drawOutline(dst *image.NRGBA, rect image.Rectangle, c color.NRGBA, width int) {
+	b := rect.Intersect(dst.Bounds())
+	if b.Empty() || width < 1 {
+		return
+	}
+	for i := 0; i < width; i++ {
+		y0, y1 := min(b.Min.Y+i, b.Max.Y), max(b.Max.Y-i-width, b.Min.Y)
+		x0, x1 := min(b.Min.X+i, b.Max.X), max(b.Max.X-i-width, b.Min.X)
+		draw.Draw(dst, image.Rect(b.Min.X, y0, b.Max.X, min(y0+1, b.Max.Y)), &image.Uniform{C: c}, image.Point{}, draw.Src)
+		draw.Draw(dst, image.Rect(b.Min.X, y1, b.Max.X, min(y1+1, b.Max.Y)), &image.Uniform{C: c}, image.Point{}, draw.Src)
+		draw.Draw(dst, image.Rect(x0, b.Min.Y, min(x0+1, b.Max.X), b.Max.Y), &image.Uniform{C: c}, image.Point{}, draw.Src)
+		draw.Draw(dst, image.Rect(x1, b.Min.Y, min(x1+1, b.Max.X), b.Max.Y), &image.Uniform{C: c}, image.Point{}, draw.Src)
+	}
 }
 
 func saveJPEG(path string, img image.Image) error {
@@ -155,6 +200,18 @@ func saveJPEG(path string, img image.Image) error {
 		return err
 	}
 	if err := jpeg.Encode(file, img, &jpeg.Options{Quality: 92}); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
+}
+
+func savePNG(path string, img image.Image) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(file, img); err != nil {
 		_ = file.Close()
 		return err
 	}

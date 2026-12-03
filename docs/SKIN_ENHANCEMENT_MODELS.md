@@ -39,9 +39,11 @@ verifies SHA-256, preserves model cards and attribution, and runs CPU inference.
 Windows CI downloads four real photographs to the runner's temporary folder,
 checks the Commons-reported sizes and SHA-1 digests, then runs the actual bundled
 face detector and skin segmenter. The input files remain ephemeral and are not
-committed or uploaded. CI creates source/retouch comparisons, face crops, and
-mask overlays for visual review in an attributed artifact retained for three
-days; the artifact includes the applicable CC attribution and share-alike terms.
+committed or uploaded. CI creates source/retouch comparisons, face crops, skin
+mask overlays, and separate detector overlays. A text manifest records each
+detection's confidence and normalized box/landmark coordinates. These are
+available for review in an attributed artifact retained for three days; the
+artifact includes the applicable CC attribution and share-alike terms.
 
 | Fixture | License and attribution | Pinned source identity |
 | --- | --- | --- |
