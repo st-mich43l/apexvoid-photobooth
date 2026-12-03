@@ -73,6 +73,13 @@ func (e *Engine) Process(ctx context.Context, src image.Image, cfg Config) (imag
 // ProcessWithSkin applies skin enhancement before the established PE-1 grade.
 // The mask is ephemeral output from vision.Analyzer and is never persisted.
 func (e *Engine) ProcessWithSkin(ctx context.Context, src image.Image, cfg Config, skinMask *image.Gray) (image.Image, error) {
+	return e.ProcessWithSkinRegions(ctx, src, cfg, skinMask, nil)
+}
+
+// ProcessWithSkinRegions applies skin enhancement using face regions in src's
+// coordinate space to scale smoothing. A nil region list preserves the
+// minimum-radius behavior of ProcessWithSkin.
+func (e *Engine) ProcessWithSkinRegions(ctx context.Context, src image.Image, cfg Config, skinMask *image.Gray, faceRegions []image.Rectangle) (image.Image, error) {
 	if src == nil {
 		return nil, ErrInvalidImage
 	}
@@ -96,7 +103,7 @@ func (e *Engine) ProcessWithSkin(ctx context.Context, src image.Image, cfg Confi
 		if skinMask.Bounds().Dx() != b.Dx() || skinMask.Bounds().Dy() != b.Dy() {
 			return nil, errors.New("enhancement: skin mask dimensions do not match the source")
 		}
-		beautified, err := ApplyBeauty(ctx, src, skinMask, cfg.Beauty)
+		beautified, err := ApplyBeautyWithRegions(ctx, src, skinMask, faceRegions, cfg.Beauty)
 		if err != nil {
 			return nil, err
 		}

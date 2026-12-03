@@ -6,11 +6,24 @@ import (
 	"math"
 )
 
-// ApplyBeauty is a deterministic, mask-confined CPU pass. It uses a small
-// edge-aware neighborhood, retains high-frequency source detail independently,
-// balances only local chroma deviations, and lifts only underexposed masked
-// regions. Pixels outside the supplied soft mask are copied exactly.
+const maxBeautyRadius = 5
+
+type beautyRegion struct {
+	bounds image.Rectangle
+	radius int
+}
+
+// ApplyBeauty is a deterministic, mask-confined CPU pass. Without face
+// geometry it uses the minimum one-pixel smoothing radius for compatibility.
 func ApplyBeauty(ctx context.Context, src image.Image, mask *image.Gray, cfg BeautyConfig) (*image.NRGBA, error) {
+	return ApplyBeautyWithRegions(ctx, src, mask, nil, cfg)
+}
+
+// ApplyBeautyWithRegions scales the bilateral smoothing radius to each face's
+// rendered size. The semantic skin mask remains the authority for which pixels
+// may change; face rectangles only control smoothing scale. Pixels outside the
+// soft mask are copied exactly. Regions must use src's coordinate space.
+func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gray, regions []image.Rectangle, cfg BeautyConfig) (*image.NRGBA, error) {
 	if src == nil || src.Bounds().Empty() {
 		return nil, ErrInvalidImage
 	}
@@ -26,24 +39,29 @@ func ApplyBeauty(ctx context.Context, src image.Image, mask *image.Gray, cfg Bea
 	b := src.Bounds()
 	dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	read := rowReader(src)
-	rows := make([][]uint8, 3)
+	rows := make([][]uint8, 2*maxBeautyRadius+1)
+	loadedRows := make([]int, len(rows))
 	for i := range rows {
 		rows[i] = make([]uint8, 4*b.Dx())
+		loadedRows[i] = -1
 	}
-	read(rows[0], b.Min.Y)
-	if b.Dy() > 1 {
-		read(rows[1], b.Min.Y+1)
-	}
+	radiusRegions := makeBeautyRegions(b, regions)
+	spatialWeights := beautySpatialWeights()
+	rangeWeights := beautyRangeWeights()
 	for y := 0; y < b.Dy(); y++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if y+1 < b.Dy() {
-			read(rows[(y+1)%3], b.Min.Y+y+1)
+		for sy := max(0, y-maxBeautyRadius); sy <= min(b.Dy()-1, y+maxBeautyRadius); sy++ {
+			slot := sy % len(rows)
+			if loadedRows[slot] != sy {
+				read(rows[slot], b.Min.Y+sy)
+				loadedRows[slot] = sy
+			}
 		}
 		for x := 0; x < b.Dx(); x++ {
 			di := dst.PixOffset(x, y)
-			center := rows[y%3][4*x : 4*x+4]
+			center := rows[y%len(rows)][4*x : 4*x+4]
 			dst.Pix[di+3] = center[3]
 			alpha := float64(mask.GrayAt(mask.Bounds().Min.X+x, mask.Bounds().Min.Y+y).Y) / 255
 			if alpha <= 0 {
@@ -52,14 +70,15 @@ func ApplyBeauty(ctx context.Context, src image.Image, mask *image.Gray, cfg Bea
 			}
 			r0, g0, b0 := float64(center[0])/255, float64(center[1])/255, float64(center[2])/255
 			y0, cb0, cr0 := ycc(r0, g0, b0)
+			radius := beautyRadiusAt(x+b.Min.X, y+b.Min.Y, radiusRegions)
 			var sw, sy, scb, scr float64
-			for oy := -1; oy <= 1; oy++ {
+			for oy := -radius; oy <= radius; oy++ {
 				yy := y + oy
 				if yy < 0 || yy >= b.Dy() {
 					continue
 				}
-				row := rows[yy%3]
-				for ox := -1; ox <= 1; ox++ {
+				row := rows[yy%len(rows)]
+				for ox := -radius; ox <= radius; ox++ {
 					xx := x + ox
 					if xx < 0 || xx >= b.Dx() {
 						continue
@@ -70,8 +89,8 @@ func ApplyBeauty(ctx context.Context, src image.Image, mask *image.Gray, cfg Bea
 					}
 					j := xx * 4
 					y1, cb1, cr1 := ycc(float64(row[j])/255, float64(row[j+1])/255, float64(row[j+2])/255)
-					d := y1 - y0
-					weight := neighborMask * float64(2-absInt(ox)) * float64(2-absInt(oy)) * math.Exp(-(d*d)/0.012)
+					difference := int(math.Round(math.Abs(y1-y0) * 255))
+					weight := neighborMask * spatialWeights[radius][(oy+maxBeautyRadius)*(2*maxBeautyRadius+1)+ox+maxBeautyRadius] * rangeWeights[difference]
 					sw += weight
 					sy += y1 * weight
 					scb += cb1 * weight
@@ -99,6 +118,64 @@ func ApplyBeauty(ctx context.Context, src image.Image, mask *image.Gray, cfg Bea
 		}
 	}
 	return dst, nil
+}
+
+func makeBeautyRegions(bounds image.Rectangle, regions []image.Rectangle) []beautyRegion {
+	result := make([]beautyRegion, 0, len(regions))
+	for _, region := range regions {
+		radius := faceBeautyRadius(region)
+		region = region.Intersect(bounds)
+		if region.Empty() {
+			continue
+		}
+		result = append(result, beautyRegion{bounds: region, radius: radius})
+	}
+	return result
+}
+
+func beautyRadiusAt(x, y int, regions []beautyRegion) int {
+	radius := 1
+	found := false
+	for _, region := range regions {
+		if image.Pt(x, y).In(region.bounds) && (!found || region.radius < radius) {
+			radius = region.radius
+			found = true
+		}
+	}
+	return radius
+}
+
+func faceBeautyRadius(face image.Rectangle) int {
+	if face.Empty() {
+		return 1
+	}
+	// A radius near 0.9% of face height scales with capture and render size;
+	// clamping keeps small group faces crisp and caps CPU cost on close-ups.
+	radius := int(math.Round(float64(face.Dy()) * 0.009))
+	return min(maxBeautyRadius, max(1, radius))
+}
+
+func beautySpatialWeights() [maxBeautyRadius + 1][(2*maxBeautyRadius + 1) * (2*maxBeautyRadius + 1)]float64 {
+	var weights [maxBeautyRadius + 1][(2*maxBeautyRadius + 1) * (2*maxBeautyRadius + 1)]float64
+	for radius := 1; radius <= maxBeautyRadius; radius++ {
+		sigma := max(0.75, float64(radius)/1.5)
+		for oy := -radius; oy <= radius; oy++ {
+			for ox := -radius; ox <= radius; ox++ {
+				distance := float64(ox*ox + oy*oy)
+				weights[radius][(oy+maxBeautyRadius)*(2*maxBeautyRadius+1)+ox+maxBeautyRadius] = math.Exp(-distance / (2 * sigma * sigma))
+			}
+		}
+	}
+	return weights
+}
+
+func beautyRangeWeights() [256]float64 {
+	var weights [256]float64
+	for i := range weights {
+		difference := float64(i) / 255
+		weights[i] = math.Exp(-(difference * difference) / 0.012)
+	}
+	return weights
 }
 
 func ycc(r, g, b float64) (float64, float64, float64) {

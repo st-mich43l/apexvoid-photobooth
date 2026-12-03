@@ -151,7 +151,8 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			if mask != nil && (mask.Bounds().Dx() != src.Bounds().Dx() || mask.Bounds().Dy() != src.Bounds().Dy()) {
 				mask = resizeSkinMask(mask, src.Bounds().Dx(), src.Bounds().Dy())
 			}
-			out, err = s.enh.ProcessWithSkin(ctx, src, cfg, mask)
+			regions := scaleFaceRegions(analysis.Faces, img.Bounds(), src.Bounds())
+			out, err = s.enh.ProcessWithSkinRegions(ctx, src, cfg, mask, regions)
 		} else {
 			out, err = s.enh.Process(ctx, src, cfg)
 		}
@@ -293,6 +294,31 @@ func fallbackReason(err error) string {
 		return "invalid_image"
 	}
 	return "processing_failed"
+}
+
+// scaleFaceRegions maps detector geometry into the image that the pixel pass
+// will process. Face bounds affect smoothing scale only; the resized semantic
+// skin mask remains the gate for changed pixels.
+func scaleFaceRegions(faces []vision.Face, from, to image.Rectangle) []image.Rectangle {
+	if len(faces) == 0 || from.Empty() || to.Empty() {
+		return nil
+	}
+	regions := make([]image.Rectangle, 0, len(faces))
+	for _, face := range faces {
+		b := face.Bounds.Intersect(from)
+		if b.Empty() {
+			continue
+		}
+		x0 := to.Min.X + (b.Min.X-from.Min.X)*to.Dx()/from.Dx()
+		y0 := to.Min.Y + (b.Min.Y-from.Min.Y)*to.Dy()/from.Dy()
+		x1 := to.Min.X + ((b.Max.X-from.Min.X)*to.Dx()+from.Dx()-1)/from.Dx()
+		y1 := to.Min.Y + ((b.Max.Y-from.Min.Y)*to.Dy()+from.Dy()-1)/from.Dy()
+		region := image.Rect(x0, y0, x1, y1).Intersect(to)
+		if !region.Empty() {
+			regions = append(regions, region)
+		}
+	}
+	return regions
 }
 
 // renderSource reduces a photo towards the resolution its largest frame window
@@ -446,7 +472,8 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 			if err != nil {
 				return nil, err
 			}
-			out, err := s.enh.ProcessWithSkin(ctx, img, c, analysis.SkinMask)
+			regions := scaleFaceRegions(analysis.Faces, img.Bounds(), img.Bounds())
+			out, err := s.enh.ProcessWithSkinRegions(ctx, img, c, analysis.SkinMask, regions)
 			if err != nil {
 				return nil, err
 			}
