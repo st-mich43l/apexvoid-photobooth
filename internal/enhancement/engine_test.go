@@ -129,7 +129,6 @@ func TestBeautyZeroIntensityColorStillRunsBeauty(t *testing.T) {
 	}
 }
 
-
 func TestBeautyWithNeutralColorRecipePreservesPixelsOutsideMask(t *testing.T) {
 	src := solid(9, 9, color.NRGBA{190, 125, 100, 255})
 	mask := image.NewGray(src.Bounds())
