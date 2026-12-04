@@ -14,14 +14,15 @@ tests do not establish photographic quality.
 
 | Check | Result | What it establishes |
 | --- | --- | --- |
-| Windows x64 LiteRT segmenter and detector inference, [CI run 47071137016](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47071137016) | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. |
+| Windows x64 LiteRT segmenter and detector inference, [CI run 47254320608](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47254320608) | Passed | Both pinned models load and return expected output sizes in the CGO-free Windows runtime. |
 | Four licensed portraits, Natural/Soft/Studio processing, same run | Passed | Each profile changed pixels within the inferred mask and exactly preserved pixels outside it. This does not establish mask accuracy, complexion quality, or feature protection. |
-| Production frame-resolution path, same run | Passed on all four fixtures | Analysis runs on each source, then `renderSource`, mask/face scaling, and beauty processing follow the application path. |
+| Production frame-resolution and session composition path, same run | Passed on all four fixtures | Analysis runs on the source, then `renderSource`, mask/face scaling, `sessionPhotos()`, and final strip composition follow the application path. The test verifies applied metadata and source-byte integrity. |
+| Mask confinement with the Original color style, same run | Passed on all four fixtures | A regression check verifies that a neutral PE-1 pass does not introduce changes outside the beauty mask. |
 | Standalone one-file extraction and inference, same run | Passed | Fresh-cache embedded runtime/model extraction and inference work without adjacent developer DLLs. |
 | Portable Windows executable and startup/session self-tests, same run | Passed | Single-file packaging starts and completes the app self-test without a neighboring FFmpeg or model directory. |
 | Notices, camera enumeration, Windows spooler/GDI file-port test, same run | Passed | Native packaging and OS-level checks pass. No physical camera or paper output was tested. |
 | Facial-analysis cache concurrency and cancellation | Passed in Go CI | Tests cover single-flight requests, cancellation, caller-owned copies, and invalidation. |
-| Real portrait visual review | [Artifact pending human review](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47071137016) | No photographic quality conclusion is supported. Artifact expires 2026-12-06 09:09 UTC. |
+| Real portrait visual review | [Artifact pending human review](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47254320608) | No photographic quality conclusion is supported. Artifact ID 15801444800 expires 2026-12-07 02:59 UTC. |
 | Target hardware at 640×480, 1920×1080, and 6000×4000 | Not measured | The N100 latency, p50/p95, CPU, and memory targets remain unverified. |
 
 The four fixture detection counts were 1, 2, 2, and 3. The last two exceed the
@@ -37,10 +38,10 @@ used by the production frame path.
 
 | Source → render | Faces | Analysis | Natural processing |
 | --- | ---: | ---: | ---: |
-| 1304×1692 → 652×846 | 1 | 382 ms | 19 ms |
-| 2015×1035 → 2015×1035 | 2 | 384 ms | 793 ms |
-| 3177×3971 → 636×795 | 2 | 587 ms | 86 ms |
-| 2976×1984 → 1488×992 | 3 | 506 ms | 1.068 s |
+| 1304×1692 → 652×846 | 1 | 260 ms | 13 ms |
+| 2015×1035 → 2015×1035 | 2 | 330 ms | 516 ms |
+| 3177×3971 → 636×795 | 2 | 373 ms | 60 ms |
+| 2976×1984 → 1488×992 | 3 | 363 ms | 626 ms |
 
 These four samples are not p50/p95 measurements and do not include peak memory
 or CPU utilization. They do not satisfy the requested benchmark targets.
