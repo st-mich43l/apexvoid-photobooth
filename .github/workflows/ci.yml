@@ -135,7 +135,7 @@ jobs:
         shell: bash
         env:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
-        run: go test -count=1 -v -tags embedvision ./internal/app -run '^(TestLicensedPortraitProductionResolution|TestLicensedPortraitSessionComposesTwoBySixAndFourBySix)
+        run: go test -count=1 -v -tags embedvision ./internal/app -run '^(TestLicensedPortraitProductionResolution|TestLicensedPortraitSessionComposesTwoBySixAndFourBySix)$'
       - name: Attribute public CC fixtures and publish short-lived visual review evidence
         shell: pwsh
         run: |
