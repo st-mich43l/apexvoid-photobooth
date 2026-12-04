@@ -129,6 +129,29 @@ func TestBeautyZeroIntensityColorStillRunsBeauty(t *testing.T) {
 	}
 }
 
+
+func TestBeautyWithNeutralColorRecipePreservesPixelsOutsideMask(t *testing.T) {
+	src := solid(9, 9, color.NRGBA{190, 125, 100, 255})
+	mask := image.NewGray(src.Bounds())
+	for y := 3; y < 6; y++ {
+		for x := 3; x < 6; x++ {
+			mask.SetGray(x, y, color.Gray{Y: 255})
+		}
+	}
+	profile, _ := BeautyProfile("natural")
+	out, err := New(Options{}).ProcessWithSkin(context.Background(), src, Config{Intensity: 1, Beauty: profile}, mask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y := 0; y < 9; y++ {
+		for x := 0; x < 9; x++ {
+			if mask.GrayAt(x, y).Y == 0 && out.(*image.NRGBA).NRGBAAt(x, y) != src.NRGBAAt(x, y) {
+				t.Fatalf("neutral color recipe changed pixel outside beauty mask at %d,%d", x, y)
+			}
+		}
+	}
+}
+
 func TestBeautySkinProtectionUsesDetectedMaskAndPreservesMonochrome(t *testing.T) {
 	src := solid(8, 8, color.NRGBA{220, 150, 100, 255})
 	mask := image.NewGray(src.Bounds())
