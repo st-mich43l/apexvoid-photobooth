@@ -12,13 +12,13 @@ import { selectGridShape, type PhotoSelection } from "../photoSelection";
  * No camera call is made from here.
  */
 export function PhotoSelectGrid({ candidates, selection, mediaUrl, language, disabled, renderExtra, onImageStatus }:
-  { candidates: readonly Shot[]; selection: PhotoSelection; mediaUrl: (id: string, kind: "preview") => string; language?: string; disabled?: boolean; renderExtra?: (shot: Shot) => ReactNode; onImageStatus?: (id: string, ready: boolean) => void }) {
+  { candidates: readonly Shot[]; selection: PhotoSelection; mediaUrl: (id: string, kind: "preview" | "thumb") => string; language?: string; disabled?: boolean; renderExtra?: (shot: Shot) => ReactNode; onImageStatus?: (id: string, ready: boolean) => void }) {
   const ordered = [...candidates].sort((a, b) => a.slot - b.slot);
   const landscape = selectGridShape(ordered.length, false), portrait = selectGridShape(ordered.length, true);
   const vars = { ["--cl" as string]: landscape.cols, ["--rl" as string]: landscape.rows, ["--cp" as string]: portrait.cols, ["--rp" as string]: portrait.rows };
   return (
     <div className="g-pick-grid" style={vars} data-count={ordered.length}>
-      {ordered.map((shot) => <PickTile key={shot.mediaId} shot={shot} src={mediaUrl(shot.mediaId, "preview")} order={selection.orderOf(shot.mediaId)} language={language}
+      {ordered.map((shot) => <PickTile key={shot.mediaId} shot={shot} src={mediaUrl(shot.mediaId, "thumb")} order={selection.orderOf(shot.mediaId)} language={language}
         disabled={!!disabled} onToggle={() => selection.toggle(shot.mediaId)} onImageStatus={onImageStatus} extra={renderExtra?.(shot)} />)}
     </div>
   );
