@@ -38,6 +38,9 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "--selftest" {
 		os.Exit(app.SelfTest(version, os.Args[2:]))
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "--skin-runtime-selftest" {
+		os.Exit(app.SkinRuntimeSelfTest(os.Args[2:]))
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "--probe-cameras" {
 		os.Exit(app.ProbeCameras(version, os.Args[2:]))
 	}

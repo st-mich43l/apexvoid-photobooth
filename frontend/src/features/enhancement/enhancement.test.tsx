@@ -4,7 +4,7 @@ import type { EnhancementPreset, Settings } from "../../shared/types";
 
 const h = vi.hoisted(() => ({
   S: {} as Record<string, unknown>,
-  api: { patchSettings: vi.fn(), enhancementPresets: vi.fn(), listMedia: vi.fn(), getMedia: vi.fn() },
+  api: { patchSettings: vi.fn(), enhancementPresets: vi.fn(), listMedia: vi.fn(), getMedia: vi.fn(), skinEnhancementStatus: vi.fn() },
 }));
 vi.mock("../../app/state", async () => {
   const { translate, formatTranslation } = await import("../../shared/i18n");
@@ -25,6 +25,7 @@ const settings = (e?: Partial<Settings["enhancement"]>): Settings => ({ language
 beforeEach(() => {
   h.S = { settings: settings({ enabled: true }), setSettings: vi.fn(), toast: vi.fn(), boot: { mediaBase: "http://127.0.0.1:9", mediaToken: "tok" } };
   h.api.enhancementPresets.mockReset().mockResolvedValue(presets);
+  h.api.skinEnhancementStatus.mockReset().mockResolvedValue({ state: "ready", version: "pe2.4" });
   h.api.listMedia.mockReset().mockResolvedValue([]);
   h.api.getMedia.mockReset();
   h.api.patchSettings.mockReset().mockImplementation(async (p: Partial<Settings>) => ({ restartRequired: false, settings: { ...(h.S.settings as Settings), ...p } }));
@@ -33,7 +34,7 @@ afterEach(cleanup);
 
 describe("enhancement helpers", () => {
   it("fills missing settings and resolves the active style against the list", () => {
-    expect(enhancementOf(null)).toEqual({ enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false });
+    expect(enhancementOf(null)).toEqual({ enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false, beauty: { enabled: false, profile: "off", protectSkinColors: false, smoothing: 0, toneBalance: 0, illumination: 0, texturePreservation: 0, rednessCorrection: 0 } });
     expect(activeStyle(settings({ enabled: true }), presets, true)).toMatchObject({ enabled: true, unavailable: false, grading: true, percent: 80 });
     expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), presets, true)).toMatchObject({ unavailable: true, grading: false });
     expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), [], false).unavailable).toBe(false); // an unloaded list never claims a style is gone

@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, toAppError, type AppError } from "../../shared/api";
 import { translate, type TranslationKey } from "../../shared/i18n";
-import type { BootInfo, EnhancementPreset, EnhancementSettings, Media, Settings } from "../../shared/types";
+import type { BeautySettings, BootInfo, EnhancementPreset, EnhancementSettings, Media, Settings } from "../../shared/types";
 
-export const enhancementDefaults: EnhancementSettings = { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false };
+export const beautyDefaults = { enabled: false, profile: "off" as const, protectSkinColors: false, smoothing: 0, toneBalance: 0, illumination: 0, texturePreservation: 0, rednessCorrection: 0 };
+export const beautyProfiles = {
+  off: beautyDefaults,
+  natural: { enabled: true, profile: "natural" as const, protectSkinColors: true, smoothing: .25, toneBalance: .20, illumination: .10, texturePreservation: .85, rednessCorrection: .15 },
+  soft: { enabled: true, profile: "soft" as const, protectSkinColors: true, smoothing: .40, toneBalance: .30, illumination: .15, texturePreservation: .75, rednessCorrection: .20 },
+  studio: { enabled: true, profile: "studio" as const, protectSkinColors: true, smoothing: .15, toneBalance: .25, illumination: .20, texturePreservation: .95, rednessCorrection: .15 },
+} as const;
+export const enhancementDefaults: EnhancementSettings = { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false, beauty: beautyDefaults };
 
 /** The saved enhancement settings with any missing field filled (settings saved before PE-1 have none). */
-export const enhancementOf = (s?: Pick<Settings, "enhancement"> | null): EnhancementSettings => ({ ...enhancementDefaults, ...s?.enhancement });
+export const enhancementOf = (s?: Pick<Settings, "enhancement"> | null): EnhancementSettings => ({ ...enhancementDefaults, ...s?.enhancement, beauty: { ...beautyDefaults, ...s?.enhancement?.beauty } });
 
 /** A style's display name: built-ins are translated, custom names are shown as the operator typed them. */
 export function presetName(p: EnhancementPreset, language?: string): string {
@@ -62,9 +69,11 @@ export function activeStyle(s: Pick<Settings, "enhancement"> | null | undefined,
 export type PreviewSource = "sample" | "latest";
 
 /** Loopback URL of a before/after preview (preset "original" is the unchanged source). */
-export function previewUrl(boot: Pick<BootInfo, "mediaBase" | "mediaToken"> | undefined | null, o: { preset: string; intensity: number; width: number; source: PreviewSource; nonce?: number }): string {
+export function previewUrl(boot: Pick<BootInfo, "mediaBase" | "mediaToken"> | undefined | null, o: { preset: string; intensity: number; width: number; source: PreviewSource; beauty?: BeautySettings; nonce?: number }): string {
   if (!boot?.mediaBase) return "";
-  return `${boot.mediaBase}/enhance/preview?preset=${encodeURIComponent(o.preset)}&intensity=${o.intensity}&w=${o.width}&src=${o.source}&t=${boot.mediaToken}${o.nonce ? `&r=${o.nonce}` : ""}`;
+  const b = o.beauty ?? beautyDefaults;
+  const skin = new URLSearchParams({ beauty: b.profile, be: b.enabled ? "1" : "0", bp: b.protectSkinColors ? "1" : "0", bs: String(b.smoothing), bt: String(b.toneBalance), bi: String(b.illumination), bx: String(b.texturePreservation), br: String(b.rednessCorrection) });
+  return `${boot.mediaBase}/enhance/preview?preset=${encodeURIComponent(o.preset)}&intensity=${o.intensity}&w=${o.width}&src=${o.source}&${skin.toString()}&t=${boot.mediaToken}${o.nonce ? `&r=${o.nonce}` : ""}`;
 }
 
 /** Previews use the newest real photo when the library has one, otherwise the synthetic sample scene. */
@@ -80,11 +89,11 @@ export function usePreviewSource() {
 }
 
 /** What a composed image says about its enhancement (media.enhancement, written when it was rendered). */
-export interface AppliedRecord { applied: boolean; presetId?: string; presetVersion?: number; intensity: number; fallback?: string }
+export interface AppliedRecord { applied: boolean; presetId?: string; presetVersion?: number; intensity: number; fallback?: string; beautyProfile?: string; beautyApplied?: boolean; beautyFallback?: string; noFacePhotos?: number; skippedBeautyPhotos?: number; photos?: number }
 export function appliedRecord(m: Pick<Media, "enhancement"> | null | undefined): AppliedRecord | null {
   if (!m?.enhancement) return null;
   try {
     const r = JSON.parse(m.enhancement) as Partial<AppliedRecord>;
-    return { applied: !!r.applied, presetId: r.presetId, presetVersion: r.presetVersion, intensity: typeof r.intensity === "number" ? r.intensity : 0, fallback: r.fallback };
+    return { applied: !!r.applied, presetId: r.presetId, presetVersion: r.presetVersion, intensity: typeof r.intensity === "number" ? r.intensity : 0, fallback: r.fallback, beautyProfile: r.beautyProfile, beautyApplied: !!r.beautyApplied, beautyFallback: r.beautyFallback, noFacePhotos: r.noFacePhotos, skippedBeautyPhotos: r.skippedBeautyPhotos, photos: r.photos };
   } catch { return null; }
 }

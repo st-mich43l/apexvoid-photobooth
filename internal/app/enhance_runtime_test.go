@@ -80,6 +80,70 @@ func TestEnhancementChoiceSurvivesRestartAndReachesTheNextSession(t *testing.T) 
 	}
 }
 
+func TestBeautySnapshotPinsRequestedModelsAndRecordsUnavailableFallback(t *testing.T) {
+	s, _, _ := newTestApp(t)
+	connectMock(t, s)
+	beauty, ok := enhancement.BeautyProfile("natural")
+	if !ok {
+		t.Fatal("Natural beauty profile is missing")
+	}
+	setEnhancement(t, s, settings.Enhancement{Beauty: beauty})
+	done := shoot(t, s, frameFor(1), 1, []int{0})
+	raw, err := s.store.Enhancement(done.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := enhancement.ParseSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.Schema != 3 || snap.BeautyModel == nil || *snap.BeautyModel != currentBeautyModelIdentity() {
+		t.Fatalf("beauty snapshot did not pin the requested assets: %s", raw)
+	}
+	rec := record(t, s, done.ResultID)
+	if rec.BeautyApplied || rec.BeautyModel != nil || rec.BeautyFallback == "" {
+		t.Fatalf("unavailable inference was incorrectly recorded as applied: %+v", rec)
+	}
+}
+
+func TestOlderBeautyProcessingVersionFallsBackWithoutSilentRerender(t *testing.T) {
+	s, _, _ := newTestApp(t)
+	connectMock(t, s)
+	beauty, ok := enhancement.BeautyProfile("natural")
+	if !ok {
+		t.Fatal("Natural beauty profile is missing")
+	}
+	setEnhancement(t, s, settings.Enhancement{Beauty: beauty})
+	done := shoot(t, s, frameFor(1), 1, []int{0})
+	raw, err := s.store.Enhancement(done.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := enhancement.ParseSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap.Engine = "pe2.3"
+	if err := s.store.SetEnhancement(done.SessionID, snap.String()); err != nil {
+		t.Fatal(err)
+	}
+	tpl, _, _, _, err := s.sessionFrame(done.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, recordJSON, err := s.sessionPhotos(done.SessionID, tpl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var applied enhancementRecord
+	if err := json.Unmarshal([]byte(recordJSON), &applied); err != nil {
+		t.Fatal(err)
+	}
+	if applied.BeautyApplied || applied.BeautyFallback != "beauty_processing_version_unavailable" || applied.Fallback != "beauty_runtime_unavailable_color_only" {
+		t.Fatalf("older PE-2 snapshot was silently rendered with current processing: %+v", applied)
+	}
+}
+
 // Both print formats are enhanced end to end through real sessions, and the sizes are the frame's own.
 func TestBothPrintFormatsAreEnhancedEndToEnd(t *testing.T) {
 	s, _, _ := newTestApp(t)

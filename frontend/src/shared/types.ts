@@ -54,7 +54,9 @@ export interface Settings {
 }
 
 /** Photo enhancement (PE-1). Each new session snapshots it; existing sessions never change. */
-export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; allowGuestSelection: boolean }
+export interface BeautySettings { enabled: boolean; profile: "off" | "natural" | "soft" | "studio"; protectSkinColors: boolean; smoothing: number; toneBalance: number; illumination: number; texturePreservation: number; rednessCorrection: number }
+export interface VisionStatus { state: "disabled" | "initializing" | "ready" | "unavailable" | "error"; version?: string; message?: string }
+export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; allowGuestSelection: boolean; beauty: BeautySettings }
 /** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */
 export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<EnhancementSettings> };
 export interface EnhancementPreset {

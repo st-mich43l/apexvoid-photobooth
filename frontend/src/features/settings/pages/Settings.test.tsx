@@ -77,13 +77,13 @@ describe("Settings: photo enhancement", () => {
     await waitFor(() => expect(select.querySelectorAll("option").length).toBe(4));
     expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Original", "Seoul Soft", "Noir Glam", "My Film"]);
     fireEvent.change(select, { target: { value: "noir-glam" } });
-    expect((screen.getByRole("slider") as HTMLInputElement).value).toBe("100");
+    expect((screen.getByRole("slider", { name: /Intensity/ }) as HTMLInputElement).value).toBe("100");
     expect(screen.getByText("Luxury black and white: deep blacks, luminous highlights.")).toBeTruthy();
-    fireEvent.change(screen.getByRole("slider"), { target: { value: "55" } });
+    fireEvent.change(screen.getByRole("slider", { name: /Intensity/ }), { target: { value: "55" } });
     expect(screen.getByText("55%")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
     expect(select.value).toBe("seoul-soft");
-    expect((screen.getByRole("slider") as HTMLInputElement).value).toBe("80");
+    expect((screen.getByRole("slider", { name: /Intensity/ }) as HTMLInputElement).value).toBe("80");
   });
 
   it("imports a .cube LUT and selects the new style", async () => {
@@ -100,7 +100,8 @@ describe("Settings: photo enhancement", () => {
     h.S = { ...h.S, boot: { mediaBase: "http://127.0.0.1:9", mediaToken: "tok" } };
     view.rerender(<SettingsPage />);
     const before = await screen.findByAltText("Original") as HTMLImageElement;
-    expect(before.src).toContain("/enhance/preview?preset=original&intensity=1&w=480&src=sample&t=tok");
+    expect(before.src).toContain("/enhance/preview?preset=original&intensity=1&w=480&src=sample&beauty=off&be=0");
+    expect(before.src).toContain("&t=tok");
     cleanup();
     h.api.listMedia.mockResolvedValue([{ kind: "photo", status: "active" }]);
     view = render(<SettingsPage />);

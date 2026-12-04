@@ -6,7 +6,7 @@ import { ErrorNote, useAction } from "../../shared/ui";
 import { StateBlock } from "../studio/operator/parts";
 import type { EnhancementSettings } from "../../shared/types";
 import { BeforeAfter } from "../enhancement/PreviewImage";
-import { enhancementDefaults, presetDescription, presetName, useEnhancementPresets, usePreviewSource } from "../enhancement/presets";
+import { beautyProfiles, enhancementDefaults, presetDescription, presetName, useEnhancementPresets, usePreviewSource } from "../enhancement/presets";
 
 async function fileToBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -36,6 +36,12 @@ export function EnhancementSection({ value, onChange }: { value?: EnhancementSet
   const builtins = presets.filter((p) => p.builtin), custom = presets.filter((p) => !p.builtin);
   const set = (patch: Partial<EnhancementSettings>) => onChange({ ...v, ...patch });
   const percent = Math.round(v.defaultIntensity * 100);
+  const beauty = v.beauty;
+  const setBeauty = (patch: Partial<typeof beauty>) => set({ beauty: { ...beauty, ...patch } });
+  const beautyRange = (key: "smoothing"|"toneBalance"|"illumination"|"texturePreservation"|"rednessCorrection", label: TranslationKey) => <label>{t(label)}
+    <span className="enh-range"><input type="range" min={0} max={100} step={5} value={Math.round(beauty[key]*100)} aria-valuetext={`${Math.round(beauty[key]*100)}%`}
+      onChange={(e) => setBeauty({ [key]: Number(e.target.value)/100 })} /><output>{Math.round(beauty[key]*100)}%</output></span>
+  </label>;
 
   return (
     <section className="card enh-section" aria-labelledby="enh-title"><h3 id="enh-title">{t("enhSection")}</h3>
@@ -44,6 +50,14 @@ export function EnhancementSection({ value, onChange }: { value?: EnhancementSet
       {state === "loading" && <StateBlock kind="loading">{t("enhListLoading")}</StateBlock>}
       {state === "error" && <StateBlock kind="error" action={<button onClick={() => { void reload(); }}>{t("tryAgain")}</button>}>{t("enhListFailed")}</StateBlock>}
       <div className="form">
+        <fieldset className="form"><legend>{t("beautyTitle")}</legend>
+          <label>{t("beautyProfile")}<select aria-label={t("beautyProfile")} value={beauty.profile} onChange={(e) => set({ beauty: { ...beautyProfiles[e.target.value as keyof typeof beautyProfiles] } })}>
+            <option value="off">{t("beautyOff")}</option><option value="natural">{t("beautyNatural")}</option><option value="soft">{t("beautySoft")}</option><option value="studio">{t("beautyStudio")}</option>
+          </select></label>
+          <label className="check"><input type="checkbox" checked={beauty.enabled} onChange={(e) => set({ beauty: { ...(e.target.checked ? beautyProfiles.natural : beautyProfiles.off) } })} /> {t("beautyEnable")}</label>
+          <label className="check"><input type="checkbox" checked={beauty.protectSkinColors} disabled={!beauty.enabled} onChange={(e) => setBeauty({ protectSkinColors: e.target.checked })} /> {t("beautyProtect")}</label>
+          {beautyRange("smoothing","beautySmoothing")}{beautyRange("toneBalance","beautyTone")}{beautyRange("illumination","beautyLight")}{beautyRange("texturePreservation","beautyTexture")}{beautyRange("rednessCorrection","beautyRedness")}
+        </fieldset>
         <label className="check"><input type="checkbox" checked={v.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {t("enhEnable")}</label>
         {!v.enabled && <p className="muted small">{t("enhOffNote")}</p>}
         <label>{t("enhStyle")}
@@ -67,7 +81,7 @@ export function EnhancementSection({ value, onChange }: { value?: EnhancementSet
         </label>
       </div>
       {boot?.mediaBase && state !== "error" && <>
-        <BeforeAfter preset={shown.id} name={selected ? presetName(selected, language) : t("enhPreviewAfter")} intensity={shown.intensity} source={preview.source} />
+        <BeforeAfter preset={shown.id} name={selected ? presetName(selected, language) : t("enhPreviewAfter")} intensity={shown.intensity} source={preview.source} beauty={beauty} />
         <label className="check small"><input type="checkbox" checked={preview.source === "latest"} disabled={!preview.hasPhoto && preview.source === "sample"}
           onChange={(e) => preview.setSource(e.target.checked ? "latest" : "sample")} /> {t("enhPreviewLatest")}</label>
         {preview.source === "sample" && <p className="muted small">{t("enhPreviewSample")}</p>}

@@ -2,7 +2,9 @@ package app
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -304,7 +306,7 @@ func (s *Service) sessionFrame(sessionID string) (templates.Template, fs.FS, tem
 // photoImages loads the session's active photos in slot order (edited version when present).
 // each, when set, transforms every photo right after it is decoded, so only one
 // full-resolution decode is alive at a time.
-func (s *Service) photoImages(sessionID string, each func(id, sha string, img image.Image) (image.Image, error)) ([]image.Image, error) {
+func (s *Service) photoImages(sessionID string, each func(id, sha, contentSHA string, img image.Image) (image.Image, error)) ([]image.Image, error) {
 	ms, err := s.store.ListMedia(sessionID, 100, 0)
 	if err != nil {
 		return nil, err
@@ -331,7 +333,8 @@ func (s *Service) photoImages(sessionID string, each func(id, sha string, img im
 			return nil, err
 		}
 		if each != nil {
-			if img, err = each(p.id, p.sha, img); err != nil {
+			contentSum := sha256.Sum256(data)
+			if img, err = each(p.id, p.sha, hex.EncodeToString(contentSum[:]), img); err != nil {
 				return nil, err
 			}
 		}

@@ -67,6 +67,121 @@ func TestIdentityConfigurationsAreAnExactBypass(t *testing.T) {
 	}
 }
 
+func TestBeautyProfilesAndValidation(t *testing.T) {
+	for _, id := range []string{"off", "natural", "soft", "studio"} {
+		profile, ok := BeautyProfile(id)
+		if !ok {
+			t.Fatalf("missing beauty profile %q", id)
+		}
+		if err := profile.Validate(); err != nil {
+			t.Fatalf("profile %q invalid: %v", id, err)
+		}
+	}
+	if _, ok := BeautyProfile("unknown"); ok {
+		t.Fatal("unknown profile accepted")
+	}
+	if err := (BeautyConfig{Enabled: true, Smoothing: 1.1}).Validate(); err == nil {
+		t.Fatal("out of range smoothing accepted")
+	}
+}
+
+func TestBeautyRequiresMaskAndPreservesPixelsOutsideIt(t *testing.T) {
+	src := solid(9, 9, color.NRGBA{190, 125, 100, 255})
+	mask := image.NewGray(src.Bounds())
+	for y := 3; y < 6; y++ {
+		for x := 3; x < 6; x++ {
+			mask.SetGray(x, y, color.Gray{Y: 255})
+		}
+	}
+	cfg := BeautyConfig{Enabled: true, Smoothing: 1, ToneBalance: .5, Illumination: .5, TexturePreservation: .1, RednessCorrection: .5}
+	e := New(Options{})
+	if _, err := e.Process(context.Background(), src, Config{Intensity: 0, Beauty: cfg}); !errors.Is(err, ErrSkinMaskMissing) {
+		t.Fatalf("missing mask error = %v", err)
+	}
+	out, err := e.ProcessWithSkin(context.Background(), src, Config{Intensity: 0, Beauty: cfg}, mask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y := 0; y < 9; y++ {
+		for x := 0; x < 9; x++ {
+			if mask.GrayAt(x, y).Y == 0 && out.(*image.NRGBA).NRGBAAt(x, y) != src.NRGBAAt(x, y) {
+				t.Fatalf("pixel outside mask changed at %d,%d", x, y)
+			}
+		}
+	}
+}
+
+func TestBeautyZeroIntensityColorStillRunsBeauty(t *testing.T) {
+	src := solid(9, 9, color.NRGBA{70, 65, 60, 255})
+	mask := image.NewGray(src.Bounds())
+	for y := 2; y < 7; y++ {
+		for x := 2; x < 7; x++ {
+			mask.SetGray(x, y, color.Gray{Y: 255})
+		}
+	}
+	cfg := Config{Intensity: 0, Beauty: BeautyConfig{Enabled: true, Illumination: 1}}
+	out, err := New(Options{}).ProcessWithSkin(context.Background(), src, cfg, mask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.(*image.NRGBA).NRGBAAt(4, 4) == src.NRGBAAt(4, 4) {
+		t.Fatal("beauty did not run when color intensity was zero")
+	}
+}
+
+func TestBeautyWithNeutralColorRecipePreservesPixelsOutsideMask(t *testing.T) {
+	src := solid(9, 9, color.NRGBA{190, 125, 100, 255})
+	mask := image.NewGray(src.Bounds())
+	for y := 3; y < 6; y++ {
+		for x := 3; x < 6; x++ {
+			mask.SetGray(x, y, color.Gray{Y: 255})
+		}
+	}
+	profile, _ := BeautyProfile("natural")
+	out, err := New(Options{}).ProcessWithSkin(context.Background(), src, Config{Intensity: 1, Beauty: profile}, mask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y := 0; y < 9; y++ {
+		for x := 0; x < 9; x++ {
+			if mask.GrayAt(x, y).Y == 0 && out.(*image.NRGBA).NRGBAAt(x, y) != src.NRGBAAt(x, y) {
+				t.Fatalf("neutral color recipe changed pixel outside beauty mask at %d,%d", x, y)
+			}
+		}
+	}
+}
+
+func TestBeautySkinProtectionUsesDetectedMaskAndPreservesMonochrome(t *testing.T) {
+	src := solid(8, 8, color.NRGBA{220, 150, 100, 255})
+	mask := image.NewGray(src.Bounds())
+	for y := 0; y < 8; y++ {
+		for x := 0; x < 8; x++ {
+			mask.SetGray(x, y, color.Gray{Y: 255})
+		}
+	}
+	beauty := BeautyConfig{Enabled: true, ProtectSkinColors: true}
+	grade := Config{Adjustments: Adjustments{Saturation: -1}, Intensity: 1}
+	plain := run(t, src, grade)
+	protectedImg, err := New(Options{}).ProcessWithSkin(context.Background(), src, Config{Adjustments: grade.Adjustments, Intensity: 1, Beauty: beauty}, mask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	protected := protectedImg.(*image.NRGBA).NRGBAAt(4, 4)
+	if int(protected.R)-int(protected.B) <= int(plain.NRGBAAt(4, 4).R)-int(plain.NRGBAAt(4, 4).B) {
+		t.Fatal("the detected skin mask did not protect complexion from the grade")
+	}
+	mono := grade
+	mono.Adjustments.Mono = Monochrome{Enabled: true, Red: .36, Green: .52, Blue: .12}
+	plainMono := run(t, src, mono)
+	protectedMono, err := New(Options{}).ProcessWithSkin(context.Background(), src, Config{Adjustments: mono.Adjustments, Intensity: 1, Beauty: beauty}, mask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := protectedMono.(*image.NRGBA).NRGBAAt(4, 4), plainMono.NRGBAAt(4, 4); got != want {
+		t.Fatalf("skin protection changed monochrome preset output: got %v want %v", got, want)
+	}
+}
+
 func TestInputIsNeverModified(t *testing.T) {
 	src := ramp()
 	before := append([]uint8(nil), src.Pix...)

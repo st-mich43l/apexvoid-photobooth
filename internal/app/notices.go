@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/templates"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/video"
 )
@@ -23,6 +24,6 @@ func WriteThirdPartyNotices(path string) (err error) {
 			_ = os.Remove(path)
 		}
 	}()
-	_, err = fmt.Fprintf(f, "ApexVoid Photobooth — third-party notices\n\nNoto Sans Regular: Copyright 2018 The Noto Project Authors.\nSource: https://github.com/notofonts/noto-fonts\n\n%s\n\nFFmpeg: separate process; replaceable by configuring your own FFmpeg.\nSource: https://ffmpeg.org/; build scripts: https://github.com/BtbN/FFmpeg-Builds\n\n%s\n", templates.FontLicense(), video.EmbeddedLicense())
+	_, err = fmt.Fprintf(f, "ApexVoid Photobooth — third-party notices\n\nNoto Sans Regular: Copyright 2018 The Noto Project Authors.\nSource: https://github.com/notofonts/noto-fonts\n\n%s\n\nFFmpeg: separate process; replaceable by configuring your own FFmpeg.\nSource: https://ffmpeg.org/; build scripts: https://github.com/BtbN/FFmpeg-Builds\n\n%s\n\n%s\n", templates.FontLicense(), video.EmbeddedLicense(), vision.ThirdPartyNotices())
 	return err
 }

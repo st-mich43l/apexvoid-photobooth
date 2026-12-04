@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
     listPrinters: vi.fn(), listFrames: vi.fn(), librarySummary: vi.fn(), listCameraSources: vi.fn(), openLibraryFolder: vi.fn(), testPrint: vi.fn(), printJobs: vi.fn(),
     boothReadiness: vi.fn(), patchSettings: vi.fn(), shootState: vi.fn(), startPreview: vi.fn(), startShooting: vi.fn(), startShootingWithCount: vi.fn(), accept: vi.fn(), labelTestSession: vi.fn(),
     recoverShooting: vi.fn(), startLiveView: vi.fn(), stopLiveView: vi.fn(), connectCamera: vi.fn(), disconnectCamera: vi.fn(), setPreferredCamera: vi.fn(), clearPreferredCamera: vi.fn(),
-    diagnostics: vi.fn(), diagnosticSummary: vi.fn(), pickFolder: vi.fn(), exportSupportBundle: vi.fn(), listMedia: vi.fn(), printerCapabilities: vi.fn(),
+    diagnostics: vi.fn(), diagnosticSummary: vi.fn(), pickFolder: vi.fn(), exportSupportBundle: vi.fn(), listMedia: vi.fn(), printerCapabilities: vi.fn(), skinEnhancementStatus: vi.fn(),
   },
 }));
 vi.mock("../../../app/state", async () => {
@@ -52,6 +52,7 @@ const caps = { liveView: "supported", stillCapture: "unverified", originalTransf
 beforeEach(() => {
   for (const f of Object.values(h.api)) f.mockReset().mockResolvedValue(undefined);
   h.api.listPrinters.mockResolvedValue({ printers: [{ name: "Lab", default: true, status: "ready" }], driver: "fake", default: "Lab", note: "" });
+  h.api.skinEnhancementStatus.mockResolvedValue({ state: "ready", version: "pe2.4" });
   h.api.listFrames.mockResolvedValue({ frames: [{ id: "plain.strip4", name: "Plain", format: "2×6 strip", photos: 4 }], categories: [], errors: [], dir: "", default: "plain.strip4" });
   h.api.librarySummary.mockResolvedValue({ photos: 0, videos: 0, sessions: 0, freeBytes: 50 * 1024 ** 3, interrupted: [], recovered: 0, missing: 0 });
   h.api.listCameraSources.mockResolvedValue({ devices: [web], activeId: "", photoPreferred: {}, videoPreferred: {}, photoMatchId: "", videoMatchId: "", restoreNote: "", ffmpegFound: true });

@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 )
 
 // mediaServer is a loopback-only HTTP server for the two things the web view
@@ -251,7 +253,12 @@ func (m *mediaServer) enhancePreview(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		intensity = 1
 	}
-	b, err := m.s.enhancementPreview(r.Context(), q.Get("src"), q.Get("preset"), intensity, atoi(q.Get("w"), 640))
+	beauty := enhancement.BeautyConfig{
+		Enabled: q.Get("be") == "1", ProtectSkinColors: q.Get("bp") == "1", Profile: q.Get("beauty"),
+		Smoothing: queryFloat(q.Get("bs")), ToneBalance: queryFloat(q.Get("bt")), Illumination: queryFloat(q.Get("bi")),
+		TexturePreservation: queryFloat(q.Get("bx")), RednessCorrection: queryFloat(q.Get("br")),
+	}
+	b, err := m.s.enhancementPreviewWithBeauty(r.Context(), q.Get("src"), q.Get("preset"), intensity, atoi(q.Get("w"), 640), beauty)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -259,4 +266,12 @@ func (m *mediaServer) enhancePreview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=300")
 	_, _ = w.Write(b)
+}
+
+func queryFloat(value string) float64 {
+	v, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return 0
+	}
+	return v
 }

@@ -22,6 +22,23 @@ A local `go build` without `-tags embedffmpeg` contains no third-party binary.
 ## Canon EDSDK
 Trusted master CI builds one portable executable with the Canon EDSDK DLLs embedded. The EDSDK is proprietary to Canon and is redistributed with the application under Canon's authorization; it is not covered by the MIT License. The app extracts those DLLs to the user cache when the Canon driver is used. Pull-request jobs do not receive the SDK vault password or publish the portable artifact. See docs/CAMERAS.md.
 
+## PE-2 local vision models and runtime
+
+The experimental PE-2 Windows build uses the LiteRT/TensorFlow Lite C API DLL
+and MediaPipe custom operator from the Apache-2.0 `google-ai-edge/flutter_litert`
+source revision documented in `SKIN_ENHANCEMENT_MODELS.md`. It packages the
+MediaPipe Selfie Multiclass 256×256 float32 v1 model (SHA-256
+`c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0`) and
+BlazeFace Short Range float16 v1 (SHA-256
+`b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f`). Both
+model cards state Apache License 2.0. The model-card links, runtime checksum,
+custom-op source, and build verification are in
+[`SKIN_ENHANCEMENT_MODELS.md`](SKIN_ENHANCEMENT_MODELS.md). The Windows
+packaging workflow verifies the downloaded bytes and includes Apache license
+and attribution text in the executable's `--notices` output. No model is
+downloaded by the application at runtime. This experimental feature is not
+release-ready.
+
 ## Noto Sans
 
 The frame renderer embeds Noto Sans Regular as a fallback for text that its selected Go font cannot render, including Vietnamese characters. Copyright 2018 The Noto Project Authors; distributed under the SIL Open Font License 1.1. The font and full license are included in `internal/templates/fonts/` and the executable’s `--notices` output. Source: https://github.com/notofonts/noto-fonts/tree/main/hinted/ttf/NotoSans. Embedded file SHA-256: `b85c38ecea8a7cfb39c24e395a4007474fa5a4fc864f6ee33309eb4948d232d5`.

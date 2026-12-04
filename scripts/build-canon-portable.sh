@@ -23,8 +23,20 @@ printf '%s  %s\n' \
   714a226306bdcda32639c4ca97957c4ef390f1c61e3aac20cc5f61b992ebeb40 "$sdk_dir/EdsImage.dll" | sha256sum -c -
 if [ ! -f cmd/photobooth/frontend_dist/index.html ]; then echo 'Build the frontend first (cd frontend && npm ci && npm run build).' >&2; exit 1; fi
 tags=embedcanon
+vision_assets=internal/enhancement/vision/assets
+if [ -f "$vision_assets/libtensorflowlite_c-win.dll.gz" ] && \
+   [ -f "$vision_assets/tflite_custom_ops.dll.gz" ] && \
+   [ -f "$vision_assets/selfie_multiclass_256x256.tflite.gz" ] && \
+   [ -f "$vision_assets/manifest.json" ]; then
+  tags="$tags,embedvision"
+elif [ "${REQUIRE_EMBEDDED_VISION:-0}" = 1 ]; then
+  echo 'The pinned PE-2 runtime assets must be staged for this portable build.' >&2
+  exit 1
+else
+  echo 'Note: PE-2 runtime assets are not staged; local builds will report skin analysis unavailable.' >&2
+fi
 if [ -f internal/video/embedded/ffmpeg.exe.gz ] && [ -f internal/video/embedded/FFMPEG-LICENSE.txt ]; then
-  tags=embedcanon,embedffmpeg
+  tags="$tags,embedffmpeg"
 elif [ "${REQUIRE_EMBEDDED_FFMPEG:-0}" = 1 ]; then
   echo 'FFmpeg must be staged for the single-file CI build.' >&2
   exit 1

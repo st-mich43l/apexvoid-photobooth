@@ -1,5 +1,12 @@
 # Photo enhancement (PE-1: native colour grading)
 
+PE-2 intelligent skin enhancement is under development on a separate feature
+branch. The pinned Windows inference runtime passes feature-branch portable
+build and local inference checks; PE-2 is not part of current release builds.
+See
+[the PE-2 model and runtime evaluation](SKIN_ENHANCEMENT_MODELS.md) for status
+and remaining proof requirements.
+
 PE-1 adds a photographic colour-grading engine. It grades the photos a guest selected before they are placed into
 the frame. Phase 1 covers colour and tone only. It contains **no** skin smoothing, face detection, reshaping,
 whitening, real-time camera filters, video enhancement or guest-facing style picker. See
@@ -22,9 +29,13 @@ internal/enhancement/sample/   deterministic synthetic test scene (tests, contac
 internal/app/enhance_api.go    session snapshot, finalize integration, fallback, operator API, preview route
 ```
 
-The `internal/enhancement` packages import nothing from Wails, SQLite, storage, cameras, the frontend or the network.
-A test (`internal/enhancement/deps_test.go`) enforces this boundary with `go list -deps`. Everything is CPU-only Go and adds no new module dependency, so the
-portable Windows build is unchanged.
+The PE-1 `internal/enhancement` packages import nothing from Wails, SQLite,
+storage, cameras, the frontend or the network. A test
+(`internal/enhancement/deps_test.go`) enforces this boundary with
+`go list -deps`. PE-1 remains CPU-only Go and unchanged. The experimental PE-2
+`internal/enhancement/vision` package uses the existing `purego` dependency to
+call a separately packaged LiteRT DLL only in builds that explicitly enable
+the `embedvision` tag; see its status document before using that build tag.
 
 The internal contract is:
 
@@ -354,12 +365,19 @@ sheets.
 - **Performance targets are unverified on the target hardware** (Intel N100-class); see the benchmarks.
 - **Visual review** used synthetic scenes; real-photo review on the booth hardware is still owed.
 
-## Future work (PE-2 and later)
+## Skin enhancement (PE-2)
 
-- **Skin enhancement (PE-2)** plugs in as another stage of the same per-photo step in `sessionPhotos`, between decode
-  and grading. It can reuse the snapshot (add a versioned `skin` block next to `adjustments`), the fallback record
-  and the render-source reduction. Its models and runtimes stay out of `internal/enhancement` so the colour engine
-  keeps its dependency boundary.
+PE-2 is in development on a draft feature branch. It adds independent beauty
+profiles, local vision runtime packaging, session snapshots, preview and final
+composition hooks. Windows CI has passed bundled detector and segmenter
+inference on four licensed photos, but masks and retouched results have not
+passed visual quality review. PE-2 is not release-ready. See
+[skin enhancement](SKIN_ENHANCEMENT.md), [model provenance](SKIN_ENHANCEMENT_MODELS.md),
+and [quality evidence](SKIN_ENHANCEMENT_BENCHMARKS.md). PE-1 remains the only
+production-supported enhancement path until those gates pass.
+
+## Future work (PE-3 and later)
+
 - **Guest style selection** (`allowGuestSelection`) would set the snapshot from the guest's choice at session start;
   the preview route already serves before/after images.
 - `Engine.Process` is the single entry point, so GPU or tetrahedral implementations can be added behind it without

@@ -85,11 +85,28 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Configure MSVC for the statically linked MediaPipe custom operator
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - name: Frontend build
         working-directory: frontend
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      - name: Fetch and verify the pinned PE-2 model and LiteRT runtime; build the custom operator
+        shell: pwsh
+        run: ./scripts/prepare-pe2-runtime.ps1
+      - name: Fetch checksum-verified licensed portraits for ephemeral local inference tests
+        shell: pwsh
+        run: ./scripts/prepare-pe2-portrait-fixtures.ps1
+      - name: Keep verified PE-2 assets for the trusted Canon-enabled build
+        uses: actions/upload-artifact@v4
+        with:
+          name: pe2-windows-runtime-assets
+          path: internal/enhancement/vision/assets/
+          if-no-files-found: error
+          retention-days: 1
       - name: Fetch the pinned FFmpeg, verify its SHA-256 and prepare it for embedding
         shell: pwsh
         run: |
@@ -108,6 +125,44 @@ jobs:
       - name: Go tests on Windows (portable packages)
         shell: bash
         run: go test -count=1 ./internal/... ./cmd/photobooth
+      - name: Real portrait and multi-face inference with local bundled models
+        shell: bash
+        env:
+          PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+          PE2_PORTRAIT_EVIDENCE_DIR: ${{ runner.temp }}\pe2-portrait-evidence
+        run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestLicensedPortraitInference$'
+      - name: Licensed portraits through production frame-resolution processing
+        shell: bash
+        env:
+          PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+        run: go test -count=1 -v -tags embedvision ./internal/app -run '^TestLicensedPortraitProductionResolution$'
+      - name: Attribute public CC fixtures and publish short-lived visual review evidence
+        shell: pwsh
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP 'pe2-portrait-evidence'
+          if (-not (Test-Path $evidence)) { throw 'Licensed-photo visual evidence was not generated' }
+          @'
+          # PE-2 visual review evidence
+
+          These comparison images and mask overlays are generated derivatives for internal engineering review.
+
+          - Portrait: Sabine Mondestin, “Face portrait (50242061457)”, CC BY 2.0. Source: https://commons.wikimedia.org/wiki/File:Face_portrait_(50242061457).jpg . License: https://creativecommons.org/licenses/by/2.0/ .
+          - Two-face composite: Autisticeditor 20, “Human faces”, CC BY-SA 4.0. Source: https://commons.wikimedia.org/wiki/File:Human_faces.jpg . License: https://creativecommons.org/licenses/by-sa/4.0/ . Derivatives of this fixture are shared under CC BY-SA 4.0.
+          - Portrait: Mark Sherman, “Portrait-of-a-woman.jpg”, CC BY 2.0. Source: https://commons.wikimedia.org/wiki/File:Portrait-of-a-woman.jpg . License: https://creativecommons.org/licenses/by/2.0/ .
+          - Portrait with beard: Jlesly, “Bearded Man.jpg”, CC BY-SA 4.0. Source: https://commons.wikimedia.org/wiki/File:Bearded_Man.jpg . License: https://creativecommons.org/licenses/by-sa/4.0/ . Derivatives of this fixture are shared under CC BY-SA 4.0.
+
+          The four-panel comparison is arranged as Original (top-left), Natural (top-right), Soft (bottom-left), and Studio (bottom-right); face-detail crops use the same order. Each profile is processed independently against the same source, face regions, and inferred mask. The mask overlay uses magenta to show inferred skin coverage. A separate detector overlay marks each face box and sparse landmark, with matching confidence and normalized geometry in a text manifest. These public fixtures are narrow technical examples and do not establish demographic coverage or professional photo quality.
+          '@ | Set-Content (Join-Path $evidence 'ATTRIBUTION.md') -Encoding utf8
+      - name: Upload temporary PE-2 visual review evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: pe2-public-cc-visual-review
+          path: ${{ runner.temp }}\pe2-portrait-evidence\
+          if-no-files-found: error
+          retention-days: 3
+      - name: Real pinned model inference (embedded runtime, no CGO)
+        shell: bash
+        run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestBundledSegmenter'
       - name: Windows resources (icon, manifest, version info)
         shell: bash
         working-directory: cmd/photobooth
@@ -117,10 +172,23 @@ jobs:
         run: |
           mkdir -p dist
           app_version=$(node -p "require('./frontend/package.json').version")
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags embedffmpeg \
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags embedffmpeg,embedvision \
             -ldflags "-H windowsgui -s -w -X main.version=${app_version}+${GITHUB_SHA::7}" \
             -o dist/ApexVoidPhotobooth.exe ./cmd/photobooth
           ls -l dist
+      - name: Inference from the standalone executable (fresh runtime cache)
+        shell: pwsh
+        run: |
+          Remove-Item "$env:LOCALAPPDATA\ApexVoidPhotobooth\skin-runtime" -Recurse -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath dist\ApexVoidPhotobooth.exe -ArgumentList '--skin-runtime-selftest', "$PWD\skin-runtime-selftest.json" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path skin-runtime-selftest.json)) {
+            Get-Content skin-runtime-selftest.json -ErrorAction SilentlyContinue
+            throw "standalone skin model inference failed (exit $($p.ExitCode))"
+          }
+          $r = Get-Content skin-runtime-selftest.json -Raw | ConvertFrom-Json
+          if (-not $r.ok -or -not $r.syntheticInput -or $r.outputValues -ne 393216 -or $r.detectorOutputValues -ne 15232) { throw "invalid standalone inference report: $($r | ConvertTo-Json)" }
+          Write-Host "Standalone model: $($r.model); init $($r.initializationMs) ms; cold $($r.inferenceColdMs) ms; warm $($r.inferenceWarmMs) ms"
+          "Standalone PE-2 runtime: init $($r.initializationMs) ms; cold inference $($r.inferenceColdMs) ms; warm inference $($r.inferenceWarmMs) ms (synthetic input; not photo-quality evidence)." >> $env:GITHUB_STEP_SUMMARY
       - name: Self-test (start-up, SQLite, loopback server, simulated session; no window, no network, no ffmpeg beside the app)
         shell: pwsh
         run: |
@@ -147,6 +215,7 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path notices-ci.txt)) { throw 'Could not export bundled notices' }
           $notices = Get-Content notices-ci.txt -Raw
           if ($notices -notmatch 'SIL OPEN FONT LICENSE' -or $notices -notmatch 'GNU LESSER GENERAL PUBLIC LICENSE') { throw 'Bundled notices are incomplete' }
+          if ($notices -notmatch 'Apache License, Version 2.0' -or $notices -notmatch 'Model Card Multiclass Segmentation' -or $notices -notmatch 'BlazeFace Model Card') { throw 'Bundled PE-2 runtime or model notices are missing' }
       - name: "Camera probe on the runner (no camera attached; native enumeration must work and report everything as unverified)"
         shell: pwsh
         run: |
@@ -226,6 +295,10 @@ jobs:
           ref: master
           path: .canon-ansible
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pe2-windows-runtime-assets
+          path: internal/enhancement/vision/assets
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26'
@@ -268,6 +341,7 @@ jobs:
         env:
           VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
           REQUIRE_EMBEDDED_FFMPEG: '1'
+          REQUIRE_EMBEDDED_VISION: '1'
         run: |
           set -euo pipefail
           if [ -z "$VAULT_PASSWORD" ]; then echo 'ANSIBLE_VAULT_PASSWORD is required for the Canon build' >&2; exit 1; fi

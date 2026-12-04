@@ -15,7 +15,7 @@ import (
 // ProcessingVersion identifies the pixel algorithm. It is stored with every
 // session snapshot and is part of every cache key; it must change whenever the
 // output for an unchanged configuration changes.
-const ProcessingVersion = "pe1.1"
+const ProcessingVersion = "pe2.4"
 
 // Point is a tone-curve control point; both coordinates are 0..1 in the
 // display (sRGB-encoded) working space.
@@ -97,7 +97,57 @@ type Config struct {
 	// LUTTable is the parsed table for LUT (resolved by the caller, never serialised).
 	LUTTable *lut.Table `json:"-"`
 	// Seed makes film grain deterministic for one photograph (derive it from media identity).
-	Seed uint64 `json:"-"`
+	Seed   uint64       `json:"-"`
+	Beauty BeautyConfig `json:"beauty,omitzero"`
+}
+
+// BeautyConfig is independent of the PE-1 colour recipe. Values are in 0..1.
+// An absent or disabled beauty configuration preserves the PE-1 path exactly.
+type BeautyConfig struct {
+	Enabled             bool    `json:"enabled"`
+	ProtectSkinColors   bool    `json:"protectSkinColors"`
+	Profile             string  `json:"profile,omitempty"`
+	Smoothing           float64 `json:"smoothing"`
+	ToneBalance         float64 `json:"toneBalance"`
+	Illumination        float64 `json:"illumination"`
+	TexturePreservation float64 `json:"texturePreservation"`
+	RednessCorrection   float64 `json:"rednessCorrection"`
+}
+
+func BeautyProfile(id string) (BeautyConfig, bool) {
+	switch id {
+	case "off":
+		return BeautyConfig{Profile: "off"}, true
+	case "natural":
+		return BeautyConfig{Enabled: true, ProtectSkinColors: true, Profile: "natural", Smoothing: .25, ToneBalance: .20, Illumination: .10, TexturePreservation: .85, RednessCorrection: .15}, true
+	case "soft":
+		return BeautyConfig{Enabled: true, ProtectSkinColors: true, Profile: "soft", Smoothing: .40, ToneBalance: .30, Illumination: .15, TexturePreservation: .75, RednessCorrection: .20}, true
+	case "studio":
+		return BeautyConfig{Enabled: true, ProtectSkinColors: true, Profile: "studio", Smoothing: .15, ToneBalance: .25, Illumination: .20, TexturePreservation: .95, RednessCorrection: .15}, true
+	default:
+		return BeautyConfig{}, false
+	}
+}
+
+func (b BeautyConfig) Validate() error {
+	if b.Profile != "" {
+		if _, ok := BeautyProfile(b.Profile); !ok {
+			return fmt.Errorf("beauty.profile is not supported")
+		}
+	}
+	for name, value := range map[string]float64{"beauty.smoothing": b.Smoothing, "beauty.toneBalance": b.ToneBalance, "beauty.illumination": b.Illumination, "beauty.texturePreservation": b.TexturePreservation, "beauty.rednessCorrection": b.RednessCorrection} {
+		if err := finiteIn(name, value, 0, 1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b BeautyConfig) IsIdentity() bool {
+	// Skin-color protection modifies the PE-1 grade in the color pipeline; it
+	// does not make a beauty-only request active by itself. A neutral PE-1
+	// request with zero retouch controls is still an exact bypass.
+	return !b.Enabled || (b.Smoothing == 0 && b.ToneBalance == 0 && b.Illumination == 0 && b.RednessCorrection == 0)
 }
 
 var sha256Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -105,10 +155,7 @@ var sha256Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // IsIdentity reports whether processing would leave the image unchanged; such
 // requests are bypassed without touching pixels.
 func (c Config) IsIdentity() bool {
-	if !(c.Intensity > 0) {
-		return true
-	}
-	return c.Adjustments.IsZero() && (c.LUT == nil || c.LUT.Amount <= 0)
+	return c.Beauty.IsIdentity() && (!(c.Intensity > 0) || (c.Adjustments.IsZero() && (c.LUT == nil || c.LUT.Amount <= 0)))
 }
 
 // IsZero reports a neutral recipe.
@@ -120,6 +167,9 @@ func (a Adjustments) IsZero() bool {
 
 // Validate rejects out-of-range or non-finite values.
 func (c Config) Validate() error {
+	if err := c.Beauty.Validate(); err != nil {
+		return err
+	}
 	if err := finiteIn("intensity", c.Intensity, 0, 1); err != nil {
 		return err
 	}
@@ -191,17 +241,26 @@ func finiteIn(name string, v, lo, hi float64) error {
 // grain seeds). Seed and resolved tables are not part of it.
 func (c Config) Hash() string {
 	type canon struct {
-		V string      `json:"v"`
-		A Adjustments `json:"a"`
-		I float64     `json:"i"`
-		L *LUTRef     `json:"l,omitempty"`
+		V string        `json:"v"`
+		A Adjustments   `json:"a"`
+		I float64       `json:"i"`
+		L *LUTRef       `json:"l,omitempty"`
+		B *BeautyConfig `json:"b,omitempty"`
 	}
 	l := c.LUT
 	if l != nil {
 		cp := LUTRef{SHA256: l.SHA256, Amount: l.Amount} // the title and size do not change pixels
 		l = &cp
 	}
-	b, _ := json.Marshal(canon{ProcessingVersion, c.Adjustments, c.Intensity, l})
+	version := "pe1.1" // retain PE-1 grain seeds and pixel output byte-for-byte
+	var beauty *BeautyConfig
+	beautyChangesPixels := c.Beauty.Enabled && (!c.Beauty.IsIdentity() || (c.Beauty.ProtectSkinColors && !c.Adjustments.Mono.Enabled))
+	if beautyChangesPixels {
+		version = ProcessingVersion
+		value := c.Beauty
+		beauty = &value
+	}
+	b, _ := json.Marshal(canon{V: version, A: c.Adjustments, I: c.Intensity, L: l, B: beauty})
 	s := sha256.Sum256(b)
 	return hex.EncodeToString(s[:])
 }

@@ -21,9 +21,10 @@ import (
 )
 
 var (
-	ErrInvalidImage = errors.New("enhancement: the image has no pixels")
-	ErrTooLarge     = errors.New("enhancement: the image exceeds the pixel limit")
-	ErrLUTMissing   = errors.New("enhancement: the LUT of this style is not available")
+	ErrInvalidImage    = errors.New("enhancement: the image has no pixels")
+	ErrTooLarge        = errors.New("enhancement: the image exceeds the pixel limit")
+	ErrSkinMaskMissing = errors.New("enhancement: skin enhancement requires a facial skin mask")
+	ErrLUTMissing      = errors.New("enhancement: the LUT of this style is not available")
 )
 
 // Limits.
@@ -66,6 +67,19 @@ func New(o Options) *Engine {
 // (origin at 0,0), or src itself when cfg is an identity. It honours ctx while
 // waiting for a slot and between row bands.
 func (e *Engine) Process(ctx context.Context, src image.Image, cfg Config) (image.Image, error) {
+	return e.ProcessWithSkin(ctx, src, cfg, nil)
+}
+
+// ProcessWithSkin applies skin enhancement before the established PE-1 grade.
+// The mask is ephemeral output from vision.Analyzer and is never persisted.
+func (e *Engine) ProcessWithSkin(ctx context.Context, src image.Image, cfg Config, skinMask *image.Gray) (image.Image, error) {
+	return e.ProcessWithSkinRegions(ctx, src, cfg, skinMask, nil)
+}
+
+// ProcessWithSkinRegions applies skin enhancement using face regions in src's
+// coordinate space to scale smoothing. A nil region list preserves the
+// minimum-radius behavior of ProcessWithSkin.
+func (e *Engine) ProcessWithSkinRegions(ctx context.Context, src image.Image, cfg Config, skinMask *image.Gray, faceRegions []image.Rectangle) (image.Image, error) {
 	if src == nil {
 		return nil, ErrInvalidImage
 	}
@@ -81,6 +95,27 @@ func (e *Engine) Process(ctx context.Context, src image.Image, cfg Config) (imag
 	}
 	if cfg.IsIdentity() {
 		return src, nil
+	}
+	if cfg.Beauty.Enabled {
+		if skinMask == nil {
+			return nil, ErrSkinMaskMissing
+		}
+		if skinMask.Bounds().Dx() != b.Dx() || skinMask.Bounds().Dy() != b.Dy() {
+			return nil, errors.New("enhancement: skin mask dimensions do not match the source")
+		}
+		beautified, err := ApplyBeautyWithRegions(ctx, src, skinMask, faceRegions, cfg.Beauty)
+		if err != nil {
+			return nil, err
+		}
+		// Do not run the PE-1 pixel pipeline for a neutral recipe. Even its
+		// identity transform round-trips through floating-point color math and
+		// can change unmasked pixels by a channel value, violating PE-2's mask
+		// confinement when the selected style is Original.
+		if cfg.Intensity <= 0 || (cfg.Adjustments.IsZero() && (cfg.LUT == nil || cfg.LUT.Amount <= 0)) {
+			return beautified, nil
+		}
+		src = beautified
+		b = src.Bounds()
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -124,7 +159,14 @@ func (e *Engine) Process(ctx context.Context, src image.Image, cfg Config) (imag
 					out := dst.Pix[y*dst.Stride : y*dst.Stride+4*w]
 					for x := 0; x < w; x++ {
 						i := 4 * x
-						out[i], out[i+1], out[i+2] = p.pixel(row[i], row[i+1], row[i+2], x, y, cell)
+						r, g, bl := p.pixel(row[i], row[i+1], row[i+2], x, y, cell)
+						if p.protectSkin && skinMask != nil {
+							alpha := float64(skinMask.GrayAt(skinMask.Bounds().Min.X+x, skinMask.Bounds().Min.Y+y).Y) / 255 * 0.35
+							r = uint8(float64(r)*(1-alpha) + float64(row[i])*alpha + 0.5)
+							g = uint8(float64(g)*(1-alpha) + float64(row[i+1])*alpha + 0.5)
+							bl = uint8(float64(bl)*(1-alpha) + float64(row[i+2])*alpha + 0.5)
+						}
+						out[i], out[i+1], out[i+2] = r, g, bl
 						out[i+3] = row[i+3]
 					}
 				}

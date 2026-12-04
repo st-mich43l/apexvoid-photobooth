@@ -17,6 +17,7 @@ EdsImage.dll
 cmd/photobooth/frontend_dist/*
 !cmd/photobooth/frontend_dist/.gitkeep
 internal/video/embedded/
+internal/enhancement/vision/assets/
 frontend/dist-harness
 
 # SDK files supplied only when building an SDK-enabled executable
