@@ -56,7 +56,7 @@ applicable CC attribution and share-alike terms.
 The two-face fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The other
 fixtures add portrait and facial-hair cases. CI run
-[47071137016](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47071137016)
+[47254320608](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47254320608)
 passed all four inferences and verified mask-confined Natural, Soft, and Studio
 processing with the bundled Windows models. Results: original portrait
 1304×1692, one face, 145,411 mask pixels; composite 2015×1035, two faces,
@@ -136,6 +136,7 @@ passed model and custom-op hash verification, Windows portable-package tests,
 actual CPU inference for both models, the single-file Windows build, and a
 fresh-cache self-test from that executable without adjacent developer DLLs.
 The latest run also passed the licensed real-photo inference checks above.
+That run also passed the app's production session path for all four portraits: original-media decode, `sessionPhotos()`, mask confinement with the Original color style, final strip composition, applied-model metadata, and source-byte preservation. The same run passed frontend, Go/race, Windows portable executable, fresh-cache standalone inference, startup/session, notices, and spooler/GDI file-port checks. These checks establish integration and packaging, not visual-quality acceptance or target-device performance.
 The checks asserted segmenter output size (393,216 values) and detector output
 size (15,232 values). The standalone synthetic-input self-test in run 46850015868
 measured segmenter initialization at 269 ms, cold inference at 298 ms, and
