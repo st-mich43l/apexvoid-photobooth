@@ -56,7 +56,7 @@ applicable CC attribution and share-alike terms.
 The two-face fixture checks whether two separated faces survive detector
 post-processing; it is a composite, not a natural group photograph. The other
 fixtures add portrait and facial-hair cases. CI run
-[47254320608](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47254320608)
+[47259887788](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47259887788)
 passed all four inferences and verified mask-confined Natural, Soft, and Studio
 processing with the bundled Windows models. Results: original portrait
 1304×1692, one face, 145,411 mask pixels; composite 2015×1035, two faces,
@@ -74,9 +74,9 @@ The same CI run exercised the app's production frame-resolution route: analysis
 ran at source resolution, then `renderSource` reduced each photo to the
 selected frame window before mask/face-region scaling and Natural processing.
 Hosted Windows runner timings (not target-device measurements): 1304×1692 to
-652×846, one face, analysis 382 ms and processing 19 ms; 2015×1035 to
-2015×1035, two faces, 384 ms and 793 ms; 3177×3971 to 636×795, two faces,
-587 ms and 86 ms; 2976×1984 to 1488×992, three faces, 506 ms and 1.068 s.
+652×846, one face, analysis 364 ms and processing 20 ms; 2015×1035 to
+2015×1035, two faces, 331 ms and 715 ms; 3177×3971 to 636×795, two faces,
+487 ms and 86 ms; 2976×1984 to 1488×992, three faces, 459 ms and 914 ms.
 These four individual samples do not provide p50/p95, memory, CPU, or N100
 performance evidence. The run also passed standalone executable inference,
 fresh-cache runtime extraction, app startup/session tests, notices, camera

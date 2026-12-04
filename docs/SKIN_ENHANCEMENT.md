@@ -12,7 +12,7 @@ Original/Natural/Soft/Studio comparisons, matching face-detail crops, skin
 masks, and annotated detector results. Human visual review and target-device
 benchmarks remain pending; this document makes no professional-quality claim.
 
-Latest verification: [Windows CI run 47254320608](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47254320608) passed the real app session path on all four fixtures, including production decoding, mask-confined processing, final strip composition, applied-model metadata, and original-byte preservation. It also passed fresh-cache inference from the one-file Windows executable. See [benchmark and quality evidence](SKIN_ENHANCEMENT_BENCHMARKS.md); these checks do not establish photographic quality.
+Latest verification: [Windows CI run 47259887788](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47259887788) passed the real app session path on all four fixtures, including production decoding, mask-confined processing, final strip composition, applied-model metadata, and original-byte preservation. It also passed fresh-cache inference from the one-file Windows executable. See [benchmark and quality evidence](SKIN_ENHANCEMENT_BENCHMARKS.md); these checks do not establish photographic quality.
 
 ## Processing path
 
