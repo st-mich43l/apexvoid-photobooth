@@ -94,6 +94,7 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 				analysisTime.Round(time.Millisecond), processingTime.Round(time.Millisecond))
 		})
 	}
+	t.Run("two-by-six-and-four-by-six", verifyLicensedPortraitSessionCompositions)
 }
 
 // Exercise the real session photo loader, snapshot handling and final strip
