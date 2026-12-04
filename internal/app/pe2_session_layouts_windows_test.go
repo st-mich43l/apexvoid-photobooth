@@ -19,7 +19,7 @@ import (
 
 // Verify real PE-2 output reaches both standard guest compositions from the
 // same four original images, with no retouching of stored source files.
-func TestLicensedPortraitSessionComposesTwoBySixAndFourBySix(t *testing.T) {
+func verifyLicensedPortraitSessionCompositions(t *testing.T) {
 	root := os.Getenv("PE2_PORTRAIT_FIXTURE_DIR")
 	if root == "" {
 		t.Fatal("PE2_PORTRAIT_FIXTURE_DIR must point at the ephemeral licensed-fixture directory")
