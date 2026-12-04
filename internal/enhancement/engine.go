@@ -107,7 +107,11 @@ func (e *Engine) ProcessWithSkinRegions(ctx context.Context, src image.Image, cf
 		if err != nil {
 			return nil, err
 		}
-		if cfg.Intensity <= 0 {
+		// Do not run the PE-1 pixel pipeline for a neutral recipe. Even its
+		// identity transform round-trips through floating-point color math and
+		// can change unmasked pixels by a channel value, violating PE-2's mask
+		// confinement when the selected style is Original.
+		if cfg.Intensity <= 0 || (cfg.Adjustments.IsZero() && (cfg.LUT == nil || cfg.LUT.Amount <= 0)) {
 			return beautified, nil
 		}
 		src = beautified
