@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sort"
 )
 
 // SegmenterRGB resizes a source photograph to the fixed semantic-model input.
@@ -31,39 +32,47 @@ func SegmenterRGB(src image.Image) ([]float32, error) {
 
 // ComposeFaceSkinMask upsamples semantic face-skin confidence to source
 // pixels, restricts it to detected face boxes, and removes soft eye/mouth
-// protection regions around BlazeFace's six sparse keypoints.
+// protection regions around BlazeFace's six sparse keypoints. The confidence
+// grid covers the whole of src.
 func ComposeFaceSkinMask(src image.Rectangle, faces []Face, confidence []float32) (*image.Gray, error) {
 	if src.Empty() || len(confidence) != segmenterWidth*segmenterHeight {
 		return nil, errors.New("vision: invalid mask composition inputs")
 	}
 	mask := image.NewGray(src)
-	if len(faces) == 0 {
-		return mask, nil
-	}
 	for _, f := range faces {
-		if f.Bounds.Empty() || len(f.Landmarks) != 6 {
-			continue
-		}
-		for y := max(src.Min.Y, f.Bounds.Min.Y); y < min(src.Max.Y, f.Bounds.Max.Y); y++ {
-			for x := max(src.Min.X, f.Bounds.Min.X); x < min(src.Max.X, f.Bounds.Max.X); x++ {
-				if protectedFeature(float64(x)+0.5, float64(y)+0.5, f) {
-					continue
-				}
-				fx := (float64(x-src.Min.X)+0.5)*segmenterWidth/float64(src.Dx()) - 0.5
-				fy := (float64(y-src.Min.Y)+0.5)*segmenterHeight/float64(src.Dy()) - 0.5
-				v, ok := bilinearConfidence(confidence, fx, fy)
-				if !ok {
-					return nil, errors.New("vision: invalid skin confidence")
-				}
-				alpha := uint8(math.Round(v * 255))
-				p := mask.PixOffset(x, y)
-				if alpha > mask.Pix[p] {
-					mask.Pix[p] = alpha
-				}
-			}
+		if err := composeFaceInto(mask, src, f, confidence); err != nil {
+			return nil, err
 		}
 	}
 	return mask, nil
+}
+
+// composeFaceInto writes one face's skin confidence into mask. The 256x256
+// confidence grid covers crop (the region that was segmented), so a face is
+// resolved from a crop around it rather than from a downscaled whole photograph.
+func composeFaceInto(mask *image.Gray, crop image.Rectangle, f Face, confidence []float32) error {
+	if f.Bounds.Empty() || len(f.Landmarks) != 6 || crop.Empty() {
+		return nil
+	}
+	area := f.Bounds.Intersect(crop).Intersect(mask.Bounds())
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		for x := area.Min.X; x < area.Max.X; x++ {
+			if protectedFeature(float64(x)+0.5, float64(y)+0.5, f) {
+				continue
+			}
+			fx := (float64(x-crop.Min.X)+0.5)*segmenterWidth/float64(crop.Dx()) - 0.5
+			fy := (float64(y-crop.Min.Y)+0.5)*segmenterHeight/float64(crop.Dy()) - 0.5
+			v, ok := bilinearConfidence(confidence, fx, fy)
+			if !ok {
+				return errors.New("vision: invalid skin confidence")
+			}
+			alpha := uint8(math.Round(v * 255))
+			if p := mask.PixOffset(x, y); alpha > mask.Pix[p] {
+				mask.Pix[p] = alpha
+			}
+		}
+	}
+	return nil
 }
 
 func bilinearConfidence(confidence []float32, x, y float64) (float64, bool) {
@@ -135,34 +144,41 @@ func AnalyzeImage(ctx context.Context, src image.Image, detector *Detector, segm
 	if src == nil || src.Bounds().Empty() || detector == nil || segmenter == nil {
 		return Analysis{}, errors.New("vision: analyzer is not ready")
 	}
-	detectorInput, scale, padX, padY, err := LetterboxRGB(src)
+	return analyzeWith(ctx, src, detector, segmenter)
+}
+
+func analyzeWith(ctx context.Context, src image.Image, detector faceRunner, segmenter segmentRunner) (Analysis, error) {
+	img := asNRGBA(src)
+	candidates, err := DetectFaces(ctx, detector, img)
 	if err != nil {
 		return Analysis{}, err
 	}
-	boxes, scores, err := detector.Run(ctx, detectorInput)
-	if err != nil {
-		return Analysis{}, err
+	// largest faces first: they are the subjects, and the per-face cost is bounded
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return candidates[i].Bounds.Dx()*candidates[i].Bounds.Dy() > candidates[j].Bounds.Dx()*candidates[j].Bounds.Dy()
+	})
+	if len(candidates) > maxAnalyzedFaces {
+		candidates = candidates[:maxAnalyzedFaces]
 	}
-	faces, err := DecodeFaces(boxes, scores, src.Bounds(), scale, padX, padY)
-	if err != nil {
-		return Analysis{}, err
+	mask := image.NewGray(img.Bounds())
+	var faces []Face
+	for _, f := range candidates {
+		crop := faceCrop(f.Bounds, img.Bounds())
+		confidence, err := segmentCrop(ctx, segmenter, img, crop)
+		if err != nil {
+			return Analysis{}, err
+		}
+		f.SkinSupport = float32(faceSkinSupport(confidence, crop, f.Bounds))
+		if f.SkinSupport < minFaceSkinSupport {
+			continue // the detector fired on something that is not a face (a dark doorway, a shirt)
+		}
+		if err := composeFaceInto(mask, crop, f, confidence); err != nil {
+			return Analysis{}, err
+		}
+		faces = append(faces, f)
 	}
-	analysis := Analysis{Faces: faces}
 	if len(faces) == 0 {
-		return analysis, nil
+		return Analysis{}, nil
 	}
-	input, err := SegmenterRGB(src)
-	if err != nil {
-		return Analysis{}, err
-	}
-	raw, err := segmenter.Run(ctx, input)
-	if err != nil {
-		return Analysis{}, err
-	}
-	confidence, err := FaceSkinConfidence(raw)
-	if err != nil {
-		return Analysis{}, err
-	}
-	analysis.SkinMask, err = ComposeFaceSkinMask(src.Bounds(), faces, confidence)
-	return analysis, err
+	return Analysis{Faces: faces, SkinMask: mask}, nil
 }

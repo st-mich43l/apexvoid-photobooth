@@ -68,7 +68,7 @@ func decodeFacesWithAnchors(anchors []faceAnchor, boxes, scores []float32, sourc
 	candidates := make([]faceCandidate, 0, 8)
 	for i := 0; i < detectorAnchorCount; i++ {
 		logit := float64(scores[i])
-		if !validScore(logit) {
+		if math.IsNaN(logit) || math.IsInf(logit, 0) {
 			return nil, errors.New("vision: invalid face detector score")
 		}
 		probability := 1 / (1 + math.Exp(-max(-100.0, min(100.0, logit))))
@@ -76,10 +76,15 @@ func decodeFacesWithAnchors(anchors []faceAnchor, boxes, scores []float32, sourc
 			continue
 		}
 		r := boxes[i*detectorBoxValues : (i+1)*detectorBoxValues]
+		extreme := false
 		for _, v := range r {
-			if !validScore(float64(v)) {
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
 				return nil, errors.New("vision: invalid face detector regression")
 			}
+			extreme = extreme || math.Abs(float64(v)) > 1000
+		}
+		if extreme {
+			continue // a degenerate regression is not a face; it is not a model failure either
 		}
 		cx := float64(r[0])/detectorWidth + anchors[i].x
 		cy := float64(r[1])/detectorHeight + anchors[i].y

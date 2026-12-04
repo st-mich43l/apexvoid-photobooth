@@ -33,8 +33,19 @@ func TestFaceSkinConfidenceRejectsInvalidScores(t *testing.T) {
 	if _, err := FaceSkinConfidence(scores); err == nil {
 		t.Fatal("accepted NaN score")
 	}
-	scores[7] = 1001
+	scores[7] = float32(math.Inf(-1))
 	if _, err := FaceSkinConfidence(scores); err == nil {
-		t.Fatal("accepted out-of-range score")
+		t.Fatal("accepted an infinite score")
+	}
+	// large finite logits are legitimate and the softmax stays stable
+	scores[7] = 5000
+	got, err := FaceSkinConfidence(scores)
+	if err != nil {
+		t.Fatalf("rejected a large finite logit: %v", err)
+	}
+	for _, v := range got {
+		if math.IsNaN(float64(v)) || v < 0 || v > 1 {
+			t.Fatalf("unstable confidence %v", v)
+		}
 	}
 }

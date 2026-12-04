@@ -1,0 +1,359 @@
+{
+ "description": "Ground truth for the PE-3.0 face-detector evaluation. 'faces' are hand-annotated face boxes (x0,y0,x1,y1) normalised to the photograph, drawn by eye by the engineer who wrote this file (a single annotator, no adjudication), covering the visible face from forehead to chin. A turned-away head is not counted. Photographs are public Wikimedia Commons files, never committed: fetched by SHA-1 for local/CI evaluation only.",
+ "images": [
+  {
+   "file": "japanese-junior-high-school-girls-posing.jpg",
+   "title": "Japanese junior high school girls posing for a peace in front of a temple.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Japanese_junior_high_school_girls_posing_for_a_peace_in_front_of_a_temple.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Japanese_junior_high_school_girls_posing_for_a_peace_in_front_of_a_temple.jpg",
+   "sha1": "a8df848774240226e0023d80e19f51bc4e8c75a4",
+   "bytes": 5215204,
+   "license": "CC0",
+   "author": "Michelle_Maria",
+   "tags": [
+    "group of three",
+    "small faces (about 5% of width)",
+    "hand gestures near faces",
+    "outdoor"
+   ],
+   "faces": [
+    [
+     0.5536,
+     0.3212,
+     0.6179,
+     0.4192
+    ],
+    [
+     0.6557,
+     0.2808,
+     0.7179,
+     0.3758
+    ],
+    [
+     0.7593,
+     0.2747,
+     0.8229,
+     0.3717
+    ]
+   ]
+  },
+  {
+   "file": "congoola-cruise-3-imagicity-507.jpg",
+   "title": "Congoola Cruise (3) (Imagicity 507).jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Congoola_Cruise_(3)_(Imagicity_507).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Congoola_Cruise_%283%29_%28Imagicity_507%29.jpg",
+   "sha1": "a74a81e76f10a4aa6303e62f48628b95d8191f3f",
+   "bytes": 2540625,
+   "license": "CC BY-SA 3.0",
+   "author": "Graham Crumb",
+   "tags": [
+    "single",
+    "darker skin",
+    "sunglasses",
+    "small face (about 7% of width)"
+   ],
+   "faces": [
+    [
+     0.5464,
+     0.2561,
+     0.6393,
+     0.3682
+    ]
+   ]
+  },
+  {
+   "file": "gay-couple-carbonnyc-and-friend-in-the-w.jpg",
+   "title": "Gay Couple CarbonNYC and friend in the woods.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Gay_Couple_CarbonNYC_and_friend_in_the_woods.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Gay_Couple_CarbonNYC_and_friend_in_the_woods.jpg",
+   "sha1": "d7303c217bacf5bbef2aa82acd1dd69c60df64cf",
+   "bytes": 1018061,
+   "license": "CC BY-SA 2.0",
+   "author": "David Goehring (CarbonNYC on flickr.com)",
+   "tags": [
+    "couple",
+    "facial hair",
+    "heads touching",
+    "dappled outdoor light"
+   ],
+   "faces": [
+    [
+     0.3536,
+     0.0913,
+     0.4786,
+     0.3598
+    ],
+    [
+     0.4714,
+     0.1396,
+     0.6071,
+     0.3545
+    ]
+   ]
+  },
+  {
+   "file": "couple-enjoying-quiet-moment-together-in.jpg",
+   "title": "Couple enjoying quiet moment together indoors.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Couple_enjoying_quiet_moment_together_indoors.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Couple_enjoying_quiet_moment_together_indoors.jpg",
+   "sha1": "b00dcc60931874cde06da4679a3596b8ae1894cf",
+   "bytes": 8878550,
+   "license": "CC BY 2.0",
+   "author": "Shixart1985",
+   "tags": [
+    "couple",
+    "glasses",
+    "facial hair",
+    "heads touching",
+    "low light",
+    "closed eyes"
+   ],
+   "faces": [
+    [
+     0.3357,
+     0.3001,
+     0.6357,
+     0.7503
+    ],
+    [
+     0.6286,
+     0.268,
+     0.9214,
+     0.7503
+    ]
+   ]
+  },
+  {
+   "file": "portrait-of-two-young-women.jpg",
+   "title": "Portrait of two young women.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Portrait_of_two_young_women.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/5/55/Portrait_of_two_young_women.jpg",
+   "sha1": "b04fb08c6f47548f2a9e2ed83f44afd54084ab73",
+   "bytes": 390487,
+   "license": "CC BY 2.0",
+   "author": "Josef Seibel",
+   "tags": [
+    "couple",
+    "makeup",
+    "hair accessories",
+    "outdoor"
+   ],
+   "faces": [
+    [
+     0.1953,
+     0.2782,
+     0.4834,
+     0.7101
+    ],
+    [
+     0.5322,
+     0.2343,
+     0.8057,
+     0.7247
+    ]
+   ]
+  },
+  {
+   "file": "smiling-couple-in-dhaka.jpg",
+   "title": "Smiling couple in Dhaka.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Smiling_couple_in_Dhaka.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/0/05/Smiling_couple_in_Dhaka.jpg",
+   "sha1": "bd5e2ecb5cc01b79da31a8e871cf029bc4cb2b7a",
+   "bytes": 107739,
+   "license": "CC BY 2.0",
+   "author": "Steve Evans from India and USA",
+   "tags": [
+    "couple",
+    "darker skin",
+    "second face partly behind first",
+    "low contrast background"
+   ],
+   "faces": [
+    [
+     0.375,
+     0.2407,
+     0.9028,
+     0.6481
+    ],
+    [
+     0.0208,
+     0.2963,
+     0.3958,
+     0.6389
+    ]
+   ]
+  },
+  {
+   "file": "africa-melane-cape-talk-702-presenter.jpg",
+   "title": "Africa Melane Cape Talk 702 presenter.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Africa_Melane_Cape_Talk_702_presenter.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/5/5a/Africa_Melane_Cape_Talk_702_presenter.jpg",
+   "sha1": "3b6c40a1d0878dc088c71b7c2a0319ab1c55ff04",
+   "bytes": 11094434,
+   "license": "CC BY-SA 4.0",
+   "author": "Colin Cullis",
+   "tags": [
+    "single",
+    "darker skin",
+    "facial hair",
+    "high-key overexposed background"
+   ],
+   "faces": [
+    [
+     0.6464,
+     0.1608,
+     0.7857,
+     0.3751
+    ]
+   ]
+  },
+  {
+   "file": "old-man-imagicity-967.jpg",
+   "title": "Old Man (Imagicity 967).jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Old_Man_(Imagicity_967).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/d5/Old_Man_%28Imagicity_967%29.jpg",
+   "sha1": "f73946dcff9594ac6661252ff957be85bea6fb00",
+   "bytes": 2231131,
+   "license": "CC BY-SA 3.0",
+   "author": "Graham Crumb",
+   "tags": [
+    "single",
+    "darker skin",
+    "black and white",
+    "cap",
+    "deep shadow",
+    "stubble"
+   ],
+   "faces": [
+    [
+     0.1714,
+     0.3118,
+     0.4929,
+     0.8495
+    ]
+   ]
+  },
+  {
+   "file": "smiling-young-man-on-chicago-el-south-si.jpg",
+   "title": "Smiling young man on Chicago el, South Side, 1978.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Smiling_young_man_on_Chicago_el,_South_Side,_1978.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/e/ec/Smiling_young_man_on_Chicago_el%2C_South_Side%2C_1978.jpg",
+   "sha1": "e06c24a206ea269a19c3e69d82b987cabcfe39d1",
+   "bytes": 958780,
+   "license": "CC BY-SA 4.0",
+   "author": "Downtowngal",
+   "tags": [
+    "single",
+    "darker skin",
+    "black and white",
+    "cap",
+    "second person turned away (not a face)"
+   ],
+   "faces": [
+    [
+     0.1,
+     0.2071,
+     0.33,
+     0.3714
+    ]
+   ]
+  },
+  {
+   "file": "portrait-cc-by-2.0.jpg",
+   "title": "Face portrait (50242061457).jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Face_portrait_(50242061457).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Face_portrait_%2850242061457%29.jpg",
+   "sha1": "4d3b649c49b879482af58c8634a6bd14a86fdf65",
+   "bytes": 318215,
+   "license": "CC BY 2.0",
+   "author": "Sabine Mondestin",
+   "tags": [
+    "single",
+    "makeup",
+    "dark hair"
+   ],
+   "faces": [
+    [
+     0.2282,
+     0.2445,
+     0.5487,
+     0.4922
+    ]
+   ]
+  },
+  {
+   "file": "portrait-woman-cc-by-2.0.jpg",
+   "title": "Portrait-of-a-woman.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Portrait-of-a-woman.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/0/01/Portrait-of-a-woman.jpg",
+   "sha1": "f0fa4a68a171fafe466306fd9ecf00badbe5257d",
+   "bytes": 857573,
+   "license": "CC BY 2.0",
+   "author": "Mark Sherman",
+   "tags": [
+    "single",
+    "glasses",
+    "backlit"
+   ],
+   "faces": [
+    [
+     0.3076,
+     0.2406,
+     0.7725,
+     0.6125
+    ]
+   ]
+  },
+  {
+   "file": "bearded-man-cc-by-sa-4.0.jpg",
+   "title": "Bearded Man.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Bearded_Man.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Bearded_Man.jpg",
+   "sha1": "30c7813a37f1e28c0877e1028205007f87b91889",
+   "bytes": 3144649,
+   "license": "CC BY-SA 4.0",
+   "author": "Jlesly",
+   "tags": [
+    "single",
+    "facial hair"
+   ],
+   "faces": [
+    [
+     0.3109,
+     0.2485,
+     0.668,
+     0.7843
+    ]
+   ]
+  },
+  {
+   "file": "two-faces-cc-by-sa-4.0.jpg",
+   "title": "Human faces.jpg",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Human_faces.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Human_faces.jpg",
+   "sha1": "e4b4d738f03ef89788a6a18922e6e140d139f494",
+   "bytes": 308325,
+   "license": "CC BY-SA 4.0",
+   "author": "Autisticeditor 20",
+   "tags": [
+    "composite",
+    "two faces",
+    "studio white background"
+   ],
+   "faces": [
+    [
+     0.1453,
+     0.3699,
+     0.4062,
+     0.8798
+    ],
+    [
+     0.6211,
+     0.3957,
+     0.8812,
+     0.9026
+    ]
+   ]
+  }
+ ]
+}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"sync"
@@ -138,8 +139,13 @@ func (d *Detector) readOutput(index int32, count int) ([]float32, error) {
 	if status := d.api.copyToBuffer(tensor, uintptr(unsafe.Pointer(&values[0])), uintptr(count)*4); status != tfLiteOK {
 		return nil, fmt.Errorf("tensor copy failed (status %d)", status)
 	}
+	// Only non-finite values mean a broken model run. Large finite values are
+	// legitimate: anchors that do not contain a face can regress to extreme
+	// boxes or have very negative logits (a flat or fully dark frame produced
+	// |value| > 1000 and the whole analysis failed). DecodeFaces bounds-checks
+	// every anchor it actually keeps.
 	for i, value := range values {
-		if !validScore(float64(value)) {
+		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
 			return nil, fmt.Errorf("invalid model score at output %d", i)
 		}
 	}

@@ -133,6 +133,31 @@ func TestDecodeFacesRejectsInvalidOutputs(t *testing.T) {
 	if _, err := DecodeFaces(boxes, scores, image.Rect(0, 0, 10, 10), 1, 0, 0); err == nil {
 		t.Fatal("accepted an infinite model score")
 	}
+	scores[0] = float32(math.NaN())
+	if _, err := DecodeFaces(boxes, scores, image.Rect(0, 0, 10, 10), 1, 0, 0); err == nil {
+		t.Fatal("accepted a NaN model score")
+	}
+}
+
+// Anchors that are not faces may carry extreme but finite values (observed on a
+// flat/dark frame). They must not fail the whole analysis, and must not become faces.
+func TestDecodeFacesToleratesExtremeFiniteValuesOnRejectedAnchors(t *testing.T) {
+	boxes := make([]float32, detectorBoxOutputN)
+	scores := make([]float32, detectorAnchorCount)
+	for i := range scores {
+		scores[i] = -5000 // far below any threshold, beyond the old +-1000 limit
+	}
+	boxes[798*detectorBoxValues+2] = 4096
+	faces, err := DecodeFaces(boxes, scores, image.Rect(0, 0, 128, 128), 1, 0, 0)
+	if err != nil || len(faces) != 0 {
+		t.Fatalf("faces=%d err=%v", len(faces), err)
+	}
+	// a kept anchor with an out-of-range regression is skipped, not fatal
+	scores[10] = 10
+	boxes[10*detectorBoxValues+2] = 99999
+	if faces, err = DecodeFaces(boxes, scores, image.Rect(0, 0, 128, 128), 1, 0, 0); err != nil || len(faces) != 0 {
+		t.Fatalf("faces=%d err=%v", len(faces), err)
+	}
 }
 
 func TestComposeFaceSkinMaskRestrictsFacesAndProtectsFeatures(t *testing.T) {

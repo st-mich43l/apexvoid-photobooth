@@ -23,12 +23,12 @@ func FaceSkinConfidence(scores []float32) ([]float32, error) {
 	for pixel := range segmenterPixels {
 		start := pixel * segmenterClasses
 		maximum := float64(scores[start])
-		if !validScore(maximum) {
+		if !finite(maximum) {
 			return nil, errors.New("vision: invalid segmentation score")
 		}
 		for class := 1; class < segmenterClasses; class++ {
 			score := float64(scores[start+class])
-			if !validScore(score) {
+			if !finite(score) {
 				return nil, errors.New("vision: invalid segmentation score")
 			}
 			maximum = math.Max(maximum, score)
@@ -41,6 +41,10 @@ func FaceSkinConfidence(scores []float32) ([]float32, error) {
 	}
 	return confidence, nil
 }
+
+// finite reports a usable model value. Large finite logits are legitimate (the
+// softmax is computed stably); only NaN and infinities mean a broken run.
+func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
 func validScore(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0) && math.Abs(value) <= 1000
