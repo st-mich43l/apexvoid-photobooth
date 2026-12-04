@@ -25,7 +25,7 @@ export function PhotoSteps({ total, taken, current, language }: { total: number;
 export interface GuestShootProps {
   s: ShootSnapshot; camera: CameraStatus; frame: FrameChoice; countdownSeconds?: number; language?: string;
   busy: boolean; error: boolean; onClearError: () => void; slow: boolean; plannedShots?: number;
-  mediaUrl: (id: string, kind: "preview") => string; frameUrl: (id: string, variantId: string, width: number, caption?: string) => string;
+  mediaUrl: (id: string, kind: "preview" | "thumb") => string; frameUrl: (id: string, variantId: string, width: number, caption?: string) => string;
   resultId?: string; finishing: boolean; print: ReactNode; previewsReady?: boolean; onImageStatus?: (id: string, ready: boolean) => void;
   /** The guest's photo choice for this session (shared model, see photoSelection.ts). */
   selection: PhotoSelection; mirrored?: boolean;
