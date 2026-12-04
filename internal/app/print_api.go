@@ -581,8 +581,73 @@ func (s *Service) PrintResult(mediaID, requestID string) (printing.Job, error) {
 	ctx, cancel := s.ctx()
 	defer cancel()
 	o := PrintOptions{RequestID: requestID, MediaID: mediaID, Printer: cfg.PrinterName, Paper: cfg.PrintPaper, Orientation: cfg.PrintOrientation, Fit: cfg.PrintFit, Copies: cfg.PrintCopies}
-	if cfg.PrintTwoUp == "on" || cfg.PrintTwoUp == "auto" {
-		o.TwoUp = s.twoUpOffer(ctx, o)
+
+	// Booth prints use the finished media dimensions to select a supported
+	// paper. A stale or incompatible saved paper should not send a frame to the
+	// wrong size (or make guests configure printer details).
+	caps, err := s.prn.Driver().Capabilities(ctx, cfg.PrinterName)
+	if err != nil {
+		return printing.Job{}, userErr(err)
+	}
+	m, err := s.store.Media(mediaID)
+	if err != nil {
+		return printing.Job{}, newUserErr("That image could not be found.", "Ask the operator for help.")
+	}
+	dpi := 300
+	if path, err := s.store.FilePath(mediaID, "original"); err == nil {
+		if data, err := os.ReadFile(path); err == nil {
+			if unit, x, _, ok := media.JPEGDensity(data); ok && unit == 1 && x >= 72 {
+				dpi = x
+			}
+		}
+	}
+	widthIn, heightIn := float64(m.Width)/float64(dpi), float64(m.Height)/float64(dpi)
+	isStrip := (m.Kind == "strip" || m.Kind == "print") && templates.StripLike(m.Width, m.Height)
+	if (cfg.PrintTwoUp == "on" || cfg.PrintTwoUp == "auto") && isStrip {
+		if paper := boothPaper(caps.Papers, cfg.PrintPaper, widthIn*2, heightIn); paper != "" {
+			o.Paper, o.TwoUp = paper, true
+		}
+	}
+	if !o.TwoUp {
+		if paper := boothPaper(caps.Papers, cfg.PrintPaper, widthIn, heightIn); paper != "" {
+			o.Paper = paper
+		}
 	}
 	return s.PrintMedia(o)
+}
+
+// boothPaper keeps the saved size when it can hold the finished frame. If it
+// cannot, select the smallest supported size that fits; if all sizes are
+// smaller, choose the largest so the configured fit mode can scale the image.
+func boothPaper(papers []printing.Paper, preferred string, widthIn, heightIn float64) string {
+	if p, ok := printing.FindPaper(papers, preferred); ok && printing.FitsPaper(widthIn, heightIn, p) {
+		return p.Name
+	}
+	var fitting *printing.Paper
+	var largest *printing.Paper
+	for i := range papers {
+		p := &papers[i]
+		if p.WidthIn <= 0 || p.HeightIn <= 0 {
+			continue
+		}
+		if largest == nil || p.WidthIn*p.HeightIn > largest.WidthIn*largest.HeightIn {
+			largest = p
+		}
+		if printing.FitsPaper(widthIn, heightIn, *p) && (fitting == nil || p.WidthIn*p.HeightIn < fitting.WidthIn*fitting.HeightIn) {
+			fitting = p
+		}
+	}
+	if fitting != nil {
+		return fitting.Name
+	}
+	if largest != nil {
+		return largest.Name
+	}
+	if p, ok := printing.FindPaper(papers, preferred); ok {
+		return p.Name
+	}
+	if len(papers) > 0 {
+		return papers[0].Name
+	}
+	return preferred
 }
