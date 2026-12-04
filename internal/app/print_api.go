@@ -605,7 +605,8 @@ func (s *Service) PrintResult(mediaID, requestID string) (printing.Job, error) {
 	isStrip := (m.Kind == "strip" || m.Kind == "print") && templates.StripLike(m.Width, m.Height)
 	if (cfg.PrintTwoUp == "on" || cfg.PrintTwoUp == "auto") && isStrip {
 		if paper := boothPaper(caps.Papers, cfg.PrintPaper, widthIn*2, heightIn); paper != "" {
-			o.Paper, o.TwoUp = paper, true
+			o.Paper = paper
+			o.TwoUp = cfg.PrintTwoUp == "on" || s.twoUpOffer(ctx, o)
 		}
 	}
 	if !o.TwoUp {
