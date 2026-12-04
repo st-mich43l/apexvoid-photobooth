@@ -131,7 +131,7 @@ jobs:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
           PE2_PORTRAIT_EVIDENCE_DIR: ${{ runner.temp }}\pe2-portrait-evidence
         run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestLicensedPortraitInference$'
-      - name: Licensed portraits through production frame-resolution processing
+      - name: Licensed portraits through production processing and 2x6/4x6 composition
         shell: bash
         env:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
