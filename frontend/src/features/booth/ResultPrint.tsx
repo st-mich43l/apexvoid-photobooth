@@ -37,9 +37,16 @@ export function ResultPrint({ mediaId, booth }: { mediaId: string; booth: boolea
     try {
       const j = await api.printResult(mediaId, reqId.current);
       setState(j.status === "failed" ? { kind: "error", msg: t("printerAttention") } : { kind: "sent", msg: t("printerSentHint") });
-    } catch {
-      // A failed request may have reached the spooler; never invite a blind retry.
-      setState({ kind: "error", msg: t("printerUnknown") });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "";
+      // Only a spooler submission that may have succeeded is "unknown".
+      // Validation and setup errors are definite failures and should not tell
+      // the guest that a job may already be printing.
+      const submissionUnknown = /print submission status is unknown/i.test(detail);
+      setState({
+        kind: "error",
+        msg: submissionUnknown ? t("printerUnknown") : detail ? `${t("printerAttention")} ${detail}` : t("printerAttention"),
+      });
     }
   };
   return (
