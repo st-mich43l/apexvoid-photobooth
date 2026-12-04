@@ -55,6 +55,8 @@ export interface Settings {
 
 /** Photo enhancement (PE-1). Each new session snapshots it; existing sessions never change. */
 export interface BeautySettings { enabled: boolean; profile: "off" | "natural" | "soft" | "studio"; protectSkinColors: boolean; smoothing: number; toneBalance: number; illumination: number; texturePreservation: number; rednessCorrection: number }
+/** A fixed preview source: "sample" or one photo's media ID (never "latest"). */
+export interface EnhancementSource { id: string; kind: "sample" | "photo"; sessionId?: string; capturedAt?: string; width?: number; height?: number }
 export interface VisionStatus { state: "disabled" | "initializing" | "ready" | "unavailable" | "error"; version?: string; message?: string }
 export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; allowGuestSelection: boolean; beauty: BeautySettings }
 /** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */

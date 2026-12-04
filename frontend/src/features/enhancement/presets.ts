@@ -47,8 +47,20 @@ export function useEnhancementPresets() {
   return { presets, state, error, reload, setPresets };
 }
 
+export type BeautyProfileId = keyof typeof beautyProfiles;
+const beautyFields = ["smoothing", "toneBalance", "illumination", "texturePreservation", "rednessCorrection"] as const;
+
+/** Beauty is customized when its values no longer match the named profile (a slider was moved after choosing one). */
+export function beautyIsCustomized(b: BeautySettings): boolean {
+  const base = beautyProfiles[b.profile as BeautyProfileId];
+  if (!base) return b.enabled;
+  if (b.enabled !== base.enabled || b.protectSkinColors !== base.protectSkinColors) return true;
+  return beautyFields.some((k) => Math.abs((b[k] ?? 0) - base[k]) > 0.0005);
+}
+
 /** What new sessions will use, resolved against the list: used by every indicator so they always agree. */
 export interface ActiveStyle {
+  /** the colour style switch */
   enabled: boolean;
   /** the style the settings name; null while the list is unavailable */
   preset: EnhancementPreset | null;
@@ -57,16 +69,23 @@ export interface ActiveStyle {
   percent: number;
   /** enabled and the style actually changes photos (not Original, not 0 %) */
   grading: boolean;
+  /** skin enhancement will be applied to new sessions (independent of the colour switch) */
+  beauty: { enabled: boolean; profile: string; customized: boolean };
+  /** anything at all will be applied to new sessions: colour grading, skin enhancement or both */
+  active: boolean;
 }
 export function activeStyle(s: Pick<Settings, "enhancement"> | null | undefined, presets: EnhancementPreset[], loaded: boolean): ActiveStyle {
   const e = enhancementOf(s);
   const preset = presets.find((p) => p.id === e.defaultPresetId) ?? null;
   const percent = Math.round(Math.max(0, Math.min(1, e.defaultIntensity)) * 100);
   const unavailable = e.enabled && loaded && !preset;
-  return { enabled: e.enabled, preset, unavailable, percent, grading: e.enabled && !unavailable && e.defaultPresetId !== "original" && percent > 0 };
+  const grading = e.enabled && !unavailable && e.defaultPresetId !== "original" && percent > 0;
+  const beauty = { enabled: e.beauty.enabled, profile: e.beauty.profile, customized: e.beauty.enabled && beautyIsCustomized(e.beauty) };
+  return { enabled: e.enabled, preset, unavailable, percent, grading, beauty, active: grading || beauty.enabled };
 }
 
-export type PreviewSource = "sample" | "latest";
+/** A preview source is "sample" or one photo's media ID. "latest" is resolved once (resolveEnhancementSource), never sent per request. */
+export type PreviewSource = string;
 
 /** Loopback URL of a before/after preview (preset "original" is the unchanged source). */
 export function previewUrl(boot: Pick<BootInfo, "mediaBase" | "mediaToken"> | undefined | null, o: { preset: string; intensity: number; width: number; source: PreviewSource; beauty?: BeautySettings; nonce?: number }): string {
@@ -76,16 +95,55 @@ export function previewUrl(boot: Pick<BootInfo, "mediaBase" | "mediaToken"> | un
   return `${boot.mediaBase}/enhance/preview?preset=${encodeURIComponent(o.preset)}&intensity=${o.intensity}&w=${o.width}&src=${o.source}&${skin.toString()}&t=${boot.mediaToken}${o.nonce ? `&r=${o.nonce}` : ""}`;
 }
 
-/** Previews use the newest real photo when the library has one, otherwise the synthetic sample scene. */
+/**
+ * Previews use one fixed source. "latest" is resolved to a media ID once (and again only when the operator asks), so a photo captured
+ * while a preview is open never swaps the image under the comparison. `source` is "sample" or that media ID.
+ */
 export function usePreviewSource() {
-  const [source, setSource] = useState<PreviewSource>("sample");
+  const [source, setSourceId] = useState<PreviewSource>("sample");
   const [hasPhoto, setHasPhoto] = useState(false);
-  useEffect(() => {
-    let live = true;
-    safely(() => api.listMedia("", 30, 0)).then((ms) => { if (live && ms.some((m) => m.kind === "photo" && m.status === "active")) { setHasPhoto(true); setSource("latest"); } }).catch(() => { /* the sample scene is always available */ });
-    return () => { live = false; };
+  const [resolving, setResolving] = useState(true);
+  const run = useRef(0);
+  const resolveLatest = useCallback(async () => {
+    const id = ++run.current;
+    setResolving(true);
+    try {
+      const s = await safely(() => api.resolveEnhancementSource("latest"));
+      if (run.current === id) { setHasPhoto(true); setSourceId(s.id); }
+    } catch {
+      // no photo in the library (or it could not be read): the sample scene is always available
+      if (run.current === id) { setHasPhoto(false); setSourceId("sample"); }
+    } finally {
+      if (run.current === id) setResolving(false);
+    }
   }, []);
-  return { source, setSource, hasPhoto };
+  useEffect(() => { void resolveLatest(); return () => { run.current++; }; }, [resolveLatest]);
+  /** "sample", "latest" (re-resolved now) or an explicit media ID (the PE-3.1 photo selector). */
+  const setSource = useCallback((next: "sample" | "latest" | (string & {})) => {
+    if (next === "latest") { void resolveLatest(); return; }
+    run.current++; setResolving(false); setSourceId(next);
+  }, [resolveLatest]);
+  return { source, setSource, hasPhoto, resolving, isSample: source === "sample" };
+}
+
+/** Runtime readiness of skin enhancement, with an explicit retry (a failed check is shown and recoverable, never a dead control). */
+export function useVisionStatus() {
+  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+  const [message, setMessage] = useState("");
+  const run = useRef(0);
+  const check = useCallback(async () => {
+    const id = ++run.current;
+    setState("loading");
+    try {
+      const status = await safely(() => api.skinEnhancementStatus());
+      if (run.current !== id) return;
+      setState(status.state === "ready" ? "ready" : "unavailable"); setMessage(status.message ?? "");
+    } catch {
+      if (run.current === id) setState("error");
+    }
+  }, []);
+  useEffect(() => { void check(); return () => { run.current++; }; }, [check]);
+  return { state, message, check };
 }
 
 /** What a composed image says about its enhancement (media.enhancement, written when it was rendered). */

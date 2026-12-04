@@ -39,6 +39,21 @@ func (s *Service) SaveSettings(n settings.Settings) (SaveResult, error) {
 // (maps such as cameraModes rely on that to delete entries).
 var mergeFieldwise = map[string]bool{"enhancement": true}
 
+// mergeObjects copies patch into dst field by field, recursing into nested
+// objects (enhancement.beauty) so a patch that carries one slider cannot put the
+// other sliders back to an older value. Non-object values replace the old one.
+func mergeObjects(dst, patch map[string]any) {
+	for k, v := range patch {
+		if pm, ok := v.(map[string]any); ok {
+			if dm, ok := dst[k].(map[string]any); ok {
+				mergeObjects(dm, pm)
+				continue
+			}
+		}
+		dst[k] = v
+	}
+}
+
 // PatchSettings changes only the named settings and leaves every other value as it
 // is *now* on the backend. The UI used to send its whole copy of the settings, so a
 // stale copy (for example one that predates a camera chosen on another page) silently
@@ -65,9 +80,7 @@ func (s *Service) PatchSettings(patch map[string]any) (SaveResult, error) {
 			// (instead of replacing it) means a quick second change can never put an earlier one back.
 			if pm, ok := v.(map[string]any); ok {
 				if cm, ok := cur[k].(map[string]any); ok {
-					for kk, vv := range pm {
-						cm[kk] = vv
-					}
+					mergeObjects(cm, pm)
 					continue
 				}
 			}

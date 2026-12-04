@@ -15,10 +15,10 @@ export function PlannedStyleChip({ language }: { language?: string }) {
   let text: string;
   if (!a.grading) text = t("enhBoothStyleOriginal"); // off, Original, 0 %, or a style that is gone: the photos are used as captured
   else text = formatTranslation(language, "enhBoothStyle", { name: a.preset ? presetName(a.preset, language) : settings.enhancement?.defaultPresetId ?? "", percent: a.percent });
-  const b = settings?.enhancement?.beauty;
+  const b = a.beauty;
   const profileKey = b?.profile === "natural" ? "beautyNatural" : b?.profile === "soft" ? "beautySoft" : b?.profile === "studio" ? "beautyStudio" : "beautyOff";
   const beautyText = b?.enabled ? formatTranslation(language, "beautyResultProfile", { profile: t(profileKey) }) : "";
-  return <p className={`enh-chip${a.grading || b?.enabled ? " on" : ""}`} data-active={a.grading || !!b?.enabled} role="status">{beautyText ? `${text} · ${beautyText}` : text}</p>;
+  return <p className={`enh-chip${a.active ? " on" : ""}`} data-active={a.active} role="status">{beautyText ? `${text} · ${beautyText}` : text}</p>;
 }
 
 /** What a composed image's record says, as text: the style and intensity applied, or that the style was not applied. null = no enhancement. */

@@ -13,7 +13,7 @@ vi.mock("../../app/state", async () => {
 vi.mock("../../shared/api", () => ({ api: h.api, toAppError: (e: unknown) => Object.assign(new Error(String(e)), { action: "" }) }));
 import { EnhancementPanel } from "./EnhancementPanel";
 import { AppliedStyle, PlannedStyleChip } from "./StyleChips";
-import { activeStyle, appliedRecord, enhancementOf } from "./presets";
+import { activeStyle, appliedRecord, beautyProfiles, enhancementOf } from "./presets";
 
 const builtin = (id: string, nameKey: string, def = 0.8): EnhancementPreset => ({ id, version: 1, nameKey, descriptionKey: nameKey + "Desc", category: "portrait", builtin: true, defaultIntensity: def, colorProfile: "srgb" });
 const presets: EnhancementPreset[] = [
@@ -131,10 +131,12 @@ describe("Studio panel", () => {
   it("shows a failed preview with a retry that loads a fresh image", async () => {
     render(<EnhancementPanel go={vi.fn()} />);
     const after = await screen.findByAltText("With style");
-    fireEvent.error(after);
+    fireEvent.error(after); // one automatic retry first …
+    await waitFor(() => expect((screen.getByAltText("With style") as HTMLImageElement).src).toContain("&retry=1"));
+    fireEvent.error(screen.getByAltText("With style")); // … then the failure is shown with a manual retry
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("The preview could not be made.");
-    const before = (after as HTMLImageElement).src;
+    const before = (screen.getByAltText("With style") as HTMLImageElement).src;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect((screen.getByAltText("With style") as HTMLImageElement).src).not.toBe(before));
     expect((screen.getByAltText("With style") as HTMLImageElement).src).toContain("&r=1");
@@ -145,6 +147,74 @@ describe("Studio panel", () => {
     render(<EnhancementPanel go={vi.fn()} />);
     fireEvent.click(await screen.findByRole("switch"));
     expect((await screen.findAllByRole("alert")).some((a) => /disk full/.test(a.textContent ?? ""))).toBe(true);
+  });
+});
+
+describe("Studio panel: skin enhancement state", () => {
+  const withBeauty = (beauty: Record<string, unknown>, e?: Partial<Settings["enhancement"]>) => settings({ enabled: false, beauty: beauty as never, ...e });
+  const profile = () => screen.getByRole("combobox", { name: "Beauty profile" }) as HTMLSelectElement;
+  const optionOf = (v: string) => Array.from(profile().options).find((o) => o.value === v)!;
+
+  it("beauty-only is reported as active even while colour grading is off", async () => {
+    h.S.settings = withBeauty({ ...beautyProfiles.natural });
+    render(<EnhancementPanel go={vi.fn()} />);
+    const card = screen.getByRole("region", { name: "Photo enhancement" });
+    await within(card).findByText("Skin enhancement: Natural", { selector: "strong" });
+    expect(within(card).getByText("On")).toBeTruthy();
+    expect(within(card).queryByText(/Photos are used as captured/i)).toBeNull();
+    expect(card.getAttribute("data-view")).toBe("ready");
+    expect(activeStyle(h.S.settings as Settings, presets, true)).toMatchObject({ enabled: false, grading: false, active: true, beauty: { enabled: true, profile: "natural", customized: false } });
+  });
+
+  it("colour and beauty states are independent and are both listed when both are on", async () => {
+    h.S.settings = withBeauty({ ...beautyProfiles.soft }, { enabled: true });
+    render(<EnhancementPanel go={vi.fn()} />);
+    await screen.findByText("Seoul Soft · 80% + Skin enhancement: Soft", { selector: "strong" });
+  });
+
+  it("a profile whose sliders were moved is shown as customized", async () => {
+    h.S.settings = withBeauty({ ...beautyProfiles.natural, smoothing: 0.6 });
+    render(<EnhancementPanel go={vi.fn()} />);
+    await screen.findByText("Skin enhancement: Natural (customized)", { selector: "strong" });
+    expect(profile().value).toBe("custom");
+    expect(optionOf("custom").textContent).toBe("Natural (customized)");
+  });
+
+  it("an unavailable runtime is visible and recoverable, and beauty can still be switched off", async () => {
+    h.api.skinEnhancementStatus.mockReset().mockResolvedValueOnce({ state: "unavailable", message: "no runtime" }).mockResolvedValue({ state: "ready" });
+    h.S.settings = withBeauty({ ...beautyProfiles.natural });
+    render(<EnhancementPanel go={vi.fn()} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Skin enhancement is on but unavailable");
+    expect(profile().disabled).toBe(false);
+    expect(optionOf("off").disabled).toBe(false);
+    expect(optionOf("soft").disabled).toBe(true); // cannot be turned on while unavailable
+    expect(screen.getByRole("region", { name: "Photo enhancement" }).getAttribute("data-view")).toBe("warning");
+    fireEvent.change(profile(), { target: { value: "off" } });
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { beauty: beautyProfiles.off } }));
+    // re-check: the status is asked again and the options are enabled once ready
+    fireEvent.click(within(alert).getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(optionOf("soft").disabled).toBe(false));
+    expect(h.api.skinEnhancementStatus).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a status check that fails is shown with a retry, not a dead control", async () => {
+    h.api.skinEnhancementStatus.mockReset().mockRejectedValueOnce(new Error("boom")).mockResolvedValue({ state: "ready" });
+    render(<EnhancementPanel go={vi.fn()} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Skin enhancement could not be checked.");
+    expect(optionOf("off").disabled).toBe(false);
+    fireEvent.click(within(alert).getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("choosing a profile sends the whole profile once through the patch path", async () => {
+    render(<EnhancementPanel go={vi.fn()} />);
+    await waitFor(() => expect(optionOf("studio").disabled).toBe(false));
+    fireEvent.change(profile(), { target: { value: "studio" } });
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledTimes(1));
+    expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { beauty: beautyProfiles.studio } });
   });
 });
 

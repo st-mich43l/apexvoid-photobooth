@@ -35,11 +35,12 @@ function EnhancementStat({ go }: { go: (p: string) => void }) {
   const { presets, state } = useEnhancementPresets();
   const a = activeStyle(settings, presets, state === "ready");
   const name = a.preset ? presetName(a.preset, settings.language) : settings.enhancement?.defaultPresetId ?? "";
-  const tone: Tone = !a.enabled ? "off" : a.unavailable ? "warn" : "ok";
+  const tone: Tone = !a.active && !a.unavailable ? "off" : a.unavailable ? "warn" : "ok";
+  const parts = [a.grading ? `${name} · ${a.percent}%` : "", a.beauty.enabled ? t("beautyTitle") : ""].filter(Boolean).join(" + ");
   return (
-    <StatCard icon="sparkle" label={t("enhSection")} tone={tone} status={a.enabled ? t("enhOn") : t("enhOff")}
-      value={!a.enabled ? t("enhOff") : a.unavailable ? t("enhUnavailable") : `${name} · ${a.percent}%`}
-      sub={a.enabled ? t("enhPanelHint") : t("enhActiveOff")} action={t("enhChooseStyle")} onAction={() => go("prepare")} />
+    <StatCard icon="sparkle" label={t("enhSection")} tone={tone} status={a.active ? t("enhOn") : t("enhOff")}
+      value={a.unavailable ? t("enhUnavailable") : !a.active ? t("enhOff") : parts}
+      sub={a.active ? t("enhPanelHint") : t("enhActiveOff")} action={t("enhChooseStyle")} onAction={() => go("prepare")} />
   );
 }
 

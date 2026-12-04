@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "../../../shared/types";
 
-const h = vi.hoisted(() => ({ S: {} as Record<string, unknown>, api: { patchSettings: vi.fn(), saveSettings: vi.fn(), enhancementPresets: vi.fn(), importEnhancementLUT: vi.fn(), removeEnhancementPreset: vi.fn(), listMedia: vi.fn() } }));
+const h = vi.hoisted(() => ({ S: {} as Record<string, unknown>, api: { patchSettings: vi.fn(), saveSettings: vi.fn(), enhancementPresets: vi.fn(), importEnhancementLUT: vi.fn(), removeEnhancementPreset: vi.fn(), listMedia: vi.fn(), skinEnhancementStatus: vi.fn(), resolveEnhancementSource: vi.fn() } }));
 vi.mock("../../../app/state", () => ({ useApp: () => h.S }));
 vi.mock("../../../shared/api", () => ({ api: h.api, toAppError: (e: unknown) => Object.assign(new Error(String(e)), { action: "" }) }));
 vi.mock("../MigrationDialog", () => ({ MigrationDialog: () => null }));
@@ -22,6 +22,8 @@ beforeEach(() => {
   h.S = { settings: base(), setSettings: vi.fn(), toast: vi.fn(), bumpLibrary: vi.fn(), location: { path: "C:\\Docs", source: "default", defaultPath: "C:\\Docs", legacyPath: "", migrationPending: false, restartRequired: false, warning: "", configPath: "C:\\cfg", freeBytes: 5e10 } };
   h.api.enhancementPresets.mockReset().mockResolvedValue(presets);
   h.api.listMedia.mockReset().mockResolvedValue([]);
+  h.api.skinEnhancementStatus.mockReset().mockResolvedValue({ state: "ready", version: "pe2.4" });
+  h.api.resolveEnhancementSource.mockReset().mockRejectedValue(new Error("no photo"));
   h.api.importEnhancementLUT.mockReset();
   h.api.removeEnhancementPreset.mockReset();
   h.api.patchSettings.mockReset().mockImplementation(async (p: Partial<Settings>) => ({ restartRequired: false, settings: { ...(h.S.settings as Settings), ...p } }));
@@ -103,9 +105,11 @@ describe("Settings: photo enhancement", () => {
     expect(before.src).toContain("/enhance/preview?preset=original&intensity=1&w=480&src=sample&beauty=off&be=0");
     expect(before.src).toContain("&t=tok");
     cleanup();
-    h.api.listMedia.mockResolvedValue([{ kind: "photo", status: "active" }]);
+    h.api.resolveEnhancementSource.mockResolvedValue({ id: "photo-7", kind: "photo" });
     view = render(<SettingsPage />);
-    await waitFor(() => expect((screen.getByAltText("Original") as HTMLImageElement).src).toContain("src=latest"));
+    // "latest" is resolved once to a fixed media id; the preview never asks the server for "latest"
+    await waitFor(() => expect((screen.getByAltText("Original") as HTMLImageElement).src).toContain("src=photo-7"));
+    expect((screen.getByAltText("Original") as HTMLImageElement).src).not.toContain("src=latest");
     fireEvent.click(screen.getByRole("checkbox", { name: "Preview on the latest photo" }));
     expect((screen.getByAltText("Original") as HTMLImageElement).src).toContain("src=sample");
   });
