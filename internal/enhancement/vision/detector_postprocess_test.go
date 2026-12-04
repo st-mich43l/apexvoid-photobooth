@@ -15,8 +15,47 @@ func TestBlazeFaceAnchors(t *testing.T) {
 	if anchors[0] != (faceAnchor{1.0 / 32, 1.0 / 32}) || anchors[511] != (faceAnchor{31.0 / 32, 31.0 / 32}) {
 		t.Fatalf("unexpected stride-8 anchor endpoints: %#v %#v", anchors[0], anchors[511])
 	}
-	if anchors[512] != (faceAnchor{1.0 / 16, 1.0 / 16}) {
-		t.Fatalf("unexpected stride-16 anchor: %#v", anchors[512])
+	// MediaPipe merges the three stride-16 layers into one 8x8 map and emits
+	// six anchors per cell, cell-major (row, column, then anchor).
+	for i := 512; i < detectorAnchorCount; i++ {
+		cell := (i - 512) / 6
+		want := faceAnchor{(float64(cell%8) + 0.5) / 8, (float64(cell/8) + 0.5) / 8}
+		if anchors[i] != want {
+			t.Fatalf("stride-16 anchor %d = %#v, want %#v", i, anchors[i], want)
+		}
+	}
+}
+
+// The PE-2 table emitted three separate 8x8x2 blocks. Real BlazeFace output
+// decoded through it produced translated duplicate faces, so the two tables
+// must differ exactly where the stride-16 layers are laid out.
+func TestBlazeFaceAnchorsDifferFromLegacyLayerMajorOrder(t *testing.T) {
+	current, legacy := blazeFaceAnchors(), legacyLayerMajorAnchors()
+	for i := 0; i < 512; i++ {
+		if current[i] != legacy[i] {
+			t.Fatalf("stride-8 anchor %d must not change", i)
+		}
+	}
+	if current[512+2] == legacy[512+2] {
+		t.Fatal("cell-major order must differ from layer-major order at the second stride-16 cell")
+	}
+}
+
+func TestDecodeFacesUsesCellMajorStride16Anchors(t *testing.T) {
+	boxes := make([]float32, detectorBoxOutputN)
+	scores := make([]float32, detectorAnchorCount)
+	// Cell (x=3, y=4) of the 8x8 grid, fifth of its six anchors.
+	index := 512 + (4*8+3)*6 + 4
+	reg := boxes[index*detectorBoxValues:]
+	reg[2], reg[3] = 32, 32
+	scores[index] = 10
+	faces, err := DecodeFaces(boxes, scores, image.Rect(0, 0, 128, 128), 1, 0, 0)
+	if err != nil || len(faces) != 1 {
+		t.Fatalf("faces=%d err=%v", len(faces), err)
+	}
+	// Centre (3.5/8, 4.5/8)*128 = (56, 72); half-size 16.
+	if faces[0].Bounds != image.Rect(40, 56, 72, 88) {
+		t.Fatalf("bounds = %v", faces[0].Bounds)
 	}
 }
 
