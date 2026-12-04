@@ -160,6 +160,28 @@ jobs:
           path: ${{ runner.temp }}\pe2-portrait-evidence\
           if-no-files-found: error
           retention-days: 3
+      - name: Fetch and verify the PE-3.0 evaluation photographs (ephemeral, never committed)
+        shell: pwsh
+        run: ./scripts/prepare-pe3-eval-set.ps1
+      - name: PE-3.0 detector evaluation, photographic evidence and whole-path timings
+        shell: bash
+        env:
+          PE3_EVAL_DIR: ${{ runner.temp }}\pe3-eval-set
+          PE3_EVAL_OUT: ${{ runner.temp }}\pe3-eval-out
+        run: |
+          go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestDetectorEvaluationAgainstGroundTruth$|^TestPhotographicEvidence$' | tee pe3-eval.log
+          go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestPerformanceProfile$' | tee pe3-perf.log
+          grep -E 'SUMMARY|^(cold start|analysis|preview|print|peak heap|heap after)' pe3-eval.log pe3-perf.log >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Attribute the PE-3.0 evaluation photographs
+        shell: pwsh
+        run: ./scripts/write-pe3-attribution.ps1 -Evidence (Join-Path $env:RUNNER_TEMP 'pe3-eval-out\evidence')
+      - name: Upload temporary PE-3.0 evaluation evidence (hosted runner, not target hardware)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pe3-evaluation-evidence
+          path: ${{ runner.temp }}\pe3-eval-out\evidence\
+          if-no-files-found: error
+          retention-days: 3
       - name: Real pinned model inference (embedded runtime, no CGO)
         shell: bash
         run: go test -count=1 -v -tags embedvision ./internal/enhancement/vision -run '^TestBundledSegmenter'
