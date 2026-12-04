@@ -1010,6 +1010,24 @@ func (s *Store) Verify(deep bool) (Report, error) {
 	return rep, nil
 }
 
+// RecentPhotos lists the newest active photographs in the library.
+func (s *Store) RecentPhotos(limit int) ([]Media, error) {
+	rows, err := s.db.Query(`SELECT `+mediaCols+` FROM media WHERE kind='photo' AND status='active' ORDER BY captured_at DESC,id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Media
+	for rows.Next() {
+		m, err := scanMedia(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
 // LatestPhoto returns the most recently captured active photograph in the
 // library (sql.ErrNoRows when there is none).
 func (s *Store) LatestPhoto() (Media, error) {

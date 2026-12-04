@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"mime"
 	"net"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
 )
 
 // mediaServer is a loopback-only HTTP server for the two things the web view
@@ -260,12 +262,33 @@ func (m *mediaServer) enhancePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	b, err := m.s.enhancementPreviewWithBeauty(r.Context(), q.Get("src"), q.Get("preset"), intensity, atoi(q.Get("w"), 640), beauty)
 	if err != nil {
-		http.NotFound(w, r)
+		status, reason := previewErrorStatus(err)
+		w.Header().Set("X-Preview-Error", reason)
+		http.Error(w, reason, status)
 		return
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=300")
 	_, _ = w.Write(b)
+}
+
+// previewErrorStatus separates "the request is wrong", "the photo is gone", "the
+// beauty runtime is unavailable", "too slow" and "a genuine failure", so the UI
+// can offer the right recovery instead of treating everything as a missing image.
+func previewErrorStatus(err error) (int, string) {
+	switch {
+	case errors.Is(err, ErrPreviewBadRequest), errors.Is(err, presets.ErrNotFound):
+		return http.StatusBadRequest, "bad_request"
+	case errors.Is(err, ErrPreviewSourceNotFound):
+		return http.StatusNotFound, "source_not_found"
+	case errors.Is(err, ErrPreviewUnavailable):
+		return http.StatusServiceUnavailable, "beauty_unavailable"
+	case errors.Is(err, context.DeadlineExceeded):
+		return http.StatusGatewayTimeout, "timeout"
+	case errors.Is(err, context.Canceled):
+		return 499, "cancelled"
+	}
+	return http.StatusInternalServerError, "preview_failed"
 }
 
 func queryFloat(value string) float64 {
