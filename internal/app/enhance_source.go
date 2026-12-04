@@ -40,7 +40,7 @@ const (
 	canonicalAnalysisSide = 1280
 	// canonicalVersion invalidates cached analysis and previews if the
 	// canonicalisation or analysis recipe changes.
-	canonicalVersion = "canon1"
+	canonicalVersion = "canon2"
 	// previewSourceEntries bounds decoded canonical images kept for previews
 	// (4 x ≤ 6.5 MB). Slider drags reuse the decode; it is not a durable store.
 	previewSourceEntries = 4

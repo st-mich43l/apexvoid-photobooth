@@ -160,57 +160,6 @@ func TestDecodeFacesToleratesExtremeFiniteValuesOnRejectedAnchors(t *testing.T) 
 	}
 }
 
-func TestComposeFaceSkinMaskRestrictsFacesAndProtectsFeatures(t *testing.T) {
-	frame := image.Rect(0, 0, 128, 128)
-	face := Face{Bounds: image.Rect(16, 16, 112, 112), Landmarks: []Landmark{
-		{X: 48, Y: 48}, {X: 80, Y: 48}, {X: 64, Y: 65},
-		{X: 64, Y: 82}, {X: 24, Y: 64}, {X: 104, Y: 64},
-	}}
-	confidence := make([]float32, segmenterWidth*segmenterHeight)
-	for i := range confidence {
-		confidence[i] = 0.8
-	}
-	mask, err := ComposeFaceSkinMask(frame, []Face{face}, confidence)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := mask.GrayAt(10, 10).Y; got != 0 {
-		t.Fatalf("background mask alpha = %d", got)
-	}
-	if got := mask.GrayAt(48, 48).Y; got != 0 {
-		t.Fatalf("eye protection alpha = %d", got)
-	}
-	if got := mask.GrayAt(64, 82).Y; got != 0 {
-		t.Fatalf("mouth protection alpha = %d", got)
-	}
-	if got := mask.GrayAt(64, 100).Y; got < 200 {
-		t.Fatalf("face skin confidence alpha = %d", got)
-	}
-}
-
-func TestComposeFaceSkinMaskBilinearlyUpsamplesConfidence(t *testing.T) {
-	frame := image.Rect(0, 0, 1024, 512)
-	face := Face{Bounds: frame, Landmarks: []Landmark{
-		{X: -1000, Y: -1000}, {X: -1000, Y: -1000}, {X: -1000, Y: -1000},
-		{X: -1000, Y: -1000}, {X: -1000, Y: -1000}, {X: -1000, Y: -1000},
-	}}
-	confidence := make([]float32, segmenterWidth*segmenterHeight)
-	for y := 0; y < segmenterHeight; y++ {
-		for x := 0; x < segmenterWidth; x++ {
-			if x >= 1 {
-				confidence[y*segmenterWidth+x] = 1
-			}
-		}
-	}
-	mask, err := ComposeFaceSkinMask(frame, []Face{face}, confidence)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := mask.GrayAt(3, 256).Y; got != 96 {
-		t.Fatalf("bilinearly interpolated mask alpha at x=3 = %d, want 96", got)
-	}
-}
-
 func TestSegmenterRGBRejectsEmptyAndReturnsNormalizedTensor(t *testing.T) {
 	if _, err := SegmenterRGB(nil); err == nil {
 		t.Fatal("accepted nil image")

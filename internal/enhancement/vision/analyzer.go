@@ -30,51 +30,6 @@ func SegmenterRGB(src image.Image) ([]float32, error) {
 	return input, nil
 }
 
-// ComposeFaceSkinMask upsamples semantic face-skin confidence to source
-// pixels, restricts it to detected face boxes, and removes soft eye/mouth
-// protection regions around BlazeFace's six sparse keypoints. The confidence
-// grid covers the whole of src.
-func ComposeFaceSkinMask(src image.Rectangle, faces []Face, confidence []float32) (*image.Gray, error) {
-	if src.Empty() || len(confidence) != segmenterWidth*segmenterHeight {
-		return nil, errors.New("vision: invalid mask composition inputs")
-	}
-	mask := image.NewGray(src)
-	for _, f := range faces {
-		if err := composeFaceInto(mask, src, f, confidence); err != nil {
-			return nil, err
-		}
-	}
-	return mask, nil
-}
-
-// composeFaceInto writes one face's skin confidence into mask. The 256x256
-// confidence grid covers crop (the region that was segmented), so a face is
-// resolved from a crop around it rather than from a downscaled whole photograph.
-func composeFaceInto(mask *image.Gray, crop image.Rectangle, f Face, confidence []float32) error {
-	if f.Bounds.Empty() || len(f.Landmarks) != 6 || crop.Empty() {
-		return nil
-	}
-	area := f.Bounds.Intersect(crop).Intersect(mask.Bounds())
-	for y := area.Min.Y; y < area.Max.Y; y++ {
-		for x := area.Min.X; x < area.Max.X; x++ {
-			if protectedFeature(float64(x)+0.5, float64(y)+0.5, f) {
-				continue
-			}
-			fx := (float64(x-crop.Min.X)+0.5)*segmenterWidth/float64(crop.Dx()) - 0.5
-			fy := (float64(y-crop.Min.Y)+0.5)*segmenterHeight/float64(crop.Dy()) - 0.5
-			v, ok := bilinearConfidence(confidence, fx, fy)
-			if !ok {
-				return errors.New("vision: invalid skin confidence")
-			}
-			alpha := uint8(math.Round(v * 255))
-			if p := mask.PixOffset(x, y); alpha > mask.Pix[p] {
-				mask.Pix[p] = alpha
-			}
-		}
-	}
-	return nil
-}
-
 func bilinearConfidence(confidence []float32, x, y float64) (float64, bool) {
 	x = max(0, min(float64(segmenterWidth-1), x))
 	y = max(0, min(float64(segmenterHeight-1), y))
@@ -117,27 +72,6 @@ func bilinearNRGBA(src image.Image, bounds image.Rectangle, x, y float64) color.
 	return color.NRGBA{R: channel(c00.R, c10.R, c01.R, c11.R), G: channel(c00.G, c10.G, c01.G, c11.G), B: channel(c00.B, c10.B, c01.B, c11.B), A: channel(c00.A, c10.A, c01.A, c11.A)}
 }
 
-func protectedFeature(x, y float64, face Face) bool {
-	w, h := float64(face.Bounds.Dx()), float64(face.Bounds.Dy())
-	// Landmark order: left eye, right eye, nose, mouth, left tragion, right tragion.
-	for i, p := range face.Landmarks {
-		rx, ry := w*0.095, h*0.085
-		switch i {
-		case 2:
-			rx, ry = w*0.105, h*0.09
-		case 3:
-			rx, ry = w*0.18, h*0.10
-		case 4, 5:
-			rx, ry = w*0.06, h*0.075
-		}
-		dx, dy := (x-float64(p.X))/rx, (y-float64(p.Y))/ry
-		if dx*dx+dy*dy <= 1 {
-			return true
-		}
-	}
-	return false
-}
-
 // AnalyzeImage is shared by runtime analyzers and keeps the no-face case an
 // ordinary empty result rather than an initialization failure.
 func AnalyzeImage(ctx context.Context, src image.Image, detector *Detector, segmenter *Segmenter) (Analysis, error) {
@@ -172,7 +106,7 @@ func analyzeWith(ctx context.Context, src image.Image, detector faceRunner, segm
 		if f.SkinSupport < minFaceSkinSupport {
 			continue // the detector fired on something that is not a face (a dark doorway, a shirt)
 		}
-		if err := composeFaceInto(mask, crop, f, confidence); err != nil {
+		if err := refineFaceMask(mask, img, crop, f, confidence); err != nil {
 			return Analysis{}, err
 		}
 		faces = append(faces, f)
