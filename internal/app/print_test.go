@@ -30,6 +30,10 @@ type fakePrinter struct {
 	state   printing.JobState
 	margin  float64 // unprintable border in mm
 	dpi     int     // printer resolution (0 = 300)
+	// failWith makes Submit fail; failNative is the spooler job id it reports with
+	// the failure ("" = nothing reached the spooler, otherwise the outcome is unknown).
+	failWith   error
+	failNative string
 }
 
 func newFakePrinter() *fakePrinter {
@@ -54,6 +58,12 @@ func (f *fakePrinter) Geometry(_ context.Context, _ string, p printing.Paper, o 
 	return printing.GeometryFor(p, o, d, f.margin), nil
 }
 func (f *fakePrinter) Submit(_ context.Context, r printing.SubmitRequest) (string, error) {
+	f.mu.Lock()
+	failWith, failNative := f.failWith, f.failNative
+	f.mu.Unlock()
+	if failWith != nil {
+		return failNative, failWith
+	}
 	b, err := os.ReadFile(r.File)
 	if err != nil {
 		return "", err

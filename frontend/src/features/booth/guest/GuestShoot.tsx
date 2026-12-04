@@ -31,6 +31,8 @@ export interface GuestShootProps {
   selection: PhotoSelection; mirrored?: boolean;
   onStart: () => void; onChangeFrame?: () => void; onContinue: () => void; onCancel: () => void;
   onChangeDesign: () => void; onFinish: () => void; onRetryPreview: () => void; onReset: () => void;
+  /** Stops the live view and starts it again (the booth operator's recovery when the preview is frozen or black). */
+  onRestartPreview: () => void;
   /** Optional note on the result screen (the style actually applied to this image). */
   styleNote?: ReactNode;
 }
@@ -106,6 +108,7 @@ export function GuestShoot(p: GuestShootProps) {
                 <PrimaryAction icon="camera" className="g-start" disabled={p.busy || !camera.liveView || camera.reconnecting} onClick={p.onStart}>
                   {t("startShooting")}<small>{photoCount(p.language, p.plannedShots ?? s.shots)}</small>
                 </PrimaryAction>
+                <SecondaryAction className="g-restart-preview" disabled={p.busy || camera.reconnecting} onClick={p.onRestartPreview}>{t("tryAgain")}</SecondaryAction>
               </>
             )}
             {s.state === "COUNTDOWN" && <SecondaryAction disabled={p.busy} onClick={p.onCancel}>{t("cancel")}</SecondaryAction>}
