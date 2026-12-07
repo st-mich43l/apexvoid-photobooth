@@ -4,6 +4,9 @@ import (
 	"context"
 	"image"
 	"math"
+	"runtime"
+	"sync"
+	"sync/atomic"
 )
 
 const maxBeautyRadius = 5
@@ -24,6 +27,13 @@ func ApplyBeauty(ctx context.Context, src image.Image, mask *image.Gray, cfg Bea
 // may change; face rectangles only control smoothing scale. Pixels outside the
 // soft mask are copied exactly. Regions must use src's coordinate space.
 func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gray, regions []image.Rectangle, cfg BeautyConfig) (*image.NRGBA, error) {
+	return applyBeauty(ctx, src, mask, regions, cfg, min(runtime.GOMAXPROCS(0), 4))
+}
+
+// applyBeauty runs the pass on up to workers goroutines. Every output row
+// depends only on the source and the mask, so the number of workers never
+// changes the pixels.
+func applyBeauty(ctx context.Context, src image.Image, mask *image.Gray, regions []image.Rectangle, cfg BeautyConfig, workers int) (*image.NRGBA, error) {
 	if src == nil || src.Bounds().Empty() {
 		return nil, ErrInvalidImage
 	}
@@ -38,21 +48,86 @@ func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gr
 	}
 	b := src.Bounds()
 	dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
-	read := rowReader(src)
-	rows := make([][]uint8, 2*maxBeautyRadius+1)
-	yccRows := make([][]float64, len(rows))
-	loadedRows := make([]int, len(rows))
-	for i := range rows {
-		rows[i] = make([]uint8, 4*b.Dx())
-		yccRows[i] = make([]float64, 3*b.Dx())
-		loadedRows[i] = -1
+	pass := &beautyPass{
+		bounds: b, dst: dst, read: rowReader(src), mask: mask, cfg: cfg, regions: makeBeautyRegions(b, regions),
+		spatialWeights: beautySpatialWeights(), rangeWeights: beautyRangeWeights(),
 	}
-	radiusRegions := makeBeautyRegions(b, regions)
-	spatialWeights := beautySpatialWeights()
-	rangeWeights := beautyRangeWeights()
-	for y := 0; y < b.Dy(); y++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+	chunks := (b.Dy() + rowsPerChunk - 1) / rowsPerChunk
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range max(1, min(workers, chunks)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			window := pass.newWindow()
+			for ctx.Err() == nil {
+				c := int(next.Add(1) - 1)
+				if c >= chunks {
+					return
+				}
+				pass.run(ctx, window, c*rowsPerChunk, min(b.Dy(), (c+1)*rowsPerChunk))
+			}
+		}()
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return dst, nil
+}
+
+type beautyPass struct {
+	bounds         image.Rectangle
+	dst            *image.NRGBA
+	read           func([]uint8, int)
+	mask           *image.Gray
+	cfg            BeautyConfig
+	regions        []beautyRegion
+	spatialWeights [maxBeautyRadius + 1][(2*maxBeautyRadius + 1) * (2*maxBeautyRadius + 1)]float64
+	rangeWeights   [256]float64
+}
+
+// beautyWindow is one worker's ring of decoded rows around the row it writes.
+type beautyWindow struct {
+	rows    [][]uint8
+	yccRows [][]float64
+	loaded  []int
+}
+
+func (p *beautyPass) newWindow() *beautyWindow {
+	w := &beautyWindow{rows: make([][]uint8, 2*maxBeautyRadius+1)}
+	w.yccRows = make([][]float64, len(w.rows))
+	w.loaded = make([]int, len(w.rows))
+	for i := range w.rows {
+		w.rows[i] = make([]uint8, 4*p.bounds.Dx())
+		w.yccRows[i] = make([]float64, 3*p.bounds.Dx())
+		w.loaded[i] = -1
+	}
+	return w
+}
+
+// rowHasSkin reports whether any pixel of output row y may change.
+func (p *beautyPass) rowHasSkin(y int) bool {
+	i := p.mask.PixOffset(p.mask.Bounds().Min.X, p.mask.Bounds().Min.Y+y)
+	for _, alpha := range p.mask.Pix[i : i+p.bounds.Dx()] {
+		if alpha != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *beautyPass) run(ctx context.Context, w *beautyWindow, from, to int) {
+	b, dst, read, mask, cfg := p.bounds, p.dst, p.read, p.mask, p.cfg
+	rows, yccRows, loadedRows := w.rows, w.yccRows, w.loaded
+	radiusRegions, spatialWeights, rangeWeights := p.regions, &p.spatialWeights, &p.rangeWeights
+	for y := from; y < to; y++ {
+		if ctx.Err() != nil {
+			return
+		}
+		if !p.rowHasSkin(y) {
+			read(dst.Pix[y*dst.Stride:y*dst.Stride+4*b.Dx()], b.Min.Y+y)
+			continue
 		}
 		for sy := max(0, y-maxBeautyRadius); sy <= min(b.Dy()-1, y+maxBeautyRadius); sy++ {
 			slot := sy % len(rows)
@@ -139,7 +214,6 @@ func ApplyBeautyWithRegions(ctx context.Context, src image.Image, mask *image.Gr
 			dst.Pix[di], dst.Pix[di+1], dst.Pix[di+2] = byte(clampBeauty(r)*255+0.5), byte(clampBeauty(g)*255+0.5), byte(clampBeauty(bl)*255+0.5)
 		}
 	}
-	return dst, nil
 }
 
 func makeBeautyRegions(bounds image.Rectangle, regions []image.Rectangle) []beautyRegion {
