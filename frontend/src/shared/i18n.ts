@@ -392,7 +392,7 @@ const enhancementEn = {
   beautyCustom: "Customized", beautyCustomizedProfile: "{profile} (customized)", beautyRecheck: "Check again", beautyOnButUnavailable: "Skin enhancement is on but unavailable. New sessions keep the color style only.", beautyChecking: "Checking skin enhancement…", beautyStatusError: "Skin enhancement could not be checked.", beautyExperimental: "Experimental", enhPreviewGone: "This photo is no longer available.", enhPreviewBeautyDown: "Skin enhancement is unavailable, so this preview cannot be shown.", enhPreviewTimeout: "The preview took too long.",
   beautyRuntimeFallback: "Skin enhancement was unavailable; the color style was retained.", beautyResultProfile: "Skin enhancement: {profile}", beautySkipped: "No reliable skin mask was available; skin enhancement was skipped.",
   enhBoothStyle: "Photo style: {name} · {percent}%", enhBoothStyleOriginal: "Photo style: Original",
-  enhResultApplied: "Style: {name} · {percent}%", enhResultFallback: "Original photos: the style could not be applied", enhResultFallbackDetail: "Reason: {reason}",
+  enhResultApplied: "Style: {name} · {percent}%", enhResultStyle: "Style: {name}", enhResultFallback: "Original photos: the style could not be applied", enhResultFallbackDetail: "Reason: {reason}",
   sdStyle: "Style",
 } as const;
 const enhancementVi: Record<keyof typeof enhancementEn, string> = {
@@ -426,7 +426,7 @@ const enhancementVi: Record<keyof typeof enhancementEn, string> = {
   beautyCustom: "Đã tùy chỉnh", beautyCustomizedProfile: "{profile} (đã tùy chỉnh)", beautyRecheck: "Kiểm tra lại", beautyOnButUnavailable: "Tăng cường da đang bật nhưng không khả dụng. Phiên mới chỉ giữ phong cách màu.", beautyChecking: "Đang kiểm tra tăng cường da…", beautyStatusError: "Không kiểm tra được tăng cường da.", beautyExperimental: "Thử nghiệm", enhPreviewGone: "Ảnh này không còn khả dụng.", enhPreviewBeautyDown: "Tăng cường da không khả dụng nên không thể hiện bản xem trước.", enhPreviewTimeout: "Bản xem trước mất quá nhiều thời gian.",
   beautyRuntimeFallback: "Không thể dùng tính năng tăng cường da; phong cách màu vẫn được giữ.", beautyResultProfile: "Tăng cường da: {profile}", beautySkipped: "Không có mặt nạ da đáng tin cậy; đã bỏ qua tăng cường da.",
   enhBoothStyle: "Phong cách ảnh: {name} · {percent}%", enhBoothStyleOriginal: "Phong cách ảnh: Nguyên bản",
-  enhResultApplied: "Phong cách: {name} · {percent}%", enhResultFallback: "Ảnh nguyên bản: không áp dụng được phong cách", enhResultFallbackDetail: "Lý do: {reason}",
+  enhResultApplied: "Phong cách: {name} · {percent}%", enhResultStyle: "Phong cách: {name}", enhResultFallback: "Ảnh nguyên bản: không áp dụng được phong cách", enhResultFallbackDetail: "Lý do: {reason}",
   sdStyle: "Phong cách",
 };
 const guestEn = {

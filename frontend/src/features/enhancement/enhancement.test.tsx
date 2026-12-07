@@ -239,6 +239,12 @@ describe("Booth style chips", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Style: Noir Glam · 100%"));
   });
 
+  it("result screen: a guest who chose a look sees the style without the operator's intensity", async () => {
+    h.api.getMedia.mockResolvedValue({ id: "M1", enhancement: '{"applied":true,"presetId":"noir-glam","presetVersion":1,"intensity":0.9}' });
+    render(<AppliedStyle mediaId="M1" language="en" forGuest />);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Style: Noir Glam"));
+  });
+
   it("result screen: a fallback is reported as a fallback, never as the requested style", async () => {
     h.api.getMedia.mockResolvedValue({ id: "M1", enhancement: '{"applied":false,"presetId":"seoul-soft","intensity":0.8,"fallback":"lut_unavailable"}' });
     render(<AppliedStyle mediaId="M1" language="en" />);

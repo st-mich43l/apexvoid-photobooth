@@ -267,7 +267,7 @@ func (s *Service) freezeFrame(sessionID, frameID, variantID, caption string) (te
 // beginSession is the capture engine hook: freeze the chosen frame and the
 // enhancement style before any shot.
 func (s *Service) beginSession(sessionID string, cfg capture.Config) error {
-	s.guest.clear()
+	s.guest.begin(cfg.LookID != "")
 	if _, err := s.freezeFrame(sessionID, cfg.FrameID, cfg.VariantID, cfg.Caption); err != nil {
 		return newUserErr("Could not prepare the frame: "+err.Error(), "Choose the frame again.")
 	}

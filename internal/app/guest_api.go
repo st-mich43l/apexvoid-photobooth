@@ -123,6 +123,15 @@ type guestState struct {
 	seq        uint64 // newest composition request
 	cancel     context.CancelFunc
 	live       bool // a session is being shot or reviewed
+	chosen     bool // that session is a guest-choice one
+}
+
+// begin resets the state for a new session.
+func (g *guestState) begin(chosen bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.clearLocked()
+	g.chosen = chosen
 }
 
 // follow notes whether a session is on screen and reports when one has just been left.
@@ -135,9 +144,17 @@ func (g *guestState) follow(live bool) (left bool) {
 }
 
 // forgetSession drops everything derived from a guest's photos that is only held
-// in memory: thumbnails, decoded pictures and face analysis.
+// in memory: thumbnails, decoded pictures and face analysis. Operator-locked
+// sessions keep their analysis, which Studio previews of the same photo reuse.
 func (s *Service) forgetSession() {
-	s.guest.clear()
+	s.guest.mu.Lock()
+	chosen := s.guest.chosen
+	s.guest.chosen = false
+	s.guest.clearLocked()
+	s.guest.mu.Unlock()
+	if !chosen {
+		return
+	}
 	s.guestCache.Purge()
 	s.guestSources.clear()
 	s.visionCache.Purge()

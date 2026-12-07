@@ -177,7 +177,7 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
         <GuestShoot language={language} s={s} camera={camera} frame={frame} countdownSeconds={settings?.countdownSeconds} plannedShots={Math.max(settings?.shots ?? 8, frame.photos)} busy={busy} error={!!error} onClearError={clear} slow={slow}
           mediaUrl={mediaUrl} frameUrl={frameUrl} resultId={resultId} finishing={finishing}
           print={resultId ? <ResultPrint mediaId={resultId} booth /> : null}
-          styleNote={resultId ? <AppliedStyle mediaId={resultId} language={language} /> : null}
+          styleNote={resultId ? <AppliedStyle mediaId={resultId} language={language} forGuest={!!lookId} /> : null}
           onStart={() => run(() => lookId ? api.startGuestShooting(frame.id, frame.variantId, frame.caption, lookId) : api.startShooting(frame.id, frame.variantId, frame.caption))}
           approval={approval}
           lookUrl={showLooks ? (id) => guestPhotoUrl(boot, view.sessionId, id, view.revision) : undefined} lookFallback={!view?.requirePreviews}

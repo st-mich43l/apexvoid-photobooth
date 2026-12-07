@@ -197,3 +197,24 @@ Record: machine, Windows version, camera firmware, DNP model and driver, paper, 
 | I11 | Beauty on a two- or three-person group, printed | Every face retouched consistently; nobody missed or smeared | UNVERIFIED |
 | I12 | Time a full session on the booth machine: shutter to finished strip with beauty on, and the Studio preview slider feel | Write the numbers in the PE-3.0 benchmark table; compare with the targets, do not assume the development-PC figures hold | UNVERIFIED |
 
+## J. PE-4 guest choice acceptance
+
+Status of every row: **UNVERIFIED**. PE-4 was tested with simulated and fixture cameras, a fake printer and a headless
+browser; none of it has run on booth hardware. Use the portable executable in the real WebView2 window. Setup:
+[GUEST_ENHANCEMENT.md](GUEST_ENHANCEMENT.md).
+
+Record: machine, Windows version and display scaling, camera and firmware, printer and driver, paper, app version, who
+ran it, date.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| J1 | Start the portable exe with an existing library and settings; open Booth | Starts; guest choice is off; the booth behaves as before | UNVERIFIED |
+| J2 | Turn guest choice on with four looks including a skin profile; import a consented sample portrait | Cards show the portrait with each look; skin looks differ visibly from Original | UNVERIFIED |
+| J3 | Canon R100: choose a look, take 8 shots | Countdown and capture feel as without guest choice; all 8 candidates show the look | UNVERIFIED |
+| J4 | Same with a webcam | Same | UNVERIFIED |
+| J5 | Flexible mode: change the look on the photo screen and on the final preview | Thumbnails and preview update; chosen photos and their order stay | UNVERIFIED |
+| J6 | Confirm, then print a 2×6 strip and a 4×6 sheet on the DNP | The print matches the approved screen picture in content, crop and colour (allowing for the printer's own colour) | UNVERIFIED |
+| J7 | Compare skin profiles on paper for a real guest and a group | Natural-looking; features intact; same on every face | UNVERIFIED |
+| J8 | Two guests back to back; tap Home during review for the first | The second guest never sees the first one's photos, thumbnails or preview | UNVERIFIED |
+| J9 | Landscape and portrait touchscreen at 100 %, 125 % and 150 % scaling | Large touch targets, nothing overlapped or clipped | UNVERIFIED |
+| J10 | Time a full session on the booth machine (N100 class if that is the target) | Record new-thumbnail and final-preview times against the targets in ENHANCEMENT_BENCHMARKS.md | UNVERIFIED |

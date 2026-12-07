@@ -82,7 +82,10 @@ Color intensity zero does not disable a separately enabled beauty pass.
 
 ## Failure behavior
 
-No detected face or no non-empty skin mask skips skin processing. An inference
+No detected face or no non-empty skin mask skips skin processing for that photo;
+the colour style is still applied. (Before PE-4, a photo for which the analyser
+returned no mask at all was treated as a runtime failure: the whole frame fell back
+and previews of it failed.) An inference
 error causes the complete frame to be recomposed with PE-1 color grading only;
 partially retouched and unretouched photos are never mixed. The final media
 record reports the applied style, beauty profile, no-face count, or fallback.

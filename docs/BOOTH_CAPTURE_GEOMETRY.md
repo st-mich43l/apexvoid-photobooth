@@ -58,6 +58,9 @@ code agrees. EXIF orientation is applied by `media.Decode` before the crop, so t
 * No frame-slot buttons, no per-photo assignment, no automatic initial selection, no retake and no Start over on the guest
   review (Home still asks first, as UX-1 requires). Studio uses the same grid and keeps retake as an operator-only action.
 * Selecting never calls the camera or the session API.
+* With guest choice on (PE-4), the grid shows each candidate with the chosen look and Continue opens a final preview
+  before anything is accepted; confirming it calls `AcceptSelected` with the same slots. Geometry, order and pruning are
+  as below. See [GUEST_ENHANCEMENT.md](GUEST_ENHANCEMENT.md).
 
 ### Backend acceptance
 `AcceptSelected` validates the exact count and distinct captures of this session (unchanged), and now:
