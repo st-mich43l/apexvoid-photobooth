@@ -33,8 +33,8 @@ COMMIT = re.compile(r"^[0-9a-f]{40}$")
 MANIFEST_URL = "https://photobooth.apexvoid.net/downloads/index.json"
 VARIANTS = {"standard": False, "canon": True}  # variant -> includes the Canon SDK
 REQUIRED_GATES = {"standard": ["applicationLicense", "ffmpegLgpl"], "canon": ["applicationLicense", "ffmpegLgpl", "canonRedistribution"]}
-FFMPEG_BUILD = "ffmpeg-n8.1.3-39-g660b5aa7db-win64-lgpl-8.1"
-FFMPEG_RELEASE = "https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-21-12-37"
+FFMPEG_BUILD = "ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1"
+FFMPEG_RELEASE = "https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45"
 
 
 class ReleaseError(Exception):

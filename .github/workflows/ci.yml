@@ -72,9 +72,10 @@ jobs:
     outputs:
       release_sha256: ${{ steps.candidate.outputs.sha256 }}
     env:
-      FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-21-12-37/ffmpeg-n8.1.3-39-g660b5aa7db-win64-lgpl-8.1.zip
-      FFMPEG_SHA256: 47d2e37e5ab9dc775cf5e5e595a817a11534c2fd6533a16db476f45dd8a7ce83
-      FFMPEG_DIR: ffmpeg-n8.1.3-39-g660b5aa7db-win64-lgpl-8.1
+      # Pin a month-end BtbN build: daily autobuild releases are deleted after about two weeks.
+      FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip
+      FFMPEG_SHA256: a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc
+      FFMPEG_DIR: ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -341,15 +342,15 @@ jobs:
           npm run build
       - name: Prepare pinned FFmpeg
         env:
-          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-21-12-37/ffmpeg-n8.1.3-39-g660b5aa7db-win64-lgpl-8.1.zip
-          FFMPEG_SHA256: 47d2e37e5ab9dc775cf5e5e595a817a11534c2fd6533a16db476f45dd8a7ce83
+          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip
+          FFMPEG_SHA256: a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc
         run: |
           curl --fail --location --retry 3 "$FFMPEG_URL" --output "$RUNNER_TEMP/ffmpeg.zip"
           echo "$FFMPEG_SHA256  $RUNNER_TEMP/ffmpeg.zip" | sha256sum -c -
           mkdir -p internal/video/embedded
           python - <<'PY'
           import gzip, os, shutil, zipfile
-          prefix = 'ffmpeg-n8.1.3-39-g660b5aa7db-win64-lgpl-8.1/'
+          prefix = 'ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1/'
           with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'], 'ffmpeg.zip')) as z:
               with z.open(prefix + 'bin/ffmpeg.exe') as src, gzip.open('internal/video/embedded/ffmpeg.exe.gz', 'wb', compresslevel=9) as dst:
                   shutil.copyfileobj(src, dst)
