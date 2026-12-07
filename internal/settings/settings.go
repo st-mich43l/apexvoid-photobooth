@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
@@ -42,13 +44,74 @@ type CameraMode struct {
 // snapshots it when the session starts; changing it never alters existing
 // sessions.
 type Enhancement struct {
-	Enabled          bool    `json:"enabled"`
-	DefaultPresetID  string  `json:"defaultPresetId"`
-	DefaultIntensity float64 `json:"defaultIntensity"` // 0..1
-	// AllowGuestSelection is reserved for the guest style picker (a later phase);
-	// PE-1 stores it but never shows guests a choice.
-	AllowGuestSelection bool                     `json:"allowGuestSelection"`
-	Beauty              enhancement.BeautyConfig `json:"beauty"`
+	Enabled          bool                     `json:"enabled"`
+	DefaultPresetID  string                   `json:"defaultPresetId"`
+	DefaultIntensity float64                  `json:"defaultIntensity"` // 0..1
+	Beauty           enhancement.BeautyConfig `json:"beauty"`
+	// Guest is what booth guests may choose (PE-4). It replaces the never-used
+	// allowGuestSelection flag, which is ignored if an old file still has it.
+	Guest GuestPolicy `json:"guest"`
+}
+
+// GuestPolicy controls the booth guest's choice of look. Studio sessions always
+// use the operator's settings above.
+type GuestPolicy struct {
+	Mode          string      `json:"mode"`          // operator_locked | guest_selection | guest_flexible
+	Looks         []GuestLook `json:"looks"`         // the looks guests may pick, in display order
+	DefaultLookID string      `json:"defaultLookId"` // preselected; "" = the first one
+	AllowOriginal bool        `json:"allowOriginal"` // also offer "Original" (no processing)
+	// ShowEnhancedThumbnails shows the candidate photos with the session's look.
+	ShowEnhancedThumbnails bool `json:"showEnhancedThumbnails"`
+	// RequirePreviews: a thumbnail that cannot be processed must be retried. When
+	// false the guest sees the unprocessed photo, marked as such, and may go on.
+	RequirePreviews bool `json:"requirePreviews"`
+}
+
+// GuestLook is a named combination of colour style and skin profile.
+type GuestLook struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"` // optional; "" = derived from the style
+	PresetID  string  `json:"presetId"`
+	Intensity float64 `json:"intensity"` // 0..1
+	Beauty    string  `json:"beauty"`    // off | natural | soft | studio
+}
+
+// MaxGuestLooks keeps the guest screen a choice, not a catalogue.
+const MaxGuestLooks = 12
+
+func (g *GuestPolicy) normalize() {
+	switch g.Mode {
+	case enhancement.GuestLocked, enhancement.GuestSelection, enhancement.GuestFlexible:
+	default:
+		g.Mode = enhancement.GuestLocked
+	}
+	looks := make([]GuestLook, 0, len(g.Looks))
+	seen := map[string]bool{enhancement.OriginalLookID: true}
+	for _, l := range g.Looks {
+		if !presetIDRe.MatchString(l.ID) || seen[l.ID] || !presetIDRe.MatchString(l.PresetID) || len(looks) == MaxGuestLooks {
+			continue
+		}
+		seen[l.ID] = true
+		if math.IsNaN(l.Intensity) || math.IsInf(l.Intensity, 0) {
+			l.Intensity = DefaultEnhancementIntensity
+		}
+		l.Intensity = math.Max(0, math.Min(1, l.Intensity))
+		if _, ok := enhancement.BeautyProfile(l.Beauty); !ok {
+			l.Beauty = "off"
+		}
+		name := []rune(strings.TrimSpace(strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return -1
+			}
+			return r
+		}, l.Name)))
+		l.Name = string(name[:min(len(name), 40)])
+		looks = append(looks, l)
+	}
+	g.Looks = looks
+	if g.DefaultLookID != "" && !(seen[g.DefaultLookID] && (g.DefaultLookID != enhancement.OriginalLookID || g.AllowOriginal)) {
+		g.DefaultLookID = ""
+	}
 }
 
 // Enhancement defaults: off, so existing installations keep their look.
@@ -73,6 +136,7 @@ func (e *Enhancement) normalize() {
 	if err := e.Beauty.Validate(); err != nil {
 		e.Beauty = enhancement.BeautyConfig{}
 	}
+	e.Guest.normalize()
 }
 
 // Settings is the persisted configuration.
@@ -116,8 +180,9 @@ func Default() Settings {
 	return Settings{
 		Language: "en", GuestLanguage: "en", CountdownSeconds: 3, Shots: 8, ShotsConfigured: true, TemplateID: "plain.strip4", OutputDPI: 300, AutoReconnect: true,
 		PrintOrientation: "auto", PrintFit: "fit", PrintCopies: 1, PrintTwoUp: "auto",
-		Video:       Video{Width: 1280, Height: 720, FPS: 30, MaxSeconds: 30},
-		Enhancement: Enhancement{DefaultPresetID: DefaultEnhancementPreset, DefaultIntensity: DefaultEnhancementIntensity},
+		Video: Video{Width: 1280, Height: 720, FPS: 30, MaxSeconds: 30},
+		Enhancement: Enhancement{DefaultPresetID: DefaultEnhancementPreset, DefaultIntensity: DefaultEnhancementIntensity,
+			Guest: GuestPolicy{Mode: enhancement.GuestLocked, Looks: []GuestLook{}, AllowOriginal: true, ShowEnhancedThumbnails: true}},
 	}
 }
 

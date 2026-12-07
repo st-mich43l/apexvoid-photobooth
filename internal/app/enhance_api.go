@@ -112,10 +112,22 @@ func (s *Service) snapshotEnhancement(sessionID string) {
 	}
 }
 
+// photoLoader decodes a set of photos in order, passing each through the transform.
+type photoLoader func(each photoTransform) ([]image.Image, error)
+
 // sessionPhotos loads the session's photos for composition, enhanced according to
 // its snapshot. The returned record is stored with the composed image ("" when the
 // session has no active enhancement).
 func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image.Image, string, error) {
+	return s.renderPhotos(context.Background(), sessionID, t, func(each photoTransform) ([]image.Image, error) {
+		return s.photoImages(sessionID, each)
+	})
+}
+
+// renderPhotos is sessionPhotos for any ordered choice of the session's photos:
+// the print path and the guest's composition preview both use it, so a preview
+// cannot be rendered differently from what is printed.
+func (s *Service) renderPhotos(parent context.Context, sessionID string, t templates.Template, load photoLoader) ([]image.Image, string, error) {
 	raw, err := s.store.Enhancement(sessionID)
 	if err != nil {
 		return nil, "", err
@@ -123,20 +135,20 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 	snap, perr := enhancement.ParseSnapshot(raw)
 	if perr != nil {
 		s.log.Warn("enhancement snapshot unreadable; photos are used unenhanced", "session_id", sessionID, "fallback_reason", "snapshot_unreadable")
-		imgs, err := s.photoImages(sessionID, nil)
+		imgs, err := load(nil)
 		return imgs, enhancementRecord{Fallback: "snapshot_unreadable"}.String(), err
 	}
 	if !snap.Active() {
-		imgs, err := s.photoImages(sessionID, nil)
+		imgs, err := load(nil)
 		return imgs, "", err
 	}
 	rec := enhancementRecord{PresetID: snap.PresetID, PresetVersion: snap.PresetVersion, Intensity: snap.Intensity, Engine: snap.Engine, BeautyProfile: snap.Beauty.Profile}
-	ctx, cancel := context.WithTimeout(context.Background(), enhanceFinalizeTimeout)
+	ctx, cancel := context.WithTimeout(parent, enhanceFinalizeTimeout)
 	defer cancel()
 	start := time.Now()
 	var inW, inH, outW, outH int
 	currentModel := currentBeautyModelIdentity()
-	imgs, err := s.photoImages(sessionID, func(id, sha, contentSHA string, img image.Image) (image.Image, error) {
+	imgs, err := load(func(id, sha, contentSHA string, img image.Image) (image.Image, error) {
 		src := renderSource(t, img)
 		cfg, err := s.presets.Config(snap, enhancement.Seed(id, sha))
 		if err != nil {
@@ -175,7 +187,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 				rec.SkippedBeautyPhotos++
 			}
 			mask, regions := analysisFor(analysis, canon.Image.Bounds(), src.Bounds())
-			out, err = s.enh.ProcessWithSkinRegions(ctx, src, cfg, mask, regions)
+			out, err = s.processSkin(ctx, src, cfg, mask, regions)
 		} else {
 			out, err = s.enh.Process(ctx, src, cfg)
 		}
@@ -211,6 +223,9 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			"output_size", fmt.Sprintf("%dx%d", outW, outH), "duration_ms", rec.DurationMs)
 		return imgs, rec.String(), nil
 	}
+	if parent.Err() != nil {
+		return nil, "", parent.Err() // the caller gave up: a fallback image would be of no use to anyone
+	}
 	var ee *enhanceError
 	if snap.Beauty.Enabled && errors.As(err, &ee) && len(ee.reason) >= len("beauty_") && ee.reason[:len("beauty_")] == "beauty_" {
 		// A PE-2 runtime failure must not discard a valid PE-1 look or mix only
@@ -220,7 +235,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 		rec.BeautyFallback = ee.reason
 		colorOnly := snap
 		colorOnly.Beauty = enhancement.BeautyConfig{}
-		imgs, colorErr := s.photoImages(sessionID, func(id, sha, _ string, img image.Image) (image.Image, error) {
+		imgs, colorErr := load(func(id, sha, _ string, img image.Image) (image.Image, error) {
 			cfg, configErr := s.presets.Config(colorOnly, enhancement.Seed(id, sha))
 			if configErr != nil {
 				return nil, configErr
@@ -245,8 +260,20 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 	}
 	s.log.Warn("photo enhancement not applied; the frame uses unenhanced photos", "session_id", sessionID, "preset_id", snap.PresetID,
 		"preset_version", snap.PresetVersion, "fallback_reason", rec.Fallback, "duration_ms", rec.DurationMs, "error", err.Error())
-	imgs, err = s.photoImages(sessionID, nil)
+	imgs, err = load(nil)
 	return imgs, rec.String(), err
+}
+
+// processSkin applies a recipe with skin enhancement. A photo without a face has
+// no mask: that is not a failure, the photo simply gets the rest of the recipe.
+// (The analyzer returns no mask at all in that case, and the engine refuses a
+// nil mask, which used to turn one faceless photo into a whole-frame fallback.)
+func (s *Service) processSkin(ctx context.Context, src image.Image, cfg enhancement.Config, mask *image.Gray, regions []image.Rectangle) (image.Image, error) {
+	if mask == nil {
+		cfg.Beauty = enhancement.BeautyConfig{}
+		return s.enh.Process(ctx, src, cfg)
+	}
+	return s.enh.ProcessWithSkinRegions(ctx, src, cfg, mask, regions)
 }
 
 func hasSkinMask(mask *image.Gray) bool {
@@ -460,7 +487,12 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 		}
 		seed, owner = enhancement.Seed(m.ID, m.SHA256), m.ID
 	}
-	snap := s.effectiveSnapshot(true, presetID, intensity, beauty)
+	return s.renderPreview(ctx, s.enhCache, canon, owner, s.effectiveSnapshot(true, presetID, intensity, beauty), seed, width)
+}
+
+// renderPreview renders one canonical source with a complete recipe, cached in
+// store by everything that can change the pixels.
+func (s *Service) renderPreview(ctx context.Context, store *cache.Cache, canon canonicalSource, owner string, snap enhancement.Snapshot, seed uint64, width int) ([]byte, error) {
 	cfg, err := s.presets.Config(snap, seed)
 	if err != nil {
 		return nil, err
@@ -481,7 +513,7 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 	started := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, previewDeadline)
 	defer cancel()
-	data, hit, err := s.enhCache.Do(ctx, key, func() ([]byte, error) {
+	data, hit, err := store.Do(ctx, key, func() ([]byte, error) {
 		img := media.Fit(canon.Image, width, width)
 		var out image.Image
 		var err error
@@ -494,7 +526,7 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 				return nil, fmt.Errorf("%w: %v", ErrPreviewUnavailable, aerr)
 			}
 			mask, regions := analysisFor(analysis, cb, img.Bounds())
-			out, err = s.enh.ProcessWithSkinRegions(ctx, img, cfg, mask, regions)
+			out, err = s.processSkin(ctx, img, cfg, mask, regions)
 		} else {
 			out, err = s.enh.Process(ctx, img, cfg)
 		}

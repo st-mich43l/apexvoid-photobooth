@@ -48,6 +48,9 @@ func startMediaServer(s *Service) (*mediaServer, error) {
 	mux.HandleFunc("/media/", m.auth(m.file))
 	mux.HandleFunc("/frame/", m.auth(m.frame))
 	mux.HandleFunc("/enhance/preview", m.auth(m.enhancePreview))
+	mux.HandleFunc("/guest/card", m.auth(m.guestCard))
+	mux.HandleFunc("/guest/photo", m.auth(m.guestPhoto))
+	mux.HandleFunc("/guest/composition", m.auth(m.guestComposition))
 	m.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = m.srv.Serve(ln) }()
 	return m, nil
@@ -272,11 +275,50 @@ func (m *mediaServer) enhancePreview(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
+// guestCard serves /guest/card?look=…&w=…[&session=…]: the sample with a look.
+func (m *mediaServer) guestCard(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	b, err := m.s.guestCard(r.Context(), q.Get("session"), q.Get("look"), atoi(q.Get("w"), 360))
+	writeGuestImage(w, b, err)
+}
+
+// guestPhoto serves /guest/photo?session=…&media=…&rev=…&w=…: one candidate of
+// the session on screen with its current look.
+func (m *mediaServer) guestPhoto(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	b, err := m.s.guestPhotoPreview(r.Context(), q.Get("session"), q.Get("media"), atoi(q.Get("rev"), -1), atoi(q.Get("w"), guestThumbW))
+	writeGuestImage(w, b, err)
+}
+
+// guestComposition serves /guest/composition?session=…&key=…: the pending preview.
+func (m *mediaServer) guestComposition(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	b, err := m.s.compositionDraft(q.Get("session"), q.Get("key"))
+	writeGuestImage(w, b, err)
+}
+
+// writeGuestImage never lets the web view keep a guest picture on disk.
+func writeGuestImage(w http.ResponseWriter, b []byte, err error) {
+	w.Header().Set("Cache-Control", "no-store")
+	if err != nil {
+		status, reason := previewErrorStatus(err)
+		w.Header().Set("X-Preview-Error", reason)
+		http.Error(w, reason, status)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(b)
+}
+
 // previewErrorStatus separates "the request is wrong", "the photo is gone", "the
 // beauty runtime is unavailable", "too slow" and "a genuine failure", so the UI
 // can offer the right recovery instead of treating everything as a missing image.
 func previewErrorStatus(err error) (int, string) {
 	switch {
+	case errors.Is(err, ErrGuestForbidden):
+		return http.StatusForbidden, "forbidden"
+	case errors.Is(err, ErrGuestStale):
+		return http.StatusConflict, "stale"
 	case errors.Is(err, ErrPreviewBadRequest), errors.Is(err, presets.ErrNotFound):
 		return http.StatusBadRequest, "bad_request"
 	case errors.Is(err, ErrPreviewSourceNotFound):

@@ -170,6 +170,19 @@ func invokeAnalysis(ctx context.Context, analyze func(context.Context) (Analysis
 	return analyze(ctx)
 }
 
+// Purge drops every cached analysis. A calculation in flight still completes for
+// those waiting on it.
+func (c *AnalysisCache) Purge() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lru.Init()
+	c.items = make(map[string]*list.Element)
+	c.used = 0
+}
+
 // getLocked returns an independent copy and updates the LRU. c.mu must be held.
 func (c *AnalysisCache) getLocked(key string) (Analysis, bool) {
 	e, ok := c.items[key]

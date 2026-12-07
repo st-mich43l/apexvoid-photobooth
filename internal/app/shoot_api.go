@@ -18,16 +18,16 @@ func (s *Service) StartPreview() error {
 // photos. The chosen frame determines how many of those photos must be picked
 // for its slots, and is frozen into the session before the first shot.
 func (s *Service) StartShooting(frameID, variantID, caption string) error {
-	return s.startShooting(frameID, variantID, caption, 0)
+	return s.startShooting(frameID, variantID, caption, "", 0)
 }
 
 // StartShootingWithCount lets operator diagnostics request a short capture
 // without changing the configured guest session count.
 func (s *Service) StartShootingWithCount(frameID, variantID, caption string, count int) error {
-	return s.startShooting(frameID, variantID, caption, count)
+	return s.startShooting(frameID, variantID, caption, "", count)
 }
 
-func (s *Service) startShooting(frameID, variantID, caption string, requestedCount int) error {
+func (s *Service) startShooting(frameID, variantID, caption, lookID string, requestedCount int) error {
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -46,7 +46,7 @@ func (s *Service) startShooting(frameID, variantID, caption string, requestedCou
 	if shots < t.Photos() {
 		shots = t.Photos()
 	}
-	return userErr(s.eng.Start(capture.Config{Shots: shots, FramePhotos: t.Photos(), Countdown: cfg.CountdownSeconds, TemplateID: t.ID, FrameID: t.ID, VariantID: variantID, Caption: caption}))
+	return userErr(s.eng.Start(capture.Config{Shots: shots, FramePhotos: t.Photos(), Countdown: cfg.CountdownSeconds, TemplateID: t.ID, FrameID: t.ID, VariantID: variantID, Caption: caption, LookID: lookID}))
 }
 
 // RetakePhoto re-shoots one slot (0-based) during review.
