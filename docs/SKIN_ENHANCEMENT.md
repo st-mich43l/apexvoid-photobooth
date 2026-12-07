@@ -88,6 +88,14 @@ partially retouched and unretouched photos are never mixed. The final media
 record reports the applied style, beauty profile, no-face count, or fallback.
 When beauty is disabled, PE-1 uses its existing path and grain seed.
 
+PE-3.1 fixed two things here. A photo without a face now keeps its colour style
+(before, it made the render fail, which also dropped the skin work on the other
+photos of the frame). A runtime that failed to load can be retried with **Check
+again** without restarting the application.
+
+The skin pass runs on bounded worker threads; its pixels are unchanged (a test
+pins a fingerprint recorded from the single-threaded code).
+
 ## Runtime and privacy
 
 The Windows portable build embeds LiteRT, its registered MediaPipe custom op,

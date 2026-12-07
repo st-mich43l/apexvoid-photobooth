@@ -86,6 +86,26 @@ A test also asserts that a cached preview through the loopback HTTP server retur
 | Full-resolution grading ≈ 1 s per photo | 0.76 s per 24 MP photo (4 workers) | **Unverified.** At an estimated 1.5–2.5× slower per core this would be about 1.1–1.9 s per full-resolution photo. Finalize never grades at full resolution, though; the whole 4-photo frame above took 1.0 s. |
 | Stable memory over repeated sessions | Goroutine count stable over 5 enhanced sessions (test); peak RSS is lower with enhancement | Long-run RSS on Windows not measured |
 
+## Enhancement Studio (PE-3.1)
+
+One run of `TestLicensedPortraitStudio` with the bundled models on a development PC (AMD Ryzen 7 PRO 7840U, 16
+threads) on four licensed portraits of 2 to 13 MP. **Not an N100 measurement.**
+
+| Step | n | p50 | p95 |
+| --- | --- | --- | --- |
+| First preview of a photo, including analysis (1280 px) | 4 | 1.11 s | 1.30 s |
+| While a slider is dragged (480 px, analysis cached) | 32 | 57 ms | 68 ms |
+| After release (1280 px) | 32 | 99 ms | 132 ms |
+| Full resolution | 4 | 1.08 s | 2.20 s |
+
+The runtime started in 215 ms. A full-resolution render that was replaced returned 306 ms after the newer request,
+which itself took 41 ms. The test process reserved at most 527 MB of heap. Windows CI repeats the run and writes the
+lines to its job summary.
+
+PE-3.0's slowest full-resolution case (5 s, a 24 MP photo) was the single-threaded skin pass. On the same PC under
+WSL, a 24 MP benchmark of that pass went from 4.18 s to 1.23 s with identical pixels. UI responsiveness on the booth
+machine has not been measured.
+
 ## How to reproduce
 
 ```sh
