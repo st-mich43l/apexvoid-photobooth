@@ -48,6 +48,8 @@ func startMediaServer(s *Service) (*mediaServer, error) {
 	mux.HandleFunc("/media/", m.auth(m.file))
 	mux.HandleFunc("/frame/", m.auth(m.frame))
 	mux.HandleFunc("/enhance/preview", m.auth(m.enhancePreview))
+	mux.HandleFunc("/enhance/result", m.auth(m.studioResult))
+	mux.HandleFunc("/enhance/overlay", m.auth(m.studioOverlay))
 	m.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = m.srv.Serve(ln) }()
 	return m, nil
@@ -267,8 +269,33 @@ func (m *mediaServer) enhancePreview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, reason, status)
 		return
 	}
+	// no-store (set by auth): the URL does not name the photo's content, so a
+	// browser copy would survive an edit. The renderer has its own cache.
 	w.Header().Set("Content-Type", "image/jpeg")
-	w.Header().Set("Cache-Control", "private, max-age=300")
+	_, _ = w.Write(b)
+}
+
+// studioResult serves /enhance/result?key=…: one image of a studio comparison,
+// by the key RenderStudioPreview returned.
+func (m *mediaServer) studioResult(w http.ResponseWriter, r *http.Request) {
+	b, ok := m.s.enhCache.Get(r.URL.Query().Get("key"))
+	if !ok {
+		http.Error(w, "gone", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(b)
+}
+
+// studioOverlay serves /enhance/overlay?src=…&layer=mask|protected.
+func (m *mediaServer) studioOverlay(w http.ResponseWriter, r *http.Request) {
+	b, err := m.s.studioOverlay(r.Context(), r.URL.Query().Get("src"), r.URL.Query().Get("layer"))
+	if err != nil {
+		status, reason := previewErrorStatus(err)
+		http.Error(w, reason, status)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
 	_, _ = w.Write(b)
 }
 

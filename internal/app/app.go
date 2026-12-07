@@ -72,11 +72,13 @@ type Service struct {
 	presets        *presets.Registry   // enhancement styles; custom LUTs live in the library
 	enhCache       *cache.Cache        // enhancement previews
 	visionCache    *vision.AnalysisCache
-	visionOnce     sync.Once
+	visionMu       sync.Mutex // guards the three fields below; held while the runtime loads
+	visionTried    bool
 	visionAnalyzer *vision.RuntimeAnalyzer
 	visionErr      error
 	visionOverride vision.Analyzer // tests only: replaces the bundled runtime
-	previewSources *sourceCache    // decoded canonical photos for previews (bounded)
+	studio         *studioState
+	previewSources *sourceCache // decoded canonical photos for previews (bounded)
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -165,6 +167,7 @@ func New(o Options) (*Service, error) {
 	s.enhCache = cache.New(enhancePreviewCacheMB << 20)
 	s.visionCache = vision.NewAnalysisCache(64 << 20)
 	s.previewSources = newSourceCache(previewSourceEntries)
+	s.studio = &studioState{}
 	var warn []string
 	if s.presets, warn, err = presets.New(filepath.Join(s.db.Layout.Root, "enhancement")); err != nil {
 		return nil, fmt.Errorf("load enhancement styles: %w", err)

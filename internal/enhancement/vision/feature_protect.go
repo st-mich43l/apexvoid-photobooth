@@ -149,6 +149,28 @@ func softProtectedFeature(x, y float64, face Face) float64 {
 	return keep
 }
 
+// ProtectionMap marks, for diagnostics, the keypoint areas (eyes, nose, mouth,
+// ears) that refineFaceMask keeps out of the skin mask: 255 is fully protected.
+// The colour- and luminance-based protection has no separate map; it shows as
+// gaps in the skin mask itself.
+func ProtectionMap(bounds image.Rectangle, faces []Face) *image.Gray {
+	out := image.NewGray(bounds)
+	for _, f := range faces {
+		if f.Bounds.Empty() || len(f.Landmarks) != 6 {
+			continue
+		}
+		roi := faceROI(f.Bounds, bounds)
+		for y := roi.Min.Y; y < roi.Max.Y; y++ {
+			for x := roi.Min.X; x < roi.Max.X; x++ {
+				if v := grayFromUnit(1 - softProtectedFeature(float64(x)+0.5, float64(y)+0.5, f)); v.Y > out.GrayAt(x, y).Y {
+					out.SetGray(x, y, v)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // faceROI grows the detector box to include forehead, ears and jaw, clipped to
 // the segmented crop.
 func faceROI(face, crop image.Rectangle) image.Rectangle {

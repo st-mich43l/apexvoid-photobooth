@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"sync"
 )
@@ -73,19 +74,28 @@ func (c *Cache) Get(key string) ([]byte, bool) {
 // whose ctx ends stops waiting; the computation continues for the others.
 // Errors are never cached.
 func (c *Cache) Do(ctx context.Context, key string, fn func() ([]byte, error)) (data []byte, hit bool, err error) {
-	c.mu.Lock()
-	if el, ok := c.items[key]; ok {
-		c.lru.MoveToFront(el)
-		c.st.Hits++
-		c.mu.Unlock()
-		return el.Value.(*entry).data, true, nil
-	}
-	if cl, ok := c.inflight[key]; ok {
+	for {
+		c.mu.Lock()
+		if el, ok := c.items[key]; ok {
+			c.lru.MoveToFront(el)
+			c.st.Hits++
+			c.mu.Unlock()
+			return el.Value.(*entry).data, true, nil
+		}
+		cl, ok := c.inflight[key]
+		if !ok {
+			break // the lock is still held: this caller produces the value
+		}
 		c.st.Shared++
 		c.mu.Unlock()
 		select {
 		case <-cl.done:
-			return cl.data, false, cl.err
+			// The caller that was producing it may have abandoned its own
+			// request. That is not a failure for one still waiting.
+			abandoned := errors.Is(cl.err, context.Canceled) || errors.Is(cl.err, context.DeadlineExceeded)
+			if !abandoned || ctx.Err() != nil {
+				return cl.data, false, cl.err
+			}
 		case <-ctx.Done():
 			return nil, false, ctx.Err()
 		}

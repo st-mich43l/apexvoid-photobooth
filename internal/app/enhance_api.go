@@ -56,6 +56,23 @@ type enhancementRecord struct {
 	BeautyFallback      string                           `json:"beautyFallback,omitempty"`
 	NoFacePhotos        int                              `json:"noFacePhotos,omitempty"`
 	SkippedBeautyPhotos int                              `json:"skippedBeautyPhotos,omitempty"`
+	AnalysisRecipe      string                           `json:"analysisRecipe,omitempty"`
+	// Compatibility says why this render may not be pixel-identical to what the
+	// session would have produced when it was shot.
+	Compatibility string `json:"compatibility,omitempty"`
+}
+
+// compatibility names what a stored snapshot cannot guarantee in this build.
+func compatibility(snap enhancement.Snapshot) string {
+	switch {
+	case snap.Engine == "":
+		return "processing_version_unrecorded"
+	case snap.Engine != enhancement.ProcessingVersion:
+		return "processing_version_differs"
+	case snap.Beauty.Enabled && snap.BeautyModel == nil:
+		return "analysis_recipe_unrecorded"
+	}
+	return ""
 }
 
 func (r enhancementRecord) String() string {
@@ -67,7 +84,12 @@ func (s *Service) skinAnalyzer() (vision.Analyzer, error) {
 	if s.visionOverride != nil {
 		return s.visionOverride, nil
 	}
-	s.visionOnce.Do(func() { s.visionAnalyzer, s.visionErr = vision.NewBundledAnalyzer(2) })
+	s.visionMu.Lock()
+	defer s.visionMu.Unlock()
+	if !s.visionTried {
+		s.visionAnalyzer, s.visionErr = vision.NewBundledAnalyzer(2)
+		s.visionTried = true
+	}
 	if s.visionErr != nil {
 		return nil, s.visionErr
 	}
@@ -78,11 +100,33 @@ func (s *Service) skinAnalyzer() (vision.Analyzer, error) {
 // network service. Loading happens only through the same pinned bundled assets
 // used when a session requests skin enhancement.
 func (s *Service) SkinEnhancementStatus() vision.Status {
-	_, err := s.skinAnalyzer()
-	if err != nil {
-		return vision.Status{State: vision.StateUnavailable, Version: enhancement.ProcessingVersion, Message: err.Error()}
+	if s.visionOverride == nil {
+		if !s.visionMu.TryLock() {
+			return vision.Status{State: vision.StateInitializing, Version: enhancement.ProcessingVersion}
+		}
+		s.visionMu.Unlock()
 	}
-	return vision.Status{State: vision.StateReady, Version: enhancement.ProcessingVersion}
+	_, err := s.skinAnalyzer()
+	if err == nil {
+		return vision.Status{State: vision.StateReady, Version: enhancement.ProcessingVersion}
+	}
+	state := vision.StateError
+	if errors.Is(err, vision.ErrUnavailable) {
+		state = vision.StateUnavailable
+	}
+	return vision.Status{State: state, Version: enhancement.ProcessingVersion, Message: err.Error()}
+}
+
+// RecheckSkinEnhancement tries to load the runtime again after a failure, then
+// reports the status.
+func (s *Service) RecheckSkinEnhancement() vision.Status {
+	if s.visionMu.TryLock() {
+		if s.visionErr != nil {
+			s.visionTried = false
+		}
+		s.visionMu.Unlock()
+	}
+	return s.SkinEnhancementStatus()
 }
 
 func currentBeautyModelIdentity() enhancement.BeautyModelIdentity {
@@ -103,6 +147,7 @@ func (s *Service) snapshotEnhancement(sessionID string) {
 	if snap.Beauty.Enabled {
 		model := currentBeautyModelIdentity()
 		snap.BeautyModel = &model
+		snap.AnalysisRecipe = canonicalVersion
 	}
 	if snap.Fallback != "" {
 		s.log.Warn("enhancement style unavailable; the session uses Original", "session_id", sessionID, "preset_id", st.DefaultPresetID, "fallback_reason", snap.Fallback)
@@ -130,7 +175,10 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 		imgs, err := s.photoImages(sessionID, nil)
 		return imgs, "", err
 	}
-	rec := enhancementRecord{PresetID: snap.PresetID, PresetVersion: snap.PresetVersion, Intensity: snap.Intensity, Engine: snap.Engine, BeautyProfile: snap.Beauty.Profile}
+	rec := enhancementRecord{PresetID: snap.PresetID, PresetVersion: snap.PresetVersion, Intensity: snap.Intensity, Engine: snap.Engine, BeautyProfile: snap.Beauty.Profile, Compatibility: compatibility(snap)}
+	if snap.Beauty.Enabled {
+		rec.AnalysisRecipe = canonicalVersion
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), enhanceFinalizeTimeout)
 	defer cancel()
 	start := time.Now()
@@ -154,6 +202,9 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 					err:    fmt.Errorf("session requires %s but this build provides %s", snap.Engine, enhancement.ProcessingVersion),
 				}
 			}
+			if snap.AnalysisRecipe != "" && snap.AnalysisRecipe != canonicalVersion {
+				return nil, &enhanceError{reason: "beauty_analysis_recipe_unavailable", err: fmt.Errorf("session requires analysis recipe %s but this build provides %s", snap.AnalysisRecipe, canonicalVersion)}
+			}
 			if snap.BeautyModel != nil && *snap.BeautyModel != currentModel {
 				return nil, &enhanceError{reason: "beauty_model_unavailable", err: errors.New("the model assets pinned by this session are unavailable in this build")}
 			}
@@ -175,7 +226,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 				rec.SkippedBeautyPhotos++
 			}
 			mask, regions := analysisFor(analysis, canon.Image.Bounds(), src.Bounds())
-			out, err = s.enh.ProcessWithSkinRegions(ctx, src, cfg, mask, regions)
+			out, err = s.processSkin(ctx, src, cfg, mask, regions)
 		} else {
 			out, err = s.enh.Process(ctx, src, cfg)
 		}
@@ -297,6 +348,17 @@ func resizeSkinMask(src *image.Gray, width, height int) *image.Gray {
 		}
 	}
 	return dst
+}
+
+// processSkin applies a recipe with skin enhancement. A photo without a face has
+// no skin mask: it keeps the colour recipe and skips only the skin step, instead
+// of failing (which also discarded the skin work on every other photo).
+func (s *Service) processSkin(ctx context.Context, src image.Image, cfg enhancement.Config, mask *image.Gray, regions []image.Rectangle) (image.Image, error) {
+	if mask == nil {
+		cfg.Beauty = enhancement.BeautyConfig{}
+		return s.enh.Process(ctx, src, cfg)
+	}
+	return s.enh.ProcessWithSkinRegions(ctx, src, cfg, mask, regions)
 }
 
 type enhanceError struct {
@@ -494,7 +556,7 @@ func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, pres
 				return nil, fmt.Errorf("%w: %v", ErrPreviewUnavailable, aerr)
 			}
 			mask, regions := analysisFor(analysis, cb, img.Bounds())
-			out, err = s.enh.ProcessWithSkinRegions(ctx, img, cfg, mask, regions)
+			out, err = s.processSkin(ctx, img, cfg, mask, regions)
 		} else {
 			out, err = s.enh.Process(ctx, img, cfg)
 		}

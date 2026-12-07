@@ -104,3 +104,33 @@ func TestErrorsAreNotCachedAndWaitersCanLeave(t *testing.T) {
 	}
 	close(release)
 }
+
+// A caller that abandons its request must not fail another one waiting for the
+// same value.
+func TestAbandonedProducerDoesNotFailWaiters(t *testing.T) {
+	c := New(1 << 10)
+	entered, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_, _, _ = c.Do(context.Background(), "k", func() ([]byte, error) {
+			close(entered)
+			<-release
+			return nil, context.Canceled
+		})
+	}()
+	<-entered
+	got := make(chan error, 1)
+	go func() {
+		data, _, err := c.Do(context.Background(), "k", func() ([]byte, error) { return []byte("ok"), nil })
+		if err == nil && string(data) != "ok" {
+			err = errors.New("wrong value")
+		}
+		got <- err
+	}()
+	for c.Stats().Shared == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	close(release)
+	if err := <-got; err != nil {
+		t.Fatal(err)
+	}
+}
