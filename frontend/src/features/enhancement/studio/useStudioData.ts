@@ -30,6 +30,19 @@ export function useStudioRuntime() {
   return { ...status, recheck };
 }
 
+/** Whether booth guests pick their own look, in which case the studio's look does not reach their photos. */
+export function useGuestChoice(): boolean {
+  const { settings } = useApp();
+  const policy = JSON.stringify(settings?.enhancement?.guest);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    safely(() => api.guestOptions()).then((o) => { if (live) setOn(o.mode !== "operator_locked"); }).catch(() => { if (live) setOn(false); });
+    return () => { live = false; };
+  }, [policy]);
+  return on;
+}
+
 /** Face geometry of the selected photo, read only when the operator asks for it (face detail or the inspector). */
 export function useStudioAnalysis(source: string | null) {
   const { libraryVersion } = useApp();

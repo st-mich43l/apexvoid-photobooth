@@ -2,7 +2,7 @@ import { useT } from "../../../app/state";
 import { ErrorNote } from "../../../shared/ui";
 import type { useEnhancementDraft } from "./useEnhancementDraft";
 
-export function SaveBar({ draft, onApply }: { draft: ReturnType<typeof useEnhancementDraft>; onApply: () => void }) {
+export function SaveBar({ draft, guestChoice, onApply }: { draft: ReturnType<typeof useEnhancementDraft>; guestChoice: boolean; onApply: () => void }) {
   const { t } = useT();
   return (
     <div className="es-save">
@@ -15,6 +15,7 @@ export function SaveBar({ draft, onApply }: { draft: ReturnType<typeof useEnhanc
           </div>
         </div>
       </div>}
+      {guestChoice && <p className="small warn-text">{t("esGuestChoice")}</p>}
       <p className={`small ${draft.dirty ? "warn-text" : "muted"}`} role="status">{draft.dirty ? t("esUnsaved") : t("esSaved")}</p>
       <div className="es-save-actions">
         <button type="button" onClick={draft.revert} disabled={!draft.dirty || draft.saving}>{t("esRevert")}</button>

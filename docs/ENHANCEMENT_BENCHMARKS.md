@@ -86,6 +86,32 @@ A test also asserts that a cached preview through the loopback HTTP server retur
 | Full-resolution grading ≈ 1 s per photo | 0.76 s per 24 MP photo (4 workers) | **Unverified.** At an estimated 1.5–2.5× slower per core this would be about 1.1–1.9 s per full-resolution photo. Finalize never grades at full resolution, though; the whole 4-photo frame above took 1.0 s. |
 | Stable memory over repeated sessions | Goroutine count stable over 5 enhanced sessions (test); peak RSS is lower with enhancement | Long-run RSS on Windows not measured |
 
+## Guest choice (PE-4)
+
+Measured on Windows 11 Pro on the same Ryzen 7 PRO 7840U (16 threads, 31 GB, not limited to 4), with the bundled LiteRT
+models, licensed portraits through a fixture camera and a fake printer, on an otherwise idle machine. **Not measured on
+an N100**, with a real camera or with a real printer.
+
+| Operation | Samples | p50 | p95 | Target | Here |
+| --- | ---: | ---: | ---: | --- | --- |
+| Look card, first render | 5 | 67 ms | 1103 ms | | the p95 is the first call, which loads the models |
+| Look card, cached | 5 | 36 ms | 38 ms | < 150 ms | met |
+| Thumbnail, new photo | 40 | 704 ms | 1469 ms | < 1 s per photo | **p50 met, p95 missed** |
+| Thumbnail, cached | 40 | < 1 ms | 1 ms | < 150 ms | met |
+| Thumbnail after changing look | 40 | 54 ms | 70 ms | < 500 ms | met |
+| 4-photo composition preview | 5 | 1.35 s | 1.54 s | < 8 s | met |
+| 8-shot sequence, thumbnails off | 3 | 6.83 s | 6.90 s | | |
+| 8-shot sequence, thumbnails on | 3 | 6.94 s | 7.00 s | no capture regression | about 0.1 s over the sequence |
+
+Five consecutive sessions took 73.1 s of wall time and 76.9 s of process CPU; the peak working set was 636 MB (633 MB
+before them). Cache hit rate is not instrumented, and cancellation latency was not timed.
+
+```sh
+PE2_PORTRAIT_FIXTURE_DIR=<fixtures> go test -count=1 -v -tags embedvision ./internal/app -run '^TestGuestPerformance$'
+```
+
+CI runs the same test on its Windows runner and puts the numbers in the job summary.
+
 ## Enhancement Studio (PE-3.1)
 
 One run of `TestLicensedPortraitStudio` with the bundled models on a development PC (AMD Ryzen 7 PRO 7840U, 16

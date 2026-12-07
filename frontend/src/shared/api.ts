@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type {
   BootInfo, CameraMode, CameraSources, CameraStatus, ModeReadiness, SavedMode, LibraryStatus, MigrationReport, DeviceInfo, Diagnostics, Edits, LibrarySummary, Media, PrintJob, PrintersResult, Report,
-  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult,
+  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, GuestOptions, GuestSessionLook, CompositionPreview, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult,
 } from "./types";
 
 // Wails addresses a bound method by "<go package path>.<type>.<method>".
@@ -11,7 +11,7 @@ const SVC = "github.com/st-mich43l/apexvoid-photobooth/internal/app.Service";
 const failureCodes: Record<string, string> = {};
 for (const [code, methods] of Object.entries({
   camera_error: ["ListCameras", "ListCameraSources", "CanonStatus", "PrepareMode", "ConnectCamera", "DisconnectCamera", "StartLiveView", "StopLiveView", "SetCameraMode", "SetPreferredCamera", "ClearPreferredCamera"],
-  capture_error: ["StartPreview", "StartShooting", "StartShootingWithCount", "RetakePhoto", "AcceptPhotos", "AcceptSelectedPhotos", "CancelShooting", "ResetShooting", "RecoverShooting"],
+  capture_error: ["StartPreview", "StartShooting", "StartShootingWithCount", "StartGuestShooting", "RetakePhoto", "AcceptPhotos", "AcceptSelectedPhotos", "CancelShooting", "ResetShooting", "RecoverShooting"],
   frame_error: ["ListFrames", "PreviewFrame", "PreviewDraft", "SaveFrame", "DeleteFrame", "ImportFrameImage", "ImportPNGFrame", "SetSessionFrame", "ComposeSession"],
   printer_error: ["ListPrinters", "PrinterCapabilities", "PrintPreview", "PrintMedia", "PrintResult", "TestPrint", "PrintJobs", "Reprint"],
   storage_error: ["GetSettings", "PatchSettings", "SaveSettings", "VerifyLibrary", "MigrateLibrary", "KeepLegacyLibrary", "OpenLibraryFolder", "EmptyTrash", "TrashMedia", "TrashSession", "RestoreMedia", "RestoreSession"],
@@ -64,6 +64,15 @@ export const api = {
   startPreview: () => wrap(call<void>("StartPreview")),
   startShooting: (frameId: string, variantId: string, caption: string) => wrap(call<void>("StartShooting", frameId, variantId, caption)),
   startShootingWithCount: (frameId: string, variantId: string, caption: string, count: number) => wrap(call<void>("StartShootingWithCount", frameId, variantId, caption, count)),
+  guestOptions: () => wrap(call<GuestOptions>("GuestEnhancementOptions")),
+  startGuestShooting: (frameId: string, variantId: string, caption: string, lookId: string) => wrap(call<void>("StartGuestShooting", frameId, variantId, caption, lookId)),
+  sessionEnhancement: (sessionId: string) => wrap(call<GuestSessionLook>("SessionEnhancement", sessionId)),
+  setSessionLook: (sessionId: string, lookId: string, revision: number) => wrap(call<GuestSessionLook>("SetSessionLook", sessionId, lookId, revision)),
+  compositionPreview: (sessionId: string, revision: number, slots: number[]) => wrap(call<CompositionPreview>("GenerateCompositionPreview", sessionId, revision, slots)),
+  confirmComposition: (sessionId: string, revision: number, key: string) => wrap(call<void>("ConfirmComposition", sessionId, revision, key)),
+  guestSampleStatus: () => wrap(call<string>("GuestSampleStatus")),
+  importGuestSample: (dataBase64: string) => wrap(call<void>("ImportGuestSample", dataBase64)),
+  removeGuestSample: () => wrap(call<void>("RemoveGuestSample")),
   setSessionFrame: (sessionId: string, frameId: string, variantId: string, caption: string, useFirst: boolean) => wrap(call<void>("SetSessionFrame", sessionId, frameId, variantId, caption, useFirst)),
   retake: (slot: number) => wrap(call<void>("RetakePhoto", slot)),
   accept: (slots: number[]) => wrap(call<void>("AcceptSelectedPhotos", slots)),

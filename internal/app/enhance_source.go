@@ -185,6 +185,13 @@ func newSourceCache(max int) *sourceCache {
 	return &sourceCache{max: max, ll: list.New(), idx: map[contentKey]*list.Element{}}
 }
 
+func (c *sourceCache) clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.ll.Init()
+	c.idx = map[contentKey]*list.Element{}
+}
+
 func (c *sourceCache) get(k contentKey) (canonicalSource, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -215,6 +222,10 @@ func (c *sourceCache) put(k contentKey, src canonicalSource) {
 // edited rendition. The file is stat-ed on every call (cheap); it is read,
 // hashed and decoded only when its size or modification time changed.
 func (s *Service) loadCanonical(m sessions.Media) (canonicalSource, error) {
+	return s.loadCanonicalIn(s.previewSources, m)
+}
+
+func (s *Service) loadCanonicalIn(decoded *sourceCache, m sessions.Media) (canonicalSource, error) {
 	path, err := s.store.FilePath(m.ID, "edited")
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, sql.ErrNoRows) {
@@ -230,7 +241,7 @@ func (s *Service) loadCanonical(m sessions.Media) (canonicalSource, error) {
 		return canonicalSource{}, err
 	}
 	key := contentKey{path: path, size: info.Size(), mtime: info.ModTime().UnixNano()}
-	if src, ok := s.previewSources.get(key); ok {
+	if src, ok := decoded.get(key); ok {
 		return src, nil
 	}
 	data, err := os.ReadFile(path)
@@ -243,7 +254,7 @@ func (s *Service) loadCanonical(m sessions.Media) (canonicalSource, error) {
 	}
 	sum := contentSum(data)
 	src := canonicalSource{Identity: sum, Image: canonicalImage(img)}
-	s.previewSources.put(key, src)
+	decoded.put(key, src)
 	return src, nil
 }
 

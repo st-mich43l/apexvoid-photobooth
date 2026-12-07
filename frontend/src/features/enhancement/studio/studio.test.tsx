@@ -11,7 +11,7 @@ const h = vi.hoisted(() => {
     preload: vi.fn(),
     api: {
       renderStudioPreview: vi.fn(), analyzeStudioSource: vi.fn(), applyStudioLook: vi.fn(), enhancementPresets: vi.fn(),
-      resolveEnhancementSource: vi.fn(), listEnhancementSources: vi.fn(), skinEnhancementStatus: vi.fn(), recheckSkinEnhancement: vi.fn(),
+      resolveEnhancementSource: vi.fn(), listEnhancementSources: vi.fn(), skinEnhancementStatus: vi.fn(), recheckSkinEnhancement: vi.fn(), guestOptions: vi.fn(),
     },
   };
 });
@@ -68,6 +68,7 @@ beforeEach(() => {
   h.api.resolveEnhancementSource.mockImplementation(async (s: string) => ({ id: s === "latest" ? "M2" : s, kind: "photo" }));
   h.api.listEnhancementSources.mockResolvedValue([{ id: "sample", kind: "sample" }, { id: "M2", kind: "photo", capturedAt: "2026-12-01T10:00:00Z", width: 1920, height: 1280 }, { id: "M1", kind: "photo", capturedAt: "2026-11-30T10:00:00Z", width: 1920, height: 1280 }]);
   h.api.skinEnhancementStatus.mockResolvedValue({ state: "ready" });
+  h.api.guestOptions.mockResolvedValue({ mode: "operator_locked", looks: [], defaultLookId: "", sample: "" });
   h.api.renderStudioPreview.mockImplementation(async (r: Req) => rendered(r));
   h.api.analyzeStudioSource.mockResolvedValue({ source: "M2", sourceRevision: "rev-M2", faces: [{ x: 0.1, y: 0.2, w: 0.2, h: 0.3, confidence: 0.9 }], skinCoverage: 0.12, analysisMs: 30, cached: false });
 });
@@ -114,6 +115,17 @@ describe("source", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use the sample" }));
     await waitFor(() => expect(pictures()).toHaveLength(2));
     expect(screen.queryByText("That photo is not available any more.")).toBeNull();
+  });
+});
+
+describe("booth guest choice", () => {
+  it("says the look does not reach guests' photos only while they pick their own", async () => {
+    await open();
+    expect(screen.queryByText(/Guest choice is on/)).toBeNull();
+    cleanup();
+    h.api.guestOptions.mockResolvedValue({ mode: "guest_selection", looks: [], defaultLookId: "warm", sample: "" });
+    await open();
+    expect(await screen.findByText(/booth guests pick their own look/)).toBeTruthy();
   });
 });
 

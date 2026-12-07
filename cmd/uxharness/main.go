@@ -118,6 +118,7 @@ func main() {
 	seed := flag.Int("seed-sessions", 0, "create synthetic completed sessions for gallery screenshots")
 	photos := flag.String("photos", "", "import every .jpg in this folder as a captured photo (face tests with licensed pictures; keep their screenshots local)")
 	seedGallery := flag.Bool("seed-gallery", false, "create the Gallery session-detail scenarios (compositions, videos, print jobs)")
+	guest := flag.String("guest", "", "guest choice mode (guest_selection | guest_flexible) with a few sample looks")
 	flag.Parse()
 
 	dir, _ := os.MkdirTemp("", "uxharness")
@@ -127,6 +128,15 @@ func main() {
 	st.MediaDir, st.EnableMock, st.CountdownSeconds, st.Shots = filepath.Join(dir, "media"), !*noCamera && !*webcam, 3, *shots
 	if *printer {
 		st.PrinterName, st.PrintPaper = "Lab", "4x6 in"
+	}
+	if *guest != "" {
+		st.Enhancement.Guest = settings.GuestPolicy{Mode: *guest, AllowOriginal: true, ShowEnhancedThumbnails: true, DefaultLookID: "soft-glow",
+			Looks: []settings.GuestLook{
+				{ID: "soft-glow", Name: "Soft glow", PresetID: "seoul-soft", Intensity: 0.8, Beauty: "natural"},
+				{ID: "tokyo", PresetID: "tokyo-cool", Intensity: 0.9, Beauty: "off"},
+				{ID: "noir", Name: "Noir night", PresetID: "noir-glam", Intensity: 1, Beauty: "studio"},
+				{ID: "skin", PresetID: "original", Intensity: 1, Beauty: "soft"},
+			}}
 	}
 	if err := sm.Save(st); err != nil {
 		log.Fatal(err)

@@ -77,8 +77,12 @@ type Service struct {
 	visionAnalyzer *vision.RuntimeAnalyzer
 	visionErr      error
 	visionOverride vision.Analyzer // tests only: replaces the bundled runtime
+	previewSources *sourceCache    // decoded canonical photos for previews (bounded)
+	guest          guestState      // the pending composition of the guest on screen
+	guestCache     *cache.Cache    // thumbnails of the session on screen; emptied when it ends
+	guestSources   *sourceCache    // its decoded photos; emptied when it ends
+	thumbs         *thumbWorker    // prepares guest thumbnails in the background
 	studio         *studioState
-	previewSources *sourceCache // decoded canonical photos for previews (bounded)
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -127,6 +131,9 @@ func New(o Options) (*Service, error) {
 	started := false
 	defer func() {
 		if !started {
+			if s.thumbs != nil {
+				s.thumbs.close()
+			}
 			if s.httpd != nil {
 				s.httpd.Close()
 			}
@@ -168,6 +175,9 @@ func New(o Options) (*Service, error) {
 	s.visionCache = vision.NewAnalysisCache(64 << 20)
 	s.previewSources = newSourceCache(previewSourceEntries)
 	s.studio = &studioState{}
+	s.guestCache = cache.New(guestThumbCacheMB << 20)
+	s.guestSources = newSourceCache(guestSourceEntries)
+	s.thumbs = newThumbWorker(s.prepareThumb)
 	var warn []string
 	if s.presets, warn, err = presets.New(filepath.Join(s.db.Layout.Root, "enhancement")); err != nil {
 		return nil, fmt.Errorf("load enhancement styles: %w", err)
@@ -236,6 +246,22 @@ func New(o Options) (*Service, error) {
 				"preview_available", previewAvailable, "preview_size_bytes", previewSize)
 		},
 		OnChange: func(sn capture.Snapshot) {
+			// Nothing prepared for a guest outlives its session.
+			if s.guest.follow(sn.State == capture.Countdown || sn.State == capture.Capturing || sn.State == capture.Review || sn.State == capture.Saving) {
+				s.forgetSession()
+			}
+			switch sn.State {
+			case capture.Countdown, capture.Capturing, capture.Review:
+				s.thumbs.keep(sn.SessionID)
+				// A photo is listed in Taken only now, so this is where it can be prepared.
+				if n := len(sn.Taken); n > 0 && s.thumbs.fresh(sn.Taken[n-1].MediaID) {
+					s.thumbs.add(sn.SessionID, sn.Taken[n-1].MediaID)
+				}
+			case capture.Saving:
+				s.thumbs.keep("")
+			default:
+				s.thumbs.keep("")
+			}
 			if sn.State == capture.Error {
 				s.log.Warn("capture failed")
 			}
@@ -367,6 +393,8 @@ func (s *Service) Shutdown() error {
 	<-s.prnDone
 	<-s.restoreDone
 	s.eng.Shutdown()
+	s.thumbs.close()
+	s.guest.clear()
 	s.stopRecordingForShutdown()
 	if err := s.mgr.Shutdown(); err != nil {
 		errs = append(errs, err)

@@ -27,7 +27,7 @@ const compatibilityNote: Record<string, Parameters<typeof translate>[1]> = {
 };
 
 /** What a composed image's record says, as text: the style and intensity applied, or that the style was not applied. null = no enhancement. */
-export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefined, language?: string): { text: string; applied: boolean; detail?: string; note?: string } | null {
+export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefined, language?: string, forGuest = false): { text: string; applied: boolean; detail?: string; note?: string } | null {
   const [presets, setPresets] = useState<EnhancementPreset[]>([]);
   const rec = appliedRecord(media);
   useEffect(() => {
@@ -37,11 +37,11 @@ export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefi
   }, [rec?.applied, rec?.presetId]);
   if (!rec) return null;
   const key = compatibilityNote[rec.compatibility ?? ""];
-  const result = describe(rec, presets, language);
+  const result = describe(rec, presets, language, forGuest);
   return key ? { ...result, note: translate(language, key) } : result;
 }
 
-function describe(rec: AppliedRecord, presets: EnhancementPreset[], language?: string): { text: string; applied: boolean; detail?: string } {
+function describe(rec: AppliedRecord, presets: EnhancementPreset[], language: string | undefined, forGuest: boolean): { text: string; applied: boolean; detail?: string } {
   if (rec.noFacePhotos && rec.photos && rec.noFacePhotos === rec.photos) {
     return { text: translate(language, "beautyNoFace"), applied: false, detail: rec.beautyFallback ? formatTranslation(language, "enhResultFallbackDetail", { reason: rec.beautyFallback }) : undefined };
   }
@@ -56,12 +56,13 @@ function describe(rec: AppliedRecord, presets: EnhancementPreset[], language?: s
     return { text: translate(language, "enhResultFallback"), applied: false, detail: rec.fallback ? formatTranslation(language, "enhResultFallbackDetail", { reason: rec.fallback }) : undefined };
   }
   const p = presets.find((x) => x.id === rec.presetId);
-  const style = formatTranslation(language, "enhResultApplied", { name: p ? presetName(p, language) : rec.presetId ?? "", percent: Math.round(rec.intensity * 100) });
+  // a guest who picked a look is never shown the operator's adjustment values
+  const style = formatTranslation(language, forGuest ? "enhResultStyle" : "enhResultApplied", { name: p ? presetName(p, language) : rec.presetId ?? "", percent: Math.round(rec.intensity * 100) });
   return { text: rec.beautyApplied ? `${style} · ${formatTranslation(language, "beautyResultProfile", { profile: translate(language, `beauty${rec.beautyProfile?.[0]?.toUpperCase()}${rec.beautyProfile?.slice(1)}` as Parameters<typeof translate>[1]) })}` : style, applied: true };
 }
 
 /** The result screen: what was ACTUALLY applied to this composed image, from its persisted record. A fallback is reported as a fallback. */
-export function AppliedStyle({ mediaId, language }: { mediaId?: string; language?: string }) {
+export function AppliedStyle({ mediaId, language, forGuest }: { mediaId?: string; language?: string; forGuest?: boolean }) {
   const [media, setMedia] = useState<Pick<Media, "enhancement"> | null>(null);
   useEffect(() => {
     let live = true;
@@ -70,7 +71,7 @@ export function AppliedStyle({ mediaId, language }: { mediaId?: string; language
     safely(() => api.getMedia(mediaId)).then((m) => { if (live) setMedia(m); }).catch(() => { /* no record: nothing is claimed */ });
     return () => { live = false; };
   }, [mediaId]);
-  const r = useAppliedText(media, language);
+  const r = useAppliedText(media, language, forGuest);
   if (!r) return null; // enhancement was not part of this session
   return <p className={`enh-chip ${r.applied ? "on" : "warn"}`} role="status" title={r.detail}>{r.text}</p>;
 }

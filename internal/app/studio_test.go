@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -265,6 +266,8 @@ func TestStudioApplyWritesOnlyTheLookAndRefusesAStaleDraft(t *testing.T) {
 	next := lookWith(true, "tokyo-cool", 0.6, "soft")
 	st := s.settings.Get()
 	st.CountdownSeconds = 7 // an unrelated change made while the studio was open
+	st.Enhancement.Guest = guestPolicyFor(enhancement.GuestSelection).Guest
+	guest := st.Enhancement.Guest
 	if err := s.settings.Save(st); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +275,7 @@ func TestStudioApplyWritesOnlyTheLookAndRefusesAStaleDraft(t *testing.T) {
 	if err != nil || res.Conflict || !sameLook(res.Saved, next) || res.Settings == nil {
 		t.Fatalf("apply: %+v %v", res, err)
 	}
-	if got := s.settings.Get(); got.CountdownSeconds != 7 || !sameLook(lookOf(got.Enhancement), next) {
+	if got := s.settings.Get(); got.CountdownSeconds != 7 || !sameLook(lookOf(got.Enhancement), next) || !reflect.DeepEqual(got.Enhancement.Guest, guest) {
 		t.Fatalf("settings after apply: %+v", got.Enhancement)
 	}
 	// the look has moved on: the same base may not overwrite it

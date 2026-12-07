@@ -45,6 +45,10 @@ changed it meanwhile, nothing is written and the operator chooses between the
 saved settings and the draft. A failed save keeps the draft. A session already
 running keeps its own snapshot.
 
+With [guest choice](GUEST_ENHANCEMENT.md) on, booth guests pick one of the looks
+set in Settings, so the look applied here reaches only sessions shot from the
+Studio. The apply bar says so. Applying never changes the guest looks.
+
 ## Rendering
 
 `RenderStudioPreview` returns a description plus two cache keys; the images are
@@ -104,10 +108,10 @@ the processing version stayed `pe2.4`.
 
 Timings are in [ENHANCEMENT_BENCHMARKS.md](ENHANCEMENT_BENCHMARKS.md#enhancement-studio-pe-31).
 Checks still to do on the booth machine are in
-[HARDWARE_TESTS.md section J](HARDWARE_TESTS.md#j-pe-31-enhancement-studio-real-desktop-window).
+[HARDWARE_TESTS.md section K](HARDWARE_TESTS.md#k-pe-31-enhancement-studio-real-desktop-window).
 
 ## Not included
 
 Per-face adjustment, mask painting, new models or colour algorithms (PE-3.2),
-reshaping or whitening, a guest-facing selector (PE-4), a light theme (the
-application has none), and LUT import (still in Settings).
+reshaping or whitening, editing the guest looks (PE-4, in Settings), a light
+theme (the application has none), and LUT import (still in Settings).

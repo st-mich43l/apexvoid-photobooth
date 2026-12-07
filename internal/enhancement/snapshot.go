@@ -48,6 +48,8 @@ type Snapshot struct {
 	// Fallback says why the configured style was replaced by Original when the
 	// snapshot was taken (for example "preset_unavailable").
 	Fallback string `json:"fallback,omitempty"`
+	// Guest is present only for booth sessions where the guest chose a look (PE-4).
+	Guest *GuestSession `json:"guest,omitempty"`
 }
 
 // Disabled is the snapshot of a session without enhancement.

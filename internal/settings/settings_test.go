@@ -3,6 +3,7 @@ package settings
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -180,7 +181,7 @@ func TestEnhancementSettingsMigrateSafely(t *testing.T) {
 	if s.Language != "vi" || s.CountdownSeconds != 5 || s.OutputDPI != 600 || s.PrintCopies != 2 {
 		t.Fatalf("existing settings lost: %+v", s)
 	}
-	if s.Enhancement.Enabled || s.Enhancement.DefaultPresetID != "seoul-soft" || s.Enhancement.DefaultIntensity != 0.8 || s.Enhancement.AllowGuestSelection {
+	if s.Enhancement.Enabled || s.Enhancement.DefaultPresetID != "seoul-soft" || s.Enhancement.DefaultIntensity != 0.8 || s.Enhancement.Guest.Mode != "operator_locked" || !s.Enhancement.Guest.AllowOriginal || !s.Enhancement.Guest.ShowEnhancedThumbnails {
 		t.Fatalf("enhancement must default to off / seoul-soft / 0.8: %+v", s.Enhancement)
 	}
 	// unusable values are repaired, never a reason to set the whole file aside
@@ -203,12 +204,38 @@ func TestEnhancementSettingsMigrateSafely(t *testing.T) {
 	}
 	// and it round-trips
 	s = m.Get()
-	s.Enhancement = Enhancement{Enabled: true, DefaultPresetID: "noir-glam", DefaultIntensity: 0.55}
+	s.Enhancement.Enabled, s.Enhancement.DefaultPresetID, s.Enhancement.DefaultIntensity = true, "noir-glam", 0.55
+	s.Enhancement.Guest = GuestPolicy{Mode: "guest_flexible", DefaultLookID: "warm", AllowOriginal: false,
+		Looks: []GuestLook{{ID: "warm", Name: "Warm", PresetID: "seoul-soft", Intensity: 0.7, Beauty: "natural"}}}
 	if err := m.Save(s); err != nil {
 		t.Fatal(err)
 	}
 	m2, _ := Load(p)
-	if m2.Get().Enhancement != s.Enhancement {
+	if !reflect.DeepEqual(m2.Get().Enhancement, s.Enhancement) {
 		t.Fatalf("round trip: %+v", m2.Get().Enhancement)
+	}
+}
+
+// A guest policy is repaired, never a reason to lose the settings file, and a
+// file with the old, never-used allowGuestSelection flag still loads.
+func TestGuestPolicyNormalize(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "settings.json")
+	raw := `{"enhancement":{"allowGuestSelection":true,"guest":{"mode":"anything","defaultLookId":"gone","looks":[
+		{"id":"warm","name":"  Warm\u0000 day  ","presetId":"seoul-soft","intensity":4,"beauty":"extreme"},
+		{"id":"warm","presetId":"seoul-soft"},{"id":"original","presetId":"seoul-soft"},{"id":"../x","presetId":"seoul-soft"}]}},
+		"video":{"width":1280,"height":720,"fps":30,"maxSeconds":30}}`
+	if err := os.WriteFile(p, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := m.Get().Enhancement.Guest
+	if g.Mode != "operator_locked" || g.DefaultLookID != "" || !g.AllowOriginal || len(g.Looks) != 1 {
+		t.Fatalf("policy not repaired: %+v", g)
+	}
+	if l := g.Looks[0]; l.Name != "Warm day" || l.Intensity != 1 || l.Beauty != "off" {
+		t.Fatalf("look not repaired: %+v", l)
 	}
 }

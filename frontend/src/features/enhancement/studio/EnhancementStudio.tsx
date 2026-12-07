@@ -11,7 +11,7 @@ import { SaveBar } from "./SaveBar";
 import { SourcePicker } from "./SourcePicker";
 import { StyleControls, type Drag } from "./StyleControls";
 import { useEnhancementDraft } from "./useEnhancementDraft";
-import { useStudioAnalysis, useStudioRuntime } from "./useStudioData";
+import { useGuestChoice, useStudioAnalysis, useStudioRuntime } from "./useStudioData";
 import { useStudioPreview } from "./useStudioPreview";
 import { actualPixels, FIT, focusOn, zoomAt, type Size, type View } from "./view";
 import "./studio.css";
@@ -28,6 +28,7 @@ export function EnhancementStudio({ leave }: { leave?: LeaveGuard }) {
   const picker = usePreviewSource();
   const source = picker.resolving ? null : picker.source;
   const runtime = useStudioRuntime();
+  const guestChoice = useGuestChoice();
   const analysis = useStudioAnalysis(source);
 
   const [dragging, setDragging] = useState(false);
@@ -113,7 +114,7 @@ export function EnhancementStudio({ leave }: { leave?: LeaveGuard }) {
         <AnalysisInspector open={inspect} onOpen={setInspect} analysis={analysis} layers={layers} onLayers={setLayers} runtime={runtime.state} renderMs={shown?.preview.renderMs} />
         <p className="muted small">{t("esAppliesNote")}</p>
       </div>
-      <SaveBar draft={draft} onApply={() => { void draft.apply(); }} />
+      <SaveBar draft={draft} guestChoice={guestChoice} onApply={() => { void draft.apply(); }} />
       {pending && <Modal title={t("esLeaveTitle")} onClose={() => setPending(null)}>
         <div className="modal-body"><p>{t("esLeaveBody")}</p><ErrorNote error={draft.error} /></div>
         <footer>

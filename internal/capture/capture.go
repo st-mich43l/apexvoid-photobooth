@@ -59,6 +59,8 @@ type Config struct {
 	TemplateID  string
 	// Frame selection, carried to Options.BeginSession untouched (the engine does not interpret it).
 	FrameID, VariantID, Caption string
+	// LookID is the guest's chosen look, carried to BeginSession like the frame ("" = operator settings).
+	LookID string
 }
 
 // Shot is one accepted-or-reviewable photo.
