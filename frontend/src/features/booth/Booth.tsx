@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ExitDialog } from "./ExitDialog";
 import { FrameSelection } from "../frames/FrameSelection";
 import { enterFullscreen } from "../../shared/fullscreen";
-import { GuestHeader, GuestMessage, type Step } from "./guest/parts";
+import { GuestHeader, GuestMessage, PrimaryAction, SecondaryAction, type Step } from "./guest/parts";
+import { GuestVibeSelector } from "./guest/GuestVibeSelector";
+import { lookCardUrl } from "./guest/looks";
+import { api } from "../../shared/api";
 import { Welcome } from "./guest/Welcome";
 import { PlannedStyleChip } from "../enhancement/StyleChips";
 import { GuestLocale, type Language } from "../../shared/locale";
@@ -13,11 +16,11 @@ import { sessionGate, useGate } from "./sessionGate";
 import { ShootFlow } from "./ShootFlow";
 import { useApp } from "../../app/state";
 import { SimulatedRibbon } from "../../shared/ui";
-import type { FrameChoice } from "../../shared/types";
+import type { FrameChoice, GuestOptions } from "../../shared/types";
 import { useOrientation } from "../../shared/useOrientation";
 import { usePrepareMode } from "../studio/usePrepareMode";
 
-type Screen = "welcome" | "frames" | "photo";
+type Screen = "welcome" | "frames" | "vibe" | "photo";
 
 /** Idle limits. They only ever apply where nothing is at stake (see `safeToReset`). */
 export const IDLE_FRAMES_MS = 90_000;
@@ -35,7 +38,7 @@ export const IDLE_DONE_MS = 120_000;
  *  - Home is ignored while a photo is being taken or saved;
  *  - every way out goes through one coordinated reset (sessionGate), so repeated taps cannot overlap. */
 export function Booth({ onExited }: { onExited: () => void }) {
-  const { camera, shoot, readiness, settings } = useApp();
+  const { camera, shoot, readiness, settings, boot } = useApp();
   const gate = useGate();
   const [guestLanguage, setGuestLanguage] = useState<Language>(() => settings.guestLanguage === "vi" ? "vi" : "en");
   const orientation = useOrientation();
@@ -47,6 +50,9 @@ export function Booth({ onExited }: { onExited: () => void }) {
   // the frame is chosen first (no camera, no live view, no session yet). Booth Mode is photo-only; video recording is a separate flow (Studio)
   const [frame, setFrame] = useState<FrameChoice | null>(null);
   const [preparing, setPreparing] = useState(false);
+  // guest choice: what the operator offers, and this guest's pick ("" = operator locked)
+  const [options, setOptions] = useState<GuestOptions | null>(null);
+  const [lookId, setLookId] = useState("");
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaveError, setLeaveError] = useState("");
   const [leaving, setLeaving] = useState(false);
@@ -58,7 +64,22 @@ export function Booth({ onExited }: { onExited: () => void }) {
   const busy = useRef(false);     // one leave/finish at a time
   const starting = useRef(false); // one "choose frame → prepare camera" at a time
 
-  const goWelcome = useCallback(() => { setFrame(null); setScreen("welcome"); setGuestLanguage(settings.guestLanguage === "vi" ? "vi" : "en"); }, [settings.guestLanguage]);
+  // No answer means no choice: the booth then works as before.
+  const loadOptions = useCallback(async (): Promise<GuestOptions | null> => {
+    try {
+      const o = await api.guestOptions();
+      const offered = o && o.mode !== "operator_locked" && o.looks?.length ? o : null;
+      setOptions(offered);
+      return offered;
+    } catch { setOptions(null); return null; }
+  }, []);
+  // render the cards while the booth waits, so the choice appears at once
+  useEffect(() => {
+    if (screen !== "welcome") return;
+    void loadOptions().then((o) => o?.looks.forEach((l) => { const url = lookCardUrl(boot, l.id, o.sample); if (url) new Image().src = url; }));
+  }, [screen, settings, boot, loadOptions]);
+
+  const goWelcome = useCallback(() => { setFrame(null); setLookId(""); setScreen("welcome"); setGuestLanguage(settings.guestLanguage === "vi" ? "vi" : "en"); }, [settings.guestLanguage]);
 
   /** Waits until no photo is being taken or saved (a shutter in flight must reach disk), then resets once. */
   const closeSession = useCallback(async (): Promise<boolean> => {
@@ -96,13 +117,24 @@ export function Booth({ onExited }: { onExited: () => void }) {
     void sessionGate.reset().finally(() => { finishing.current = false; });
   }, [goWelcome]);
 
+  const startPhotos = async (c: FrameChoice, look: string) => {
+    await sessionGate.ready(); // never start on top of a reset that is still running
+    if (await prepare("photo")) { setFrame(c); setLookId(look); setScreen("photo"); }
+  };
   const confirmFrame = async (c: FrameChoice) => {
     if (starting.current) return;
     starting.current = true; setPreparing(true);
     try {
-      await sessionGate.ready(); // never start on top of a reset that is still running
-      if (await prepare("photo")) { setFrame(c); setScreen("photo"); }
+      const o = await loadOptions();
+      const kept = o?.looks.some((l) => l.id === lookId) ? lookId : o?.defaultLookId ?? "";
+      if (o && o.looks.length > 1) { setFrame(c); setLookId(kept); setScreen("vibe"); return; }
+      await startPhotos(c, o ? o.looks[0].id : "");
     } finally { starting.current = false; setPreparing(false); }
+  };
+  const confirmLook = async () => {
+    if (starting.current || !frame) return;
+    starting.current = true; setPreparing(true);
+    try { await startPhotos(frame, lookId); } finally { starting.current = false; setPreparing(false); }
   };
 
   const goFullscreen = useCallback(() => {
@@ -129,7 +161,7 @@ export function Booth({ onExited }: { onExited: () => void }) {
   useEffect(() => {
     window.clearTimeout(idle.current);
     if (asking || confirmLeave || leaving || preparing || camera.reconnecting) return;
-    if (screen === "frames") idle.current = window.setTimeout(goWelcome, IDLE_FRAMES_MS);
+    if (screen === "frames" || screen === "vibe") idle.current = window.setTimeout(goWelcome, IDLE_FRAMES_MS);
     else if (screen === "photo" && (st === "IDLE" || st === "PREVIEW" || st === "CANCELLED" || st === "ERROR")) idle.current = window.setTimeout(() => { void leave(); }, IDLE_FRAMES_MS);
     else if (screen === "photo" && st === "COMPLETED") idle.current = window.setTimeout(finish, IDLE_DONE_MS);
     return () => window.clearTimeout(idle.current);
@@ -150,7 +182,7 @@ export function Booth({ onExited }: { onExited: () => void }) {
   const guestText = translate(guestLanguage, readiness?.status === "reconnecting" ? "guestReconnecting" : "guestNotReady");
   const resetting = gate.phase === "resetting";
   // where the guest is in Frame → Shoot → Review → Done (informational only)
-  const step: Step = screen === "frames" ? 1 : st === "REVIEW" || st === "SAVING" ? 3 : st === "COMPLETED" ? 4 : 2;
+  const step: Step = screen === "frames" || screen === "vibe" ? 1 : st === "REVIEW" || st === "SAVING" ? 3 : st === "COMPLETED" ? 4 : 2;
 
   return (
     <GuestLocale language={guestLanguage} operatorLanguage={settings.language}><div className="booth-root" data-orientation={orientation} data-screen={screen} data-state={screen === "photo" ? st : undefined} onPointerDown={() => setTouch((n) => n + 1)}>
@@ -168,7 +200,7 @@ export function Booth({ onExited }: { onExited: () => void }) {
       {screen !== "welcome" && <GuestHeader step={step} language={guestLanguage} />}
       {screen === "welcome" && (
         <Welcome onLanguageChange={setGuestLanguage} language={guestLanguage} blocked={blocked} resetting={resetting} guestText={guestText} readiness={readiness} resetFailed={gate.phase === "failed"} resetError={gate.error}
-          modeError={modeError ? translate(guestLanguage, "cameraNotReady") : ""} onStart={() => setScreen("frames")} onRetryReset={() => { void sessionGate.reset(); }} styleChip={<PlannedStyleChip language={guestLanguage} />} />
+          modeError={modeError ? translate(guestLanguage, "cameraNotReady") : ""} onStart={() => setScreen("frames")} onRetryReset={() => { void sessionGate.reset(); }} styleChip={options ? undefined : <PlannedStyleChip language={guestLanguage} />} />
       )}
       {screen === "frames" && (
         <>
@@ -177,8 +209,19 @@ export function Booth({ onExited }: { onExited: () => void }) {
             onConfirm={confirmFrame} onBack={goWelcome} backLabel={translate(guestLanguage, "home")} />
         </>
       )}
+      {screen === "vibe" && frame && options && (
+        <div className="g-screen g-vibe-screen">
+          <div className="g-final-head"><h2>{translate(guestLanguage, "vibeTitle")}</h2><p>{translate(guestLanguage, "vibeHint")}</p></div>
+          {modeError && <GuestMessage kind="err">{translate(guestLanguage, "cameraNotReady")}</GuestMessage>}
+          <GuestVibeSelector looks={options.looks} selected={lookId} onSelect={setLookId} language={guestLanguage} disabled={preparing} cardUrl={(id) => lookCardUrl(boot, id, options.sample)} />
+          <div className="g-actions">
+            <SecondaryAction icon="back" disabled={preparing} onClick={() => setScreen("frames")}>{translate(guestLanguage, "back")}</SecondaryAction>
+            <PrimaryAction icon="arrow" disabled={preparing || !lookId} onClick={() => { void confirmLook(); }}>{translate(guestLanguage, preparing ? "pleaseWait" : "vibeStart")}</PrimaryAction>
+          </div>
+        </div>
+      )}
       {screen === "photo" && frame && (
-        <ShootFlow variant="booth" frame={frame} onChangeFrame={() => { void (async () => { if (busy.current) return; busy.current = true; try { if (await sessionGate.reset()) setScreen("frames"); } finally { busy.current = false; } })(); }}
+        <ShootFlow variant="booth" frame={frame} lookId={lookId || undefined} onChangeFrame={() => { void (async () => { if (busy.current) return; busy.current = true; try { if (await sessionGate.reset()) setScreen("frames"); } finally { busy.current = false; } })(); }}
           onDone={finish} />
       )}
       {screen === "photo" && (

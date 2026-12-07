@@ -4,6 +4,11 @@ import { api } from "../../shared/api";
 import { FrameSelection } from "../frames/FrameSelection";
 import { GuestShoot, PhotoSteps } from "./guest/GuestShoot";
 import { PhotoSelectGrid } from "./guest/PhotoSelectGrid";
+import { GuestFinalPreview } from "./guest/GuestFinalPreview";
+import { GuestVibeSelector } from "./guest/GuestVibeSelector";
+import { guestPhotoUrl, lookCardUrl, lookName } from "./guest/looks";
+import { PrimaryAction, SecondaryAction } from "./guest/parts";
+import { useGuestReview } from "./guest/useGuestReview";
 import { usePhotoSelection } from "./photoSelection";
 import { LeaveDialog } from "./LeaveDialog";
 import { ResultPrint } from "./ResultPrint";
@@ -36,9 +41,9 @@ function useAfter(flag: boolean, ms: number): boolean {
  *
  *  Leaving a session is never done here directly: everything goes through sessionGate, the one
  *  serialised, idempotent reset, and abandoning an unfinished session asks first. */
-export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone }:
-  { variant: "studio" | "booth"; frame: FrameChoice; onChangeFrame?: (current: FrameChoice) => void; onDone?: () => void }) {
-  const { shoot, camera, mediaUrl, frameUrl, toast, settings } = useApp();
+export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame, onDone }:
+  { variant: "studio" | "booth"; frame: FrameChoice; /** the booth guest's look; absent = the operator's settings */ lookId?: string; onChangeFrame?: (current: FrameChoice) => void; onDone?: () => void }) {
+  const { shoot, camera, mediaUrl, frameUrl, toast, settings, boot } = useApp();
   const language = useLocale(settings?.language);
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const [frame, setFrame] = useState(initialFrame);
@@ -56,6 +61,24 @@ export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone 
   useEffect(() => setMediaReady({}), [shoot.sessionId]);
   const previewsReady = shoot.taken.length > 0 && shoot.taken.every((shot) => mediaReady[shot.mediaId] === true);
   const imageStatus = (id: string, isReady: boolean) => setMediaReady((current) => current[id] === isReady ? current : { ...current, [id]: isReady });
+  const guest = useGuestReview(booth && !!lookId, shoot, boot);
+  const [pickingLook, setPickingLook] = useState("");
+  useEffect(() => setPickingLook(""), [shoot.sessionId, shoot.state]);
+  const confirming = useRef(false);
+  const confirmComposition = () => {
+    if (confirming.current || guest.preview.kind !== "ready" || !guest.view) return;
+    confirming.current = true;
+    const { preview } = guest.preview, sessionId = guest.view.sessionId;
+    void run(async () => {
+      try { await api.confirmComposition(sessionId, preview.revision, preview.key); }
+      catch (e) { guest.retry(); throw e; } // an out-of-date preview is made again, never saved
+    }).finally(() => { confirming.current = false; });
+  };
+  const changeLook = () => {
+    const next = pickingLook;
+    setPickingLook("");
+    if (next && next !== guest.view?.lookId) void run(() => guest.setLook(next));
+  };
   const submitChoice = () => selection.submit(async (slots) => {
     let ok = true;
     await run(async () => { try { await api.accept(slots); } catch (e) { ok = false; throw e; } });
@@ -141,19 +164,40 @@ export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone 
   );
 
   if (booth) {
+    const view = guest.view;
+    const look = view?.looks.find((l) => l.id === view.lookId);
+    const openLooks = view?.canChange ? () => setPickingLook(view.lookId) : undefined;
+    const approval = guest.approving && view ? (
+      <GuestFinalPreview state={guest.preview} language={language} busy={busy} onConfirm={confirmComposition} onBack={guest.close} onRetry={guest.retry}
+        onSkip={view.requirePreviews ? undefined : () => { const slots = guest.slots; void run(() => api.accept(slots)); }} onChangeLook={openLooks} />
+    ) : undefined;
+    const showLooks = !!view && view.thumbnails && view.processed;
     return (
       <div className="shoot booth g-screen">
         <GuestShoot language={language} s={s} camera={camera} frame={frame} countdownSeconds={settings?.countdownSeconds} plannedShots={Math.max(settings?.shots ?? 8, frame.photos)} busy={busy} error={!!error} onClearError={clear} slow={slow}
           mediaUrl={mediaUrl} frameUrl={frameUrl} resultId={resultId} finishing={finishing}
           print={resultId ? <ResultPrint mediaId={resultId} booth /> : null}
           styleNote={resultId ? <AppliedStyle mediaId={resultId} language={language} /> : null}
-          onStart={() => run(() => api.startShooting(frame.id, frame.variantId, frame.caption))}
+          onStart={() => run(() => lookId ? api.startGuestShooting(frame.id, frame.variantId, frame.caption, lookId) : api.startShooting(frame.id, frame.variantId, frame.caption))}
+          approval={approval}
+          lookUrl={showLooks ? (id) => guestPhotoUrl(boot, view.sessionId, id, view.revision) : undefined} lookFallback={!view?.requirePreviews}
+          lookControl={openLooks && look ? <SecondaryAction icon="swap" className="g-small g-look-btn" disabled={busy} onClick={openLooks}>{t("changeVibe")}<small>{lookName(look, language)}</small></SecondaryAction> : undefined}
           onChangeFrame={onChangeFrame ? () => onChangeFrame(frame) : undefined}
-          selection={selection} previewsReady={previewsReady} onImageStatus={imageStatus} mirrored={!!settings?.previewMirror} onContinue={() => { void submitChoice(); }} onCancel={() => setAbandon(true)}
+          selection={selection} previewsReady={previewsReady} onImageStatus={imageStatus} mirrored={!!settings?.previewMirror} onContinue={() => { if (view) guest.open(selection.slots); else void submitChoice(); }} onCancel={() => setAbandon(true)}
           onChangeDesign={() => setChanging(true)} onFinish={finish}
           onRetryPreview={() => { clear(); started.current = false; run(() => api.startPreview()); }}
           onRestartPreview={() => { clear(); run(async () => { await api.stopLiveView(); await api.startPreview(); }); }} onReset={() => { void sessionGate.reset(); }} />
         {dialogs}
+        {pickingLook && view && s.state === "REVIEW" && (
+          <div className="design-picker g-look-picker" role="dialog" aria-modal="true" aria-label={t("changeVibe")}>
+            <h2>{t("vibeTitle")}</h2>
+            <GuestVibeSelector looks={view.looks} selected={pickingLook} onSelect={setPickingLook} language={language} cardUrl={(id) => lookCardUrl(boot, id, view.sample, view.sessionId)} />
+            <div className="g-actions">
+              <SecondaryAction onClick={() => setPickingLook("")}>{t("keepVibe")}</SecondaryAction>
+              <PrimaryAction icon="check" disabled={busy} onClick={changeLook}>{t("useVibe")}</PrimaryAction>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

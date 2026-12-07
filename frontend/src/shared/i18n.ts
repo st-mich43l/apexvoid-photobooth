@@ -429,9 +429,51 @@ const enhancementVi: Record<keyof typeof enhancementEn, string> = {
   enhResultApplied: "Phong cách: {name} · {percent}%", enhResultFallback: "Ảnh nguyên bản: không áp dụng được phong cách", enhResultFallbackDetail: "Lý do: {reason}",
   sdStyle: "Phong cách",
 };
-export type TranslationKey = keyof typeof en | keyof typeof enMore | keyof typeof builderEn | keyof typeof galleryEn | keyof typeof enhancementEn;
-export const translationDomains = [en, enMore, builderEn, galleryEn, enhancementEn] as const;
-export const enAll: Record<TranslationKey, string> = { ...en, ...enMore, ...builderEn, ...galleryEn, ...enhancementEn };
+const guestEn = {
+  vibeTitle: "Choose your vibe", vibeHint: "This is how your photos will look. Tap one.", vibeOriginal: "Original", vibeOriginalHint: "As the camera sees it",
+  vibeSkin: "Skin: {profile}", vibeColorOnly: "Colour only today", vibeSelected: "Selected", vibeStart: "Continue", vibeLoading: "Loading looks…",
+  changeVibe: "Change vibe", keepVibe: "Keep this one", useVibe: "Use this vibe", currentVibe: "Vibe: {name}",
+  noLookPreview: "Shown without the vibe",
+  finalTitle: "Your picture", finalHint: "This is exactly what will be saved and printed.", finalMaking: "Making your picture…", finalFailed: "We couldn’t make the preview.",
+  finalConfirm: "Looks good", finalBack: "Choose photos", finalSkip: "Finish without preview", finalAlt: "Preview of your finished picture",
+  finalColorOnly: "Skin smoothing isn’t available right now, so this picture has the colour only.",
+  finalNoFace: "No face was found for skin smoothing, so it was not applied.",
+  finalUnprocessed: "The vibe could not be applied. These are your photos as taken.",
+  lookChangeFailed: "The vibe could not be changed. Please try again.",
+  guestPolicyTitle: "Guest choice in Booth", guestPolicyIntro: "Let booth guests pick the look of their photos. In booth sessions the guest’s look replaces the settings above.",
+  guestMode: "Guest choice", guestModeLocked: "Off — use my settings", guestModeSelection: "Choose before shooting", guestModeFlexible: "Choose before shooting, may change before confirming",
+  guestAllowOriginal: "Offer “Original” (no processing)", guestThumbnails: "Show the vibe on the photo choices", guestRequirePreviews: "A photo that cannot be previewed must be retried",
+  guestRequirePreviewsHint: "Off: the guest sees it without the vibe, marked as such, and can continue.",
+  guestLooks: "Looks guests can pick", guestNoLooks: "Add at least one look. Until then the booth uses your settings.", guestAddLook: "Add look", guestRemoveLook: "Remove look {name}",
+  guestLookName: "Name (optional)", guestLookStyle: "Colour style", guestLookSkin: "Skin", guestLookNumber: "Look {number}", guestDefaultLook: "Preselected look", guestDefaultFirst: "First in the list",
+  guestSample: "Picture on the look cards", guestSampleIllustration: "Built-in drawing. It has no face, so skin settings do not show.", guestSamplePortrait: "Your portrait",
+  guestSampleImport: "Use a portrait…", guestSampleRemove: "Back to the drawing", guestSampleConsent: "Use a portrait of someone who agreed to be shown to guests. Never a customer’s photo without their permission.",
+  guestSkinUnavailable: "Skin enhancement is unavailable on this computer: skin-only looks are hidden and combined looks use colour only.",
+};
+const guestVi: Record<keyof typeof guestEn, string> = {
+  vibeTitle: "Chọn phong cách ảnh", vibeHint: "Ảnh của bạn sẽ trông như thế này. Chạm để chọn.", vibeOriginal: "Nguyên bản", vibeOriginalHint: "Đúng như máy ảnh ghi lại",
+  vibeSkin: "Da: {profile}", vibeColorOnly: "Hôm nay chỉ chỉnh màu", vibeSelected: "Đã chọn", vibeStart: "Tiếp tục", vibeLoading: "Đang tải phong cách…",
+  changeVibe: "Đổi phong cách", keepVibe: "Giữ phong cách này", useVibe: "Dùng phong cách này", currentVibe: "Phong cách: {name}",
+  noLookPreview: "Hiển thị chưa có phong cách",
+  finalTitle: "Ảnh của bạn", finalHint: "Ảnh sẽ được lưu và in đúng như thế này.", finalMaking: "Đang tạo ảnh của bạn…", finalFailed: "Không tạo được ảnh xem trước.",
+  finalConfirm: "Đẹp rồi", finalBack: "Chọn lại ảnh", finalSkip: "Hoàn tất không xem trước", finalAlt: "Xem trước ảnh hoàn chỉnh",
+  finalColorOnly: "Hiện chưa làm mịn da được, nên ảnh này chỉ chỉnh màu.",
+  finalNoFace: "Không tìm thấy khuôn mặt để làm mịn da nên chưa áp dụng.",
+  finalUnprocessed: "Không áp dụng được phong cách. Đây là ảnh đúng như đã chụp.",
+  lookChangeFailed: "Không đổi được phong cách. Vui lòng thử lại.",
+  guestPolicyTitle: "Khách tự chọn trong Buồng chụp", guestPolicyIntro: "Cho khách chọn phong cách ảnh. Trong phiên chụp ở buồng, lựa chọn của khách thay cho cài đặt phía trên.",
+  guestMode: "Khách tự chọn", guestModeLocked: "Tắt — dùng cài đặt của tôi", guestModeSelection: "Chọn trước khi chụp", guestModeFlexible: "Chọn trước khi chụp, được đổi trước khi xác nhận",
+  guestAllowOriginal: "Cho chọn “Nguyên bản” (không xử lý)", guestThumbnails: "Hiện phong cách trên các ảnh để chọn", guestRequirePreviews: "Ảnh không xem trước được thì phải thử lại",
+  guestRequirePreviewsHint: "Tắt: khách thấy ảnh chưa có phong cách, có ghi chú, và vẫn tiếp tục được.",
+  guestLooks: "Các phong cách khách được chọn", guestNoLooks: "Hãy thêm ít nhất một phong cách. Khi chưa có, buồng chụp dùng cài đặt của bạn.", guestAddLook: "Thêm phong cách", guestRemoveLook: "Xóa phong cách {name}",
+  guestLookName: "Tên (không bắt buộc)", guestLookStyle: "Phong cách màu", guestLookSkin: "Da", guestLookNumber: "Phong cách {number}", guestDefaultLook: "Phong cách chọn sẵn", guestDefaultFirst: "Đầu danh sách",
+  guestSample: "Ảnh trên thẻ phong cách", guestSampleIllustration: "Hình vẽ có sẵn. Hình không có khuôn mặt nên không thấy được chỉnh da.", guestSamplePortrait: "Ảnh chân dung của bạn",
+  guestSampleImport: "Dùng ảnh chân dung…", guestSampleRemove: "Dùng lại hình vẽ", guestSampleConsent: "Chỉ dùng ảnh của người đã đồng ý cho khách xem. Không dùng ảnh khách hàng khi chưa được phép.",
+  guestSkinUnavailable: "Máy này chưa chỉnh da được: phong cách chỉ chỉnh da bị ẩn, phong cách kết hợp chỉ chỉnh màu.",
+};
+export type TranslationKey = keyof typeof guestEn | keyof typeof en | keyof typeof enMore | keyof typeof builderEn | keyof typeof galleryEn | keyof typeof enhancementEn;
+export const translationDomains = [en, enMore, builderEn, galleryEn, enhancementEn, guestEn] as const;
+export const enAll: Record<TranslationKey, string> = { ...en, ...enMore, ...builderEn, ...galleryEn, ...enhancementEn, ...guestEn };
 const viMore: Record<keyof typeof enMore, string> = {
   studioOperator: "Studio · người vận hành", openBooth: "Mở chế độ buồng chụp", photoSession: "Phiên chụp ảnh", recordVideo: "Quay video",
   libraryTotals: "Tổng quan thư viện", demoSimulated: "Mô phỏng", notConnected: "Chưa kết nối", readyForGuests: "Sẵn sàng đón khách",
@@ -751,6 +793,7 @@ export const vi: Record<TranslationKey, string> = {
   ...builderVi,
   ...galleryVi,
   ...enhancementVi,
+  ...guestVi,
 };
 export function translate(language: string | undefined, key: TranslationKey): string {
   return (language === "vi" ? vi[key] : undefined) ?? enAll[key];

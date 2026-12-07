@@ -58,7 +58,16 @@ export interface BeautySettings { enabled: boolean; profile: "off" | "natural" |
 /** A fixed preview source: "sample" or one photo's media ID (never "latest"). */
 export interface EnhancementSource { id: string; kind: "sample" | "photo"; sessionId?: string; capturedAt?: string; width?: number; height?: number }
 export interface VisionStatus { state: "disabled" | "initializing" | "ready" | "unavailable" | "error"; version?: string; message?: string }
-export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; allowGuestSelection: boolean; beauty: BeautySettings }
+export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; beauty: BeautySettings; guest: GuestPolicy }
+
+export type GuestMode = "operator_locked" | "guest_selection" | "guest_flexible";
+export interface GuestLookSetting { id: string; name: string; presetId: string; intensity: number; beauty: "off" | "natural" | "soft" | "studio" }
+/** What the operator lets booth guests choose. */
+export interface GuestPolicy { mode: GuestMode; looks: GuestLookSetting[]; defaultLookId: string; allowOriginal: boolean; showEnhancedThumbnails: boolean; requirePreviews: boolean }
+export interface GuestLook { id: string; name: string; presetId: string; beauty: string; limited: boolean; styleName?: string; styleNameKey?: string }
+export interface GuestOptions { mode: GuestMode; looks: GuestLook[]; defaultLookId: string; sample: string }
+export interface GuestSessionLook { sessionId: string; mode: GuestMode; lookId: string; revision: number; looks: GuestLook[]; canChange: boolean; processed: boolean; thumbnails: boolean; requirePreviews: boolean; sample: string }
+export interface CompositionPreview { key: string; revision: number; lookId: string; width: number; height: number; status: "applied" | "color_only" | "no_face" | "original" | "unprocessed" }
 /** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */
 export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<EnhancementSettings> };
 export interface EnhancementPreset {
