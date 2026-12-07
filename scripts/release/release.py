@@ -194,6 +194,9 @@ def assemble(exe: Path, notices: Path, out: Path, version: str, commit: str, var
     embedded = notices.read_text(encoding="utf-8")
     if "GNU LESSER GENERAL PUBLIC LICENSE" not in embedded or "SIL OPEN FONT LICENSE" not in embedded:
         raise ReleaseError("the executable's notices are incomplete (LGPL or OFL text missing)")
+    dependencies = root / "release/DEPENDENCY-NOTICES.txt"
+    if not dependencies.is_file():
+        raise ReleaseError("release/DEPENDENCY-NOTICES.txt is missing (scripts/release/dependency_notices.py)")
     if out.exists() and any(out.iterdir()):
         raise ReleaseError(f"{out} is not empty")
     files = out / "files"
@@ -216,6 +219,10 @@ def assemble(exe: Path, notices: Path, out: Path, version: str, commit: str, var
         + "=" * 78
         + "\n\n"
         + embedded.rstrip()
+        + "\n\n"
+        + "=" * 78
+        + "\n"
+        + dependencies.read_text(encoding="utf-8").rstrip()
         + "\n",
         encoding="utf-8",
     )
