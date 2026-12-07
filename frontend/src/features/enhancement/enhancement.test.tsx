@@ -20,7 +20,7 @@ const presets: EnhancementPreset[] = [
   builtin("original", "enhPresetOriginal", 1), builtin("seoul-soft", "enhPresetSeoulSoft"), builtin("noir-glam", "enhPresetNoirGlam", 1),
   { id: "lut-abc", version: 1, name: "My Film", category: "custom", builtin: false, defaultIntensity: 1, colorProfile: "srgb", lut: { sha256: "a".repeat(64), amount: 1 } },
 ];
-const settings = (e?: Partial<Settings["enhancement"]>): Settings => ({ language: "en", enhancement: e ? { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false, ...e } : undefined } as unknown as Settings);
+const settings = (e?: Partial<Settings["enhancement"]>): Settings => ({ language: "en", enhancement: e ? { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, ...e } : undefined } as unknown as Settings);
 
 beforeEach(() => {
   h.S = { settings: settings({ enabled: true }), setSettings: vi.fn(), toast: vi.fn(), boot: { mediaBase: "http://127.0.0.1:9", mediaToken: "tok" } };
@@ -34,7 +34,7 @@ afterEach(cleanup);
 
 describe("enhancement helpers", () => {
   it("fills missing settings and resolves the active style against the list", () => {
-    expect(enhancementOf(null)).toEqual({ enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, allowGuestSelection: false, beauty: { enabled: false, profile: "off", protectSkinColors: false, smoothing: 0, toneBalance: 0, illumination: 0, texturePreservation: 0, rednessCorrection: 0 } });
+    expect(enhancementOf(null)).toEqual({ enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, beauty: { enabled: false, profile: "off", protectSkinColors: false, smoothing: 0, toneBalance: 0, illumination: 0, texturePreservation: 0, rednessCorrection: 0 }, guest: { mode: "operator_locked", looks: [], defaultLookId: "", allowOriginal: true, showEnhancedThumbnails: true, requirePreviews: false } });
     expect(activeStyle(settings({ enabled: true }), presets, true)).toMatchObject({ enabled: true, unavailable: false, grading: true, percent: 80 });
     expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), presets, true)).toMatchObject({ unavailable: true, grading: false });
     expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), [], false).unavailable).toBe(false); // an unloaded list never claims a style is gone
@@ -237,6 +237,12 @@ describe("Booth style chips", () => {
     h.api.getMedia.mockResolvedValue({ id: "M1", enhancement: '{"applied":true,"presetId":"noir-glam","presetVersion":1,"intensity":1}' });
     render(<AppliedStyle mediaId="M1" language="en" />);
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Style: Noir Glam · 100%"));
+  });
+
+  it("result screen: a guest who chose a look sees the style without the operator's intensity", async () => {
+    h.api.getMedia.mockResolvedValue({ id: "M1", enhancement: '{"applied":true,"presetId":"noir-glam","presetVersion":1,"intensity":0.9}' });
+    render(<AppliedStyle mediaId="M1" language="en" forGuest />);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Style: Noir Glam"));
   });
 
   it("result screen: a fallback is reported as a fallback, never as the requested style", async () => {

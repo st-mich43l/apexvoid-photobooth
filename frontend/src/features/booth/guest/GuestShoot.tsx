@@ -35,6 +35,10 @@ export interface GuestShootProps {
   onRestartPreview: () => void;
   /** Optional note on the result screen (the style actually applied to this image). */
   styleNote?: ReactNode;
+  /** Guest choice (PE-4). All absent for operator-locked sessions, which look exactly as before. */
+  lookUrl?: (mediaId: string) => string; lookFallback?: boolean; lookControl?: ReactNode;
+  /** The final composition awaiting approval; replaces the photo choice while shown. */
+  approval?: ReactNode;
 }
 
 /** The frame the guest chose: a thumbnail with its name and photo count. */
@@ -122,7 +126,9 @@ export function GuestShoot(p: GuestShootProps) {
         <div className="g-center"><p>{t("cameraStartError")}</p><PrimaryAction onClick={p.onRetryPreview}>{t("tryAgain")}</PrimaryAction></div>
       )}
 
-      {s.state === "REVIEW" && (
+      {s.state === "REVIEW" && p.approval}
+
+      {s.state === "REVIEW" && !p.approval && (
         <>
           <div className="g-review g-pick-screen">
             {s.warning && <GuestMessage kind="warn">{t(warningKey)}</GuestMessage>}
@@ -141,9 +147,10 @@ export function GuestShoot(p: GuestShootProps) {
                   <figcaption><b>{frameDisplayName(frame, p.language)}</b><small>{photoCount(p.language, frame.photos)}</small></figcaption>
                 </figure>
                 <SecondaryAction icon="swap" className="g-small" disabled={p.busy} onClick={p.onChangeDesign}>{t("changeDesign")}</SecondaryAction>
+                {p.lookControl}
               </div>
             </div>
-            <PhotoSelectGrid candidates={ordered} selection={sel} mediaUrl={p.mediaUrl} language={p.language} disabled={p.busy || sel.submitting || camera.reconnecting} onImageStatus={p.onImageStatus} />
+            <PhotoSelectGrid candidates={ordered} selection={sel} mediaUrl={p.mediaUrl} language={p.language} disabled={p.busy || sel.submitting || camera.reconnecting} onImageStatus={p.onImageStatus} lookUrl={p.lookUrl} lookFallback={p.lookFallback} />
             {!(p.previewsReady ?? true) && <p className="g-media-hint" role="status">{t("preparingPhotos")}</p>}
           </div>
           <div className="g-actions">

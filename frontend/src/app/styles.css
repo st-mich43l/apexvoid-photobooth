@@ -669,3 +669,14 @@ label.inline { display: flex; align-items: center; gap: 10px; cursor: pointer; f
 .enh-chip.on { border-color: #3d2f78; background: #231a45; color: var(--purple); }
 .enh-chip.warn { border-color: #6b5320; background: #3a2d10; color: var(--warn); }
 .g-welcome .enh-chip, .g-result .enh-chip { margin-top: 12px; font-size: clamp(13px, 1.8vmin, 20px); }
+
+/* Guest choice policy (PE-4) */
+.guest-policy { margin-top: 16px; min-width: 0; }
+.guest-looks { display: grid; gap: 10px; justify-items: start; }
+.guest-look-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 10px; align-items: end; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.guest-look-row input, .guest-look-row select { min-width: 0; width: 100%; }
+.guest-look-row > button { min-width: 44px; min-height: 44px; padding: 0; }
+@media (max-width: 900px) {
+  .guest-look-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guest-look-row > button { grid-column: 1 / -1; justify-self: end; width: 44px; }
+}

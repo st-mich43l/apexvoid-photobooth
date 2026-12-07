@@ -6,7 +6,8 @@ import { ErrorNote, useAction } from "../../shared/ui";
 import { StateBlock } from "../studio/operator/parts";
 import type { EnhancementSettings } from "../../shared/types";
 import { BeforeAfter } from "../enhancement/PreviewImage";
-import { beautyIsCustomized, beautyProfiles, enhancementDefaults, presetDescription, presetName, useEnhancementPresets, usePreviewSource, useVisionStatus, type BeautyProfileId } from "../enhancement/presets";
+import { GuestPolicyEditor } from "./GuestPolicyEditor";
+import { beautyIsCustomized, beautyProfiles, enhancementDefaults, guestPolicyDefaults, presetDescription, presetName, useEnhancementPresets, usePreviewSource, useVisionStatus, type BeautyProfileId } from "../enhancement/presets";
 
 async function fileToBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -122,6 +123,7 @@ export function EnhancementSection({ value, onChange }: { value?: EnhancementSet
         }} />
       </div>
       <p className="muted small">{t("enhImportHint")}</p>
+      <GuestPolicyEditor value={{ ...guestPolicyDefaults, ...v.guest }} onChange={(guest) => set({ guest })} presets={presets} language={language} skinReady={usable || vision.state === "loading"} fileToBase64={fileToBase64} />
     </section>
   );
 }

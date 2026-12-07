@@ -267,8 +267,12 @@ func (s *Service) freezeFrame(sessionID, frameID, variantID, caption string) (te
 // beginSession is the capture engine hook: freeze the chosen frame and the
 // enhancement style before any shot.
 func (s *Service) beginSession(sessionID string, cfg capture.Config) error {
+	s.guest.begin(cfg.LookID != "")
 	if _, err := s.freezeFrame(sessionID, cfg.FrameID, cfg.VariantID, cfg.Caption); err != nil {
 		return newUserErr("Could not prepare the frame: "+err.Error(), "Choose the frame again.")
+	}
+	if cfg.LookID != "" {
+		return s.snapshotGuestEnhancement(sessionID, cfg.LookID)
 	}
 	s.snapshotEnhancement(sessionID)
 	return nil
@@ -306,7 +310,7 @@ func (s *Service) sessionFrame(sessionID string) (templates.Template, fs.FS, tem
 // photoImages loads the session's active photos in slot order (edited version when present).
 // each, when set, transforms every photo right after it is decoded, so only one
 // full-resolution decode is alive at a time.
-func (s *Service) photoImages(sessionID string, each func(id, sha, contentSHA string, img image.Image) (image.Image, error)) ([]image.Image, error) {
+func (s *Service) photoImages(sessionID string, each photoTransform) ([]image.Image, error) {
 	ms, err := s.store.ListMedia(sessionID, 100, 0)
 	if err != nil {
 		return nil, err
@@ -318,6 +322,14 @@ func (s *Service) photoImages(sessionID string, each func(id, sha, contentSHA st
 		}
 	}
 	sort.Slice(photos, func(i, j int) bool { return photos[i].slot < photos[j].slot })
+	return s.decodePhotos(photos, each)
+}
+
+// photoTransform processes one decoded photo.
+type photoTransform func(id, sha, contentSHA string, img image.Image) (image.Image, error)
+
+// decodePhotos loads the given photos in the given order.
+func (s *Service) decodePhotos(photos []sessionsPhoto, each photoTransform) ([]image.Image, error) {
 	imgs := make([]image.Image, 0, len(photos))
 	for _, p := range photos {
 		path, err := s.store.FilePath(p.id, "edited")
@@ -356,6 +368,9 @@ func (s *Service) finalizeStrip(sessionID string) (string, error) {
 	t, assets, rc, ref, err := s.sessionFrame(sessionID)
 	if err != nil {
 		return "", err
+	}
+	if d := s.guest.approved(sessionID); d != nil {
+		return s.commitApproved(d, t.ID, ref)
 	}
 	imgs, applied, err := s.sessionPhotos(sessionID, t)
 	if err != nil {

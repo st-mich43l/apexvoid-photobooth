@@ -9,7 +9,8 @@ and remaining proof requirements.
 
 PE-1 adds a photographic colour-grading engine. It grades the photos a guest selected before they are placed into
 the frame. Phase 1 covers colour and tone only. It contains **no** skin smoothing, face detection, reshaping,
-whitening, real-time camera filters, video enhancement or guest-facing style picker. See
+whitening, real-time camera filters or video enhancement. (Booth guests can choose a look since PE-4; see
+[GUEST_ENHANCEMENT.md](GUEST_ENHANCEMENT.md).) See
 [Future work](#future-work-pe-2-and-later).
 
 Enhancement is **off by default**. Existing installations and every session made before PE-1 render exactly as
@@ -289,7 +290,7 @@ Structured log lines (no image content, no biometric data):
     "enabled": false,
     "defaultPresetId": "seoul-soft",
     "defaultIntensity": 0.8,
-    "allowGuestSelection": false
+    "guest": { "mode": "operator_locked", "looks": [], "allowOriginal": true, "showEnhancedThumbnails": true }
   }
 }
 ```
@@ -297,7 +298,8 @@ Structured log lines (no image content, no biometric data):
 - A missing object or missing fields load as the defaults above.
 - Odd values are repaired rather than rejected: an invalid ID falls back to `seoul-soft`, and intensity is clamped to
   0..1. This matters because an invalid setting would otherwise make the whole settings file be set aside.
-- `allowGuestSelection` is reserved for a later phase and has no effect in PE-1.
+- `guest` is the booth guest-choice policy (PE-4), described in [GUEST_ENHANCEMENT.md](GUEST_ENHANCEMENT.md). It
+  replaces the never-used `allowGuestSelection` field, which is ignored if present.
 
 **Operator controls** (all save immediately through the existing `PatchSettings` path):
 
@@ -324,7 +326,9 @@ revert an earlier one; `enhancement` is the only object merged this way, so othe
   composed image's persisted `media.enhancement` record, not from the current settings: "Style: Noir Glam · 100%" when
   it was applied, or "Original photos: the style could not be applied" (reason in the tooltip) after a fallback. An
   image with no record shows nothing.
-- The guest capture and selection workflow is unchanged, and there is no guest style picker.
+- With guest choice off (the default) the guest capture and selection workflow is unchanged. With it on, guests pick a
+  look and approve the composition, and their result screen names the style without its intensity; see
+  [GUEST_ENHANCEMENT.md](GUEST_ENHANCEMENT.md).
 
 **Errors are visible.** A failed style list or preview shows a message with *Try again*; a failed save shows the
 error. Nothing is swallowed into an empty list.
@@ -381,7 +385,5 @@ production-supported enhancement path until those gates pass.
 
 - **PE-3.1 Enhancement Studio**: designed in [PE3_1_ENHANCEMENT_STUDIO.md](PE3_1_ENHANCEMENT_STUDIO.md),
   not implemented.
-- **Guest style selection** (`allowGuestSelection`) would set the snapshot from the guest's choice at session start;
-  the preview route already serves before/after images.
 - `Engine.Process` is the single entry point, so GPU or tetrahedral implementations can be added behind it without
   changing callers.
