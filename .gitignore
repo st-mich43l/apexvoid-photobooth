@@ -24,3 +24,6 @@ frontend/dist-harness
 internal/camera/edsdk/embedded/
 
 __pycache__/
+
+# downloaded FFmpeg archive (scripts/release/fetch_ffmpeg.py)
+.ffmpeg-cache/

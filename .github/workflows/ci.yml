@@ -64,18 +64,13 @@ jobs:
       - run: npm run build
 
   # Test a Windows build with LGPL FFmpeg built in (unpacked at first use and run as
-  # a separate process; see docs/THIRD-PARTY.md). FFmpeg is pinned by release tag + SHA-256 and never committed.
+  # a separate process; see docs/THIRD-PARTY.md). FFmpeg is pinned in scripts/release/ffmpeg.json (versioned URL + SHA-256) and never committed.
   windows:
     name: Windows x64 build and self-tests
     runs-on: windows-latest
     needs: [go, frontend]
     outputs:
       release_sha256: ${{ steps.candidate.outputs.sha256 }}
-    env:
-      # Pin a month-end BtbN build: daily autobuild releases are deleted after about two weeks.
-      FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip
-      FFMPEG_SHA256: a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc
-      FFMPEG_DIR: ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -108,21 +103,15 @@ jobs:
           path: internal/enhancement/vision/assets/
           if-no-files-found: error
           retention-days: 1
+      - name: Keep the pinned FFmpeg archive between runs
+        uses: actions/cache@v4
+        with:
+          path: .ffmpeg-cache
+          key: ffmpeg-${{ hashFiles('scripts/release/ffmpeg.json') }}
+          enableCrossOsArchive: true
       - name: Fetch the pinned FFmpeg, verify its SHA-256 and prepare it for embedding
-        shell: pwsh
-        run: |
-          Invoke-WebRequest $env:FFMPEG_URL -OutFile ffmpeg.zip
-          $h = (Get-FileHash ffmpeg.zip -Algorithm SHA256).Hash.ToLower()
-          if ($h -ne $env:FFMPEG_SHA256) { throw "FFmpeg download hash mismatch: $h" }
-          Expand-Archive ffmpeg.zip ffx
-          $src = Join-Path "ffx\$env:FFMPEG_DIR" 'bin\ffmpeg.exe'
-          New-Item internal\video\embedded -ItemType Directory | Out-Null
-          $in = [System.IO.File]::OpenRead($src)
-          $out = [System.IO.File]::Create("internal\video\embedded\ffmpeg.exe.gz")
-          $gz = New-Object System.IO.Compression.GZipStream($out, [System.IO.Compression.CompressionLevel]::SmallestSize)
-          $in.CopyTo($gz); $gz.Close(); $out.Close(); $in.Close()
-          Copy-Item "ffx\$env:FFMPEG_DIR\LICENSE.txt" internal\video\embedded\FFMPEG-LICENSE.txt
-          Get-Item internal\video\embedded\* | Select-Object Name, Length
+        shell: bash
+        run: python scripts/release/fetch_ffmpeg.py
       - name: Go tests on Windows (portable packages)
         shell: bash
         run: go test -count=1 ./internal/... ./cmd/photobooth
@@ -280,6 +269,15 @@ jobs:
           Copy-Item $out dist\ci-evidence\ci-print-output.$ext
           Copy-Item print-real.json dist\ci-evidence\print-selftest-report.json
           Copy-Item selftest.json dist\ci-evidence\selftest-report.json -ErrorAction SilentlyContinue
+      # For testing a branch before it is merged. Not a release; no Canon SDK (pull requests never get the vault password).
+      - name: Keep the validated executable for testing (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApexVoidPhotobooth-test-windows-x64-no-canon
+          path: dist/ApexVoidPhotobooth.exe
+          if-no-files-found: error
+          retention-days: 14
       # The executable every check above validated, kept unchanged for the publish job (no rebuild).
       - name: Record the release candidate checksum (master only)
         id: candidate
@@ -340,23 +338,14 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      - name: Keep the pinned FFmpeg archive between runs
+        uses: actions/cache@v4
+        with:
+          path: .ffmpeg-cache
+          key: ffmpeg-${{ hashFiles('scripts/release/ffmpeg.json') }}
+          enableCrossOsArchive: true
       - name: Prepare pinned FFmpeg
-        env:
-          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip
-          FFMPEG_SHA256: a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc
-        run: |
-          curl --fail --location --retry 3 "$FFMPEG_URL" --output "$RUNNER_TEMP/ffmpeg.zip"
-          echo "$FFMPEG_SHA256  $RUNNER_TEMP/ffmpeg.zip" | sha256sum -c -
-          mkdir -p internal/video/embedded
-          python - <<'PY'
-          import gzip, os, shutil, zipfile
-          prefix = 'ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1/'
-          with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'], 'ffmpeg.zip')) as z:
-              with z.open(prefix + 'bin/ffmpeg.exe') as src, gzip.open('internal/video/embedded/ffmpeg.exe.gz', 'wb', compresslevel=9) as dst:
-                  shutil.copyfileobj(src, dst)
-              with z.open(prefix + 'LICENSE.txt') as src, open('internal/video/embedded/FFMPEG-LICENSE.txt', 'wb') as dst:
-                  shutil.copyfileobj(src, dst)
-          PY
+        run: python scripts/release/fetch_ffmpeg.py
       - name: Generate Windows resources
         working-directory: cmd/photobooth
         run: go run github.com/tc-hib/go-winres@v0.3.3 make --in ../../build/winres/winres.json --arch amd64
