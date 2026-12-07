@@ -126,6 +126,14 @@ jobs:
         env:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
         run: go test -count=1 -v -tags embedvision ./internal/app -run '^TestLicensedPortraitProductionResolution$'
+      - name: Enhancement Studio calls with the bundled models on licensed portraits
+        shell: bash
+        env:
+          PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+        run: |
+          set -o pipefail
+          go test -count=1 -v -tags embedvision ./internal/app -run '^TestLicensedPortraitStudio$' | tee pe31-studio.log
+          grep -E 'studio [a-z]' pe31-studio.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Attribute public CC fixtures and publish short-lived visual review evidence
         shell: pwsh
         run: |
