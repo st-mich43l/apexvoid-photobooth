@@ -1,10 +1,15 @@
 package app
 
 import (
+	"bytes"
 	"errors"
+	"io"
+	"net/http"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/st-mich43l/apexvoid-photobooth/internal/capture"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/printing"
 )
 
@@ -115,5 +120,63 @@ func TestPrintResultReportsAnUncertainSpoolerOutcomeAsUnknown(t *testing.T) {
 	fp.failWith, fp.failNative = nil, ""
 	if _, err := s.PrintResult(id, "another-tap"); err == nil || fp.n() != 0 {
 		t.Fatalf("a second guest action after an uncertain outcome must not print: err=%v n=%d", err, fp.n())
+	}
+}
+
+// PR #79 moved the review grid to thumbnails. When a thumbnail is missing or
+// empty the server must fall back to the preview and then to the original, so a
+// card never stays blank because a derivative was not written.
+func TestThumbnailFallsBackToPreviewThenOriginalThenNotFound(t *testing.T) {
+	s, _, _ := newTestApp(t)
+	connectMock(t, s)
+	_ = s.StartPreview()
+	_ = s.StartShooting(frameFor(1), "", "")
+	sn := waitShoot(t, s, capture.Review)
+	id := sn.Taken[0].MediaID
+	base, tok := s.httpd.base, s.httpd.token
+	fetch := func(kind string) (int, []byte) {
+		resp, err := http.Get(base + "/media/" + id + "/" + kind + "?t=" + tok)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, b
+	}
+	path := func(kind string) string {
+		p, err := s.store.FilePath(id, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	status, thumb := fetch("thumb")
+	if status != 200 || len(thumb) == 0 {
+		t.Fatalf("thumbnail: %d, %d bytes", status, len(thumb))
+	}
+	_, preview := fetch("preview")
+	_, original := fetch("original")
+	if len(thumb) >= len(original) {
+		t.Fatalf("the thumbnail (%d bytes) should be much smaller than the original (%d)", len(thumb), len(original))
+	}
+	// an empty thumbnail falls back to the preview
+	if err := os.WriteFile(path("thumb"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if status, got := fetch("thumb"); status != 200 || !bytes.Equal(got, preview) {
+		t.Fatalf("empty thumbnail should serve the preview: %d, %d bytes", status, len(got))
+	}
+	// a missing thumbnail and an empty preview fall back to the original
+	_ = os.Remove(path("thumb"))
+	if err := os.WriteFile(path("preview"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if status, got := fetch("thumb"); status != 200 || !bytes.Equal(got, original) {
+		t.Fatalf("no thumbnail and no preview should serve the original: %d, %d bytes", status, len(got))
+	}
+	// nothing at all is a clean 404, never a blank 200
+	_ = os.Remove(path("original"))
+	if status, _ := fetch("thumb"); status != http.StatusNotFound {
+		t.Fatalf("a photo with no files must be 404, got %d", status)
 	}
 }

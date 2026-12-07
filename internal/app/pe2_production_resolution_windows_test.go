@@ -5,7 +5,6 @@ package app
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"image"
 	"image/color"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
-	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/media"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
 )
@@ -30,11 +28,10 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 		t.Fatal("PE2_PORTRAIT_FIXTURE_DIR must point at the ephemeral licensed-fixture directory")
 	}
 	s, _, _ := newTestApp(t)
-	analyzer, err := s.skinAnalyzer()
-	if err != nil {
+	if _, err := s.skinAnalyzer(); err != nil {
 		t.Fatalf("initialize bundled analyzer: %v", err)
 	}
-	defer analyzer.Close()
+	defer s.visionAnalyzer.Close()
 	profile, ok := enhancement.BeautyProfile("natural")
 	if !ok {
 		t.Fatal("Natural beauty profile is missing")
@@ -63,7 +60,8 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 			}
 
 			analysisStart := time.Now()
-			analysis, err := analyzer.Analyze(context.Background(), original)
+			canon := canonicalSource{Identity: contentSum(data), Image: canonicalImage(original)}
+			analysis, err := s.canonicalAnalysis(context.Background(), canon)
 			analysisTime := time.Since(analysisStart)
 			if err != nil {
 				t.Fatalf("analyze portrait: %v", err)
@@ -73,11 +71,7 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 			}
 
 			src := renderSource(*tpl, original)
-			mask := analysis.SkinMask
-			if mask.Bounds().Dx() != src.Bounds().Dx() || mask.Bounds().Dy() != src.Bounds().Dy() {
-				mask = resizeSkinMask(mask, src.Bounds().Dx(), src.Bounds().Dy())
-			}
-			regions := scaleFaceRegions(analysis.Faces, original.Bounds(), src.Bounds())
+			mask, regions := analysisFor(analysis, canon.Image.Bounds(), src.Bounds())
 			processingStart := time.Now()
 			out, err := s.enh.ProcessWithSkinRegions(context.Background(), src, enhancement.Config{Beauty: profile}, mask, regions)
 			processingTime := time.Since(processingStart)
@@ -89,7 +83,7 @@ func TestLicensedPortraitProductionResolution(t *testing.T) {
 				t.Fatalf("production resolution changed %d masked pixels and %d outside; want masked changes and exact outside preservation", changed, outside)
 			}
 			verifyLicensedPortraitSessionComposition(t, s, name, data, original, profile)
-			t.Logf("production-path timings (GitHub Windows runner, not target device): source=%dx%d render=%dx%d faces=%d analysis=%s NaturalProcessing=%s",
+			t.Logf("production-path timings (this machine, not the target device): source=%dx%d render=%dx%d faces=%d analysis=%s NaturalProcessing=%s",
 				original.Bounds().Dx(), original.Bounds().Dy(), src.Bounds().Dx(), src.Bounds().Dy(), len(analysis.Faces),
 				analysisTime.Round(time.Millisecond), processingTime.Round(time.Millisecond))
 		})
@@ -138,15 +132,13 @@ func verifyLicensedPortraitSessionComposition(t *testing.T, s *Service, name str
 	if photos[0].Bounds().Dx() != rendered.Bounds().Dx() || photos[0].Bounds().Dy() != rendered.Bounds().Dy() {
 		t.Fatalf("session processing dimensions %v, want frame render %v", photos[0].Bounds(), rendered.Bounds())
 	}
-	contentSum := sha256.Sum256(data)
-	analysis, err := s.analyzeSkin(context.Background(), mustSkinAnalyzer(t, s), photo.ID+":"+photo.SHA256+":"+hex.EncodeToString(contentSum[:]), original)
+	originalSum := sha256.Sum256(data)
+	canon := canonicalSource{Identity: contentSum(data), Image: canonicalImage(original)}
+	analysis, err := s.canonicalAnalysis(context.Background(), canon)
 	if err != nil {
-		t.Fatalf("read cached session analysis: %v", err)
+		t.Fatalf("read session analysis: %v", err)
 	}
-	mask := analysis.SkinMask
-	if mask.Bounds().Dx() != rendered.Bounds().Dx() || mask.Bounds().Dy() != rendered.Bounds().Dy() {
-		mask = resizeSkinMask(mask, rendered.Bounds().Dx(), rendered.Bounds().Dy())
-	}
+	mask, _ := analysisFor(analysis, canon.Image.Bounds(), rendered.Bounds())
 	changed, outside := compareBeautyMask(rendered, photos[0], mask)
 	if changed == 0 || outside != 0 {
 		t.Fatalf("session photo changed %d masked pixels and %d outside the mask", changed, outside)
@@ -168,18 +160,9 @@ func verifyLicensedPortraitSessionComposition(t *testing.T, s *Service, name str
 	if err != nil {
 		t.Fatal(err)
 	}
-	if contentSum != sha256.Sum256(after) {
+	if originalSum != sha256.Sum256(after) {
 		t.Fatal("final composition modified the original public photograph")
 	}
-}
-
-func mustSkinAnalyzer(t *testing.T, s *Service) vision.Analyzer {
-	t.Helper()
-	a, err := s.skinAnalyzer()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return a
 }
 
 func compareBeautyMask(src, out image.Image, mask *image.Gray) (changed, outside int) {
