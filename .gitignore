@@ -27,3 +27,6 @@ __pycache__/
 
 # downloaded FFmpeg archive (scripts/release/fetch_ffmpeg.py)
 .ffmpeg-cache/
+
+# compiled test binaries
+*.test
