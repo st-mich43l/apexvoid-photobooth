@@ -1,14 +1,14 @@
 import { useApp, useT } from "../../app/state";
 import { Modal } from "../../shared/ui";
 import { StateBlock } from "../studio/operator/parts";
-import type { EnhancementPreset } from "../../shared/types";
+import type { BeautySettings, EnhancementPreset } from "../../shared/types";
 import { PreviewImage } from "./PreviewImage";
 import { presetDescription, presetName, type ListState, type PreviewSource } from "./presets";
 
 /** Pick a photo style by looking at it: every tile is the same photo rendered by the real engine at the current intensity. */
-export function StyleGallery({ presets, state, onRetry, selectedId, intensity, source, onSource, hasPhoto, onSelect, onClose }: {
+export function StyleGallery({ presets, state, onRetry, selectedId, intensity, source, onSource, hasPhoto, beauty, onSelect, onClose }: {
   presets: EnhancementPreset[]; state: ListState; onRetry: () => void; selectedId: string; intensity: number;
-  source: PreviewSource; onSource: (s: PreviewSource) => void; hasPhoto: boolean; onSelect: (p: EnhancementPreset) => void; onClose: () => void;
+  source: PreviewSource; onSource: (s: "sample" | "latest") => void; hasPhoto: boolean; beauty?: BeautySettings; onSelect: (p: EnhancementPreset) => void; onClose: () => void;
 }) {
   const { settings } = useApp();
   const { t } = useT();
@@ -18,7 +18,7 @@ export function StyleGallery({ presets, state, onRetry, selectedId, intensity, s
     const on = p.id === selectedId;
     return (
       <button key={p.id} type="button" role="radio" aria-checked={on} className={`enh-tile${on ? " on" : ""}`} onClick={() => onSelect(p)} title={presetDescription(p, language)}>
-        <PreviewImage preset={p.id} intensity={p.id === "original" ? 1 : intensity} width={320} source={source} alt="" />
+        <PreviewImage preset={p.id} intensity={p.id === "original" ? 1 : intensity} width={320} source={source} alt="" beauty={beauty} />
         <span className="enh-tile-name">{presetName(p, language)}{on && <span className="enh-tile-badge">{t("enhStyleSelected")}</span>}</span>
       </button>
     );
@@ -36,7 +36,7 @@ export function StyleGallery({ presets, state, onRetry, selectedId, intensity, s
             <div role="radiogroup" aria-label={t("enhCustomGroup")} className="enh-tiles">{custom.map(tile)}</div>
           </>}
         </>}
-        {hasPhoto && <label className="check small"><input type="checkbox" checked={source === "latest"} onChange={(e) => onSource(e.target.checked ? "latest" : "sample")} /> {t("enhPreviewLatest")}</label>}
+        {hasPhoto && <label className="check small"><input type="checkbox" checked={source !== "sample"} onChange={(e) => onSource(e.target.checked ? "latest" : "sample")} /> {t("enhPreviewLatest")}</label>}
       </div>
       <footer><button className="primary" onClick={onClose} autoFocus>{t("enhDone")}</button></footer>
     </Modal>

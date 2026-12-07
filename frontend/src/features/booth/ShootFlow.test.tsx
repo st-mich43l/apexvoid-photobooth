@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Frame, FrameChoice, ShootSnapshot } from "../../shared/types";
 
 const h = vi.hoisted(() => ({
-  api: { startPreview: vi.fn(), startShooting: vi.fn(), cancelShooting: vi.fn(), resetShooting: vi.fn(), recoverShooting: vi.fn(), retake: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), setSessionFrame: vi.fn(), composeSession: vi.fn(), printResult: vi.fn() },
+  api: { startPreview: vi.fn(), startShooting: vi.fn(), cancelShooting: vi.fn(), resetShooting: vi.fn(), recoverShooting: vi.fn(), retake: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), setSessionFrame: vi.fn(), composeSession: vi.fn(), printResult: vi.fn(), stopLiveView: vi.fn() },
   S: {} as Record<string, unknown>,
 }));
 vi.mock("../../app/state", () => ({ useApp: () => h.S }));
@@ -42,6 +42,44 @@ describe("ShootFlow with a pre-selected frame", () => {
     expect(screen.getByLabelText("Frame: Four")).toBeTruthy();
     expect(screen.getByRole("button", { name: /8 photos/ })).toBeTruthy();
     expect(screen.getByTestId("live")).toBeTruthy();
+  });
+
+  describe("restarting the camera preview (PR #79)", () => {
+    it("the booth offers Try again, which stops the live view and then starts it again, in that order", async () => {
+      const order: string[] = [];
+      h.api.stopLiveView.mockImplementation(async () => { order.push("stop"); });
+      h.api.startPreview.mockImplementation(async () => { order.push("start"); });
+      render(<ShootFlow variant="booth" frame={FRAME} />);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(order).toEqual(["stop", "start"]));
+      expect(h.api.startShooting).not.toHaveBeenCalled();
+    });
+
+    it("cannot be double-submitted while it runs", async () => {
+      let release: () => void = () => {};
+      h.api.stopLiveView.mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
+      render(<ShootFlow variant="booth" frame={FRAME} />);
+      const retry = screen.getByRole("button", { name: "Try again" });
+      fireEvent.click(retry); fireEvent.click(retry);
+      await waitFor(() => expect((screen.getByRole("button", { name: "Try again" }) as HTMLButtonElement).disabled).toBe(true));
+      expect(h.api.stopLiveView).toHaveBeenCalledTimes(1);
+      release();
+      await waitFor(() => expect(h.api.startPreview).toHaveBeenCalledTimes(1));
+    });
+
+    it("a failure to restart is reported to the operator instead of being swallowed", async () => {
+      h.api.stopLiveView.mockRejectedValue(new Error("camera busy"));
+      render(<ShootFlow variant="booth" frame={FRAME} />);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(h.api.stopLiveView).toHaveBeenCalled());
+      expect(h.api.startPreview).not.toHaveBeenCalled();
+      expect((await screen.findByRole("alert")).textContent).toMatch(/something went wrong|try again|host/i);
+    });
+
+    it("the studio variant keeps its own controls and has no extra Try again", () => {
+      render(<ShootFlow variant="studio" frame={FRAME} />);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    });
   });
 
   it("before shooting the guest can go back to choose another frame", () => {

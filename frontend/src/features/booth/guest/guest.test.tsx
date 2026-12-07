@@ -102,9 +102,33 @@ const cam = (o: Partial<CameraStatus> = {}): CameraStatus => ({ state: "liveview
 const G = (s: ShootSnapshot, o: Partial<GuestShootProps> = {}): GuestShootProps => ({
   s, camera: cam(), frame: FRAME, countdownSeconds: 3, busy: false, error: false, onClearError: vi.fn(), slow: false,
   mediaUrl: (id) => `/m/${id}`, frameUrl: (id) => `/f/${id}`, finishing: false, print: null,
-  selection: stubSelection(), onStart: vi.fn(), onChangeFrame: vi.fn(), onContinue: vi.fn(), onCancel: vi.fn(), onChangeDesign: vi.fn(), onFinish: vi.fn(), onRetryPreview: vi.fn(), onReset: vi.fn(), ...o,
+  selection: stubSelection(), onStart: vi.fn(), onChangeFrame: vi.fn(), onContinue: vi.fn(), onCancel: vi.fn(), onChangeDesign: vi.fn(), onFinish: vi.fn(), onRetryPreview: vi.fn(), onRestartPreview: vi.fn(), onReset: vi.fn(), ...o,
 });
 const stubSelection = (): PhotoSelection => ({ selectedIds: [], orderOf: () => 0, toggle: vi.fn(), count: 0, required: 4, remaining: 4, complete: false, notice: null, slots: [], submit: vi.fn(), submitting: false });
+
+describe("restarting a frozen preview (PR #79)", () => {
+  it("offers Try again beside Start while the preview is live, and calls the restart handler once per tap", () => {
+    const p = G(snap("PREVIEW")); render(<GuestShoot {...p} />);
+    const again = screen.getByRole("button", { name: "Try again" });
+    fireEvent.click(again);
+    expect(p.onRestartPreview).toHaveBeenCalledTimes(1);
+    expect(p.onStart).not.toHaveBeenCalled();
+  });
+  it("is disabled while busy or while the camera reconnects, so it cannot race a recovery", () => {
+    const { unmount } = render(<GuestShoot {...G(snap("PREVIEW"), { busy: true })} />);
+    expect((screen.getByRole("button", { name: "Try again" }) as HTMLButtonElement).disabled).toBe(true);
+    unmount();
+    render(<GuestShoot {...G(snap("PREVIEW"), { camera: cam({ reconnecting: true, liveView: false }) })} />);
+    expect((screen.getByRole("button", { name: "Try again" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+  it("is not shown while counting down or capturing", () => {
+    for (const state of ["COUNTDOWN", "CAPTURING"] as const) {
+      const { unmount } = render(<GuestShoot {...G(snap(state))} />);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      unmount();
+    }
+  });
+});
 
 describe("live preview", () => {
   it("shows the camera, the chosen frame, the photo count and one Start action", () => {

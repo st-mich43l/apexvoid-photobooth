@@ -2,6 +2,12 @@
 
 ## Status
 
+PE-3.0 results (detector ground truth, 13-photograph evidence set, development-PC
+timings) are in [PE3_0_STABILIZATION.md](PE3_0_STABILIZATION.md). That report is
+the current record; the PE-2 text below is kept as history. Still true after
+PE-3.0: no image-quality acceptance benchmark has been completed, no
+target-hardware measurement exists, and nothing has been judged on paper.
+
 No PE-2 image-quality acceptance benchmark has been completed. Four licensed
 real-photo fixtures pass local face detection, semantic mask inference, and
 mask-confined Natural, Soft, and Studio processing in Windows CI. CI generates
@@ -25,10 +31,11 @@ tests do not establish photographic quality.
 | Real portrait visual review | [Artifact pending human review](https://github.com/st-mich43l/apexvoid-photobooth/actions/runs/47259887788) | No photographic quality conclusion is supported. Artifact ID 15806406984 expires 2026-12-07 03:45 UTC. |
 | Target hardware at 640×480, 1920×1080, and 6000×4000 | Not measured | The N100 latency, p50/p95, CPU, and memory targets remain unverified. |
 
-The four fixture detection counts were 1, 2, 2, and 3. The last two exceed the
-apparent single-subject fixture intent and require review against the detector
-overlays before claiming reliable localization. The two-face source is a
-composite, not a natural group photograph.
+The four fixture detection counts were 1, 2, 2, and 3. PE-3.0 found the cause:
+the BlazeFace anchor table was in the wrong order and translated detections into
+ghost faces. With the corrected table the counts are 1, 2, 1 and 1, which match
+the photographs. The two-face source is a composite, not a natural group
+photograph; PE-3.0 added natural group and couple photographs.
 
 ## Hosted Windows production-path timings
 

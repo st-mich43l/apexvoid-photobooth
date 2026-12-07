@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-const analysisPreprocessVersion = "blazeface-letterbox-v1+selfie-bilinear-square-v2"
+const analysisPreprocessVersion = "blazeface-tiled-skin-validated-v2+selfie-face-crop-v3+feature-protect-v1"
 
 // AnalysisCache is a bounded, in-memory LRU for ephemeral detector and mask
 // results. Callers provide a source identity that changes whenever the decoded

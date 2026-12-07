@@ -171,3 +171,29 @@ on a physical camera by the project. Background and the calibration method: [BOO
 | H8 | Unplug the camera between photos 4 and 5, replug | Calm reconnect, the shot repeats, 8 candidates at the end | UNVERIFIED |
 | H9 | Touchscreen at 100 %, 125 % and 150 % scaling, English and Vietnamese | Tiles are comfortable to tap, nothing clipped, no horizontal scroll | UNVERIFIED |
 | H10 | EOS R100: record the live-view size and the JPEG size (Diagnostics support summary and the saved file's properties) | Written into BOOTH_CAPTURE_GEOMETRY.md; a different shape means a different field of view | UNVERIFIED |
+
+
+## I. PE-3.0 Canon EOS R100 and DNP booth acceptance
+
+Status of every row: **UNVERIFIED**. PE-3.0 changed software only and was tested with a mock camera, a fake printer and
+public photographs. Nothing below has been run on a physical Canon R100 or a DNP printer by the project; do not record
+hardware acceptance until a person has done it and written the result here. Software coverage and findings:
+[PE3_0_STABILIZATION.md](PE3_0_STABILIZATION.md). Run in the real WebView2 window on the booth machine.
+
+Record: machine, Windows version, camera firmware, DNP model and driver, paper, app version, who ran it, date.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| I1 | Booth, frame chosen, preview live. Cover the lens or freeze the view, then tap **Try again** beside Start | Preview stops and restarts; Start works afterwards; the button is disabled during a capture sequence and while reconnecting | UNVERIFIED |
+| I2 | Unplug the R100 between photos 4 and 5, replug | Calm reconnect, the shot repeats, eight candidates at the end, no duplicate | UNVERIFIED |
+| I3 | Review screen with eight candidates, landscape and portrait display | All eight thumbnails load promptly (no long "Loading…"); a deliberately unreadable thumbnail shows Retry for that tile only | UNVERIFIED |
+| I4 | Select and unselect photos, reach the required count, try to select one more | Pick order shown; the extra tap is refused with the "already chose N" message | UNVERIFIED |
+| I5 | 2×6 strip, DNP loaded with 4×6, two-up on / auto / off | Strip is the right size, centred, nothing cut; two-up gives two identical strips | UNVERIFIED |
+| I6 | 4×6 sheet frame with the saved paper set to 2×6 (a stale setting) | Prints on 4×6 without the guest touching a setting | UNVERIFIED |
+| I7 | Switch the DNP off or open it, then tap Print | Clear "printer needs attention" message that does **not** say a job may be printing; no job is left silently queued | UNVERIFIED |
+| I8 | Pull the USB cable while a job is spooling | Message says the status is unknown and tells the guest to ask the operator; the button stays locked; Windows queue is checked by the operator before any reprint | UNVERIFIED |
+| I9 | Tap Print twice quickly; tap again after the job completes | One job; the second guest action does not print and refers to the operator | UNVERIFIED |
+| I10 | Beauty **Natural**, **Soft** and **Studio** on a real guest photo, printed | Compare with beauty off on the same photo, on paper: eyes, lashes, brows, lips, teeth, beard and glasses frames intact; no visible halo or flat patch; skin looks like the same person | UNVERIFIED |
+| I11 | Beauty on a two- or three-person group, printed | Every face retouched consistently; nobody missed or smeared | UNVERIFIED |
+| I12 | Time a full session on the booth machine: shutter to finished strip with beauty on, and the Studio preview slider feel | Write the numbers in the PE-3.0 benchmark table; compare with the targets, do not assume the development-PC figures hold | UNVERIFIED |
+

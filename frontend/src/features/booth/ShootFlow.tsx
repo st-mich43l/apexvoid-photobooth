@@ -151,7 +151,8 @@ export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone 
           onChangeFrame={onChangeFrame ? () => onChangeFrame(frame) : undefined}
           selection={selection} previewsReady={previewsReady} onImageStatus={imageStatus} mirrored={!!settings?.previewMirror} onContinue={() => { void submitChoice(); }} onCancel={() => setAbandon(true)}
           onChangeDesign={() => setChanging(true)} onFinish={finish}
-          onRetryPreview={() => { clear(); started.current = false; run(() => api.startPreview()); }} onReset={() => { void sessionGate.reset(); }} />
+          onRetryPreview={() => { clear(); started.current = false; run(() => api.startPreview()); }}
+          onRestartPreview={() => { clear(); run(async () => { await api.stopLiveView(); await api.startPreview(); }); }} onReset={() => { void sessionGate.reset(); }} />
         {dialogs}
       </div>
     );
@@ -192,7 +193,6 @@ export function ShootFlow({ variant, frame: initialFrame, onChangeFrame, onDone 
       {s.state === "PREVIEW" && (
         <div className="controls">
           {onChangeFrame && <button disabled={busy} onClick={() => onChangeFrame(frame)}>{t("changeFrame")}</button>}
-          {booth && <button type="button" disabled={busy || camera.reconnecting} onClick={() => run(async () => { await api.stopLiveView(); await api.startPreview(); })}>{t("tryAgain")}</button>}
           <button className="shutter" disabled={busy || !camera.liveView || camera.reconnecting} onClick={() => run(() => api.startShooting(frame.id, frame.variantId, frame.caption))}>
             {booth ? t("startShooting") : t("start")} · {photoCount(language, Math.max(settings?.shots ?? 8, frame.photos))}
           </button>

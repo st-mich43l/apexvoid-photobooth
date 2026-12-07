@@ -281,6 +281,23 @@ func TestEnhancementPatchesMergeFieldwise(t *testing.T) {
 	if !e.Enabled || e.DefaultPresetID != "golden-film" || e.DefaultIntensity != 0.7 {
 		t.Fatalf("each field must survive the later patches: %+v", e)
 	}
+	// nested beauty controls merge field by field as well: two quick slider
+	// saves, each carrying only its own value, must both survive
+	for _, p := range []map[string]any{
+		{"enhancement": map[string]any{"beauty": map[string]any{"enabled": true, "profile": "natural", "smoothing": 0.3, "toneBalance": 0.2}}},
+		{"enhancement": map[string]any{"beauty": map[string]any{"illumination": 0.4}}},
+		{"enhancement": map[string]any{"beauty": map[string]any{"smoothing": 0.5}}},
+	} {
+		if _, err := s.PatchSettings(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b := s.GetSettings().Enhancement.Beauty; !b.Enabled || b.Profile != "natural" || b.Smoothing != 0.5 || b.ToneBalance != 0.2 || b.Illumination != 0.4 {
+		t.Fatalf("nested beauty patches overwrote each other: %+v", b)
+	}
+	if e := s.GetSettings().Enhancement; !e.Enabled || e.DefaultPresetID != "golden-film" || e.DefaultIntensity != 0.7 {
+		t.Fatalf("beauty patches disturbed the colour fields: %+v", e)
+	}
 	// an invalid value is repaired by the same normalisation as everywhere else
 	if _, err := s.PatchSettings(map[string]any{"enhancement": map[string]any{"defaultIntensity": 9}}); err != nil {
 		t.Fatal(err)

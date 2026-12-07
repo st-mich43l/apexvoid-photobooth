@@ -367,17 +367,20 @@ sheets.
 
 ## Skin enhancement (PE-2)
 
-PE-2 is in development on a draft feature branch. It adds independent beauty
-profiles, local vision runtime packaging, session snapshots, preview and final
-composition hooks. Windows CI has passed bundled detector and segmenter
-inference on four licensed photos, but masks and retouched results have not
-passed visual quality review. PE-2 is not release-ready. See
+PE-2 is merged and **experimental**. It adds independent beauty profiles, local
+vision runtime packaging, session snapshots, preview and final composition hooks.
+PE-3.0 stabilised it (correct face detection, one shared analysis for preview and
+print, feature protection) but its results have not passed independent visual or
+print review and it has not been measured on the booth hardware. It is not
+production-ready. See [PE-3.0](PE3_0_STABILIZATION.md),
 [skin enhancement](SKIN_ENHANCEMENT.md), [model provenance](SKIN_ENHANCEMENT_MODELS.md),
 and [quality evidence](SKIN_ENHANCEMENT_BENCHMARKS.md). PE-1 remains the only
 production-supported enhancement path until those gates pass.
 
 ## Future work (PE-3 and later)
 
+- **PE-3.1 Enhancement Studio**: designed in [PE3_1_ENHANCEMENT_STUDIO.md](PE3_1_ENHANCEMENT_STUDIO.md),
+  not implemented.
 - **Guest style selection** (`allowGuestSelection`) would set the snapshot from the guest's choice at session start;
   the preview route already serves before/after images.
 - `Engine.Process` is the single entry point, so GPU or tetrahedral implementations can be added behind it without

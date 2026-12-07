@@ -75,6 +75,8 @@ type Service struct {
 	visionOnce     sync.Once
 	visionAnalyzer *vision.RuntimeAnalyzer
 	visionErr      error
+	visionOverride vision.Analyzer // tests only: replaces the bundled runtime
+	previewSources *sourceCache    // decoded canonical photos for previews (bounded)
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -162,6 +164,7 @@ func New(o Options) (*Service, error) {
 	s.enh = enhancement.New(enhancement.Options{})
 	s.enhCache = cache.New(enhancePreviewCacheMB << 20)
 	s.visionCache = vision.NewAnalysisCache(64 << 20)
+	s.previewSources = newSourceCache(previewSourceEntries)
 	var warn []string
 	if s.presets, warn, err = presets.New(filepath.Join(s.db.Layout.Root, "enhancement")); err != nil {
 		return nil, fmt.Errorf("load enhancement styles: %w", err)

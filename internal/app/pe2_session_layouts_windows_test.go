@@ -5,7 +5,6 @@ package app
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -98,16 +97,12 @@ func verifyLicensedPortraitSessionCompositions(t *testing.T) {
 		if photos[i].Bounds().Dx() != rendered.Bounds().Dx() || photos[i].Bounds().Dy() != rendered.Bounds().Dy() {
 			t.Fatalf("2x6 session photo %d dimensions %v, want %v", i, photos[i].Bounds(), rendered.Bounds())
 		}
-		contentSum := sha256.Sum256(fixture.data)
-		cacheKey := fixture.id + ":" + hex.EncodeToString(fixture.sum[:]) + ":" + hex.EncodeToString(contentSum[:])
-		analysis, err := s.analyzeSkin(context.Background(), mustSkinAnalyzer(t, s), cacheKey, original)
+		canon := canonicalSource{Identity: contentSum(fixture.data), Image: canonicalImage(original)}
+		analysis, err := s.canonicalAnalysis(context.Background(), canon)
 		if err != nil {
 			t.Fatalf("read session analysis for fixture %d: %v", i, err)
 		}
-		mask := analysis.SkinMask
-		if mask.Bounds().Dx() != rendered.Bounds().Dx() || mask.Bounds().Dy() != rendered.Bounds().Dy() {
-			mask = resizeSkinMask(mask, rendered.Bounds().Dx(), rendered.Bounds().Dy())
-		}
+		mask, _ := analysisFor(analysis, canon.Image.Bounds(), rendered.Bounds())
 		changed, outside := compareBeautyMask(rendered, photos[i], mask)
 		if changed == 0 || outside != 0 {
 			t.Fatalf("2x6 session photo %d changed %d masked pixels and %d outside the mask", i, changed, outside)

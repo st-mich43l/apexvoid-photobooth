@@ -31,13 +31,16 @@ func TestLicensedPortraitInference(t *testing.T) {
 	defer analyzer.Close()
 
 	cases := []struct {
-		name         string
-		minimumFaces int
+		name          string
+		expectedFaces int
 	}{
-		{name: "portrait-cc-by-2.0.jpg", minimumFaces: 1},
-		{name: "two-faces-cc-by-sa-4.0.jpg", minimumFaces: 2},
-		{name: "portrait-woman-cc-by-2.0.jpg", minimumFaces: 1},
-		{name: "bearded-man-cc-by-sa-4.0.jpg", minimumFaces: 1},
+		// Ground truth: counted by eye from the source photographs. Three are
+		// single-subject portraits; the second is a two-face composite.
+		// PE-2 reported 1, 2, 2, 3 because of the anchor-ordering defect.
+		{name: "portrait-cc-by-2.0.jpg", expectedFaces: 1},
+		{name: "two-faces-cc-by-sa-4.0.jpg", expectedFaces: 2},
+		{name: "portrait-woman-cc-by-2.0.jpg", expectedFaces: 1},
+		{name: "bearded-man-cc-by-sa-4.0.jpg", expectedFaces: 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -59,8 +62,8 @@ func TestLicensedPortraitInference(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze real licensed photo: %v", err)
 			}
-			if len(analysis.Faces) < tc.minimumFaces {
-				t.Fatalf("detected %d faces; want at least %d", len(analysis.Faces), tc.minimumFaces)
+			if len(analysis.Faces) != tc.expectedFaces {
+				t.Fatalf("detected %d faces; ground truth is %d", len(analysis.Faces), tc.expectedFaces)
 			}
 			if analysis.SkinMask == nil || !nonEmptyMask(analysis.SkinMask) {
 				t.Fatal("expected non-empty semantic facial-skin mask")

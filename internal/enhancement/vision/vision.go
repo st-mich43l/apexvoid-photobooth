@@ -55,6 +55,10 @@ type Face struct {
 	Bounds     image.Rectangle
 	Confidence float32
 	Landmarks  []Landmark
+	// SkinSupport is the fraction of the face box's central region that the
+	// semantic segmenter labels face skin (0..1). It corroborates a detection:
+	// a black doorway or a shirt that the detector scored as a face has none.
+	SkinSupport float32
 }
 
 // Landmark uses source-image pixel coordinates. Z is reserved for models that

@@ -9,7 +9,6 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"os"
 	"strconv"
 	"time"
 
@@ -17,10 +16,8 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/cache"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/lut"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
-	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/sample"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/media"
-	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/templates"
 )
 
@@ -66,9 +63,15 @@ func (r enhancementRecord) String() string {
 	return string(b)
 }
 
-func (s *Service) skinAnalyzer() (*vision.RuntimeAnalyzer, error) {
+func (s *Service) skinAnalyzer() (vision.Analyzer, error) {
+	if s.visionOverride != nil {
+		return s.visionOverride, nil
+	}
 	s.visionOnce.Do(func() { s.visionAnalyzer, s.visionErr = vision.NewBundledAnalyzer(2) })
-	return s.visionAnalyzer, s.visionErr
+	if s.visionErr != nil {
+		return nil, s.visionErr
+	}
+	return s.visionAnalyzer, nil
 }
 
 // SkinEnhancementStatus reports local runtime readiness without contacting a
@@ -96,7 +99,7 @@ func currentBeautyModelIdentity() enhancement.BeautyModelIdentity {
 // A failure leaves the session unenhanced (consistent: ” means none) and is logged.
 func (s *Service) snapshotEnhancement(sessionID string) {
 	st := s.settings.Get().Enhancement
-	snap := s.presets.SnapshotWithBeauty(st.Enabled, st.DefaultPresetID, st.DefaultIntensity, st.Beauty)
+	snap := s.effectiveSnapshot(st.Enabled, st.DefaultPresetID, st.DefaultIntensity, st.Beauty)
 	if snap.Beauty.Enabled {
 		model := currentBeautyModelIdentity()
 		snap.BeautyModel = &model
@@ -154,15 +157,14 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			if snap.BeautyModel != nil && *snap.BeautyModel != currentModel {
 				return nil, &enhanceError{reason: "beauty_model_unavailable", err: errors.New("the model assets pinned by this session are unavailable in this build")}
 			}
-			analyzer, analyzerErr := s.skinAnalyzer()
-			if analyzerErr != nil {
+			// The same canonical analysis the previews use: one analysis per
+			// photo content, taken before the print-resolution reduction so a
+			// small face in a group is never lost to the frame window size.
+			if _, analyzerErr := s.skinAnalyzer(); analyzerErr != nil {
 				return nil, &enhanceError{reason: "beauty_unavailable", err: analyzerErr}
 			}
-			// Analyze before the print-resolution optimization. A small face in a
-			// group may disappear when renderSource reduces a high-resolution
-			// capture to the frame window size. The mask is then mapped to the
-			// exact render source dimensions before pixel processing.
-			analysis, analysisErr := s.analyzeSkin(ctx, analyzer, id+":"+sha+":"+contentSHA, img)
+			canon := canonicalSource{Identity: contentSHA, Image: canonicalImage(img)}
+			analysis, analysisErr := s.canonicalAnalysis(ctx, canon)
 			if analysisErr != nil {
 				return nil, &enhanceError{reason: "beauty_analysis_failed", err: analysisErr}
 			}
@@ -172,11 +174,7 @@ func (s *Service) sessionPhotos(sessionID string, t templates.Template) ([]image
 			if !hasSkinMask(analysis.SkinMask) {
 				rec.SkippedBeautyPhotos++
 			}
-			mask := analysis.SkinMask
-			if mask != nil && (mask.Bounds().Dx() != src.Bounds().Dx() || mask.Bounds().Dy() != src.Bounds().Dy()) {
-				mask = resizeSkinMask(mask, src.Bounds().Dx(), src.Bounds().Dy())
-			}
-			regions := scaleFaceRegions(analysis.Faces, img.Bounds(), src.Bounds())
+			mask, regions := analysisFor(analysis, canon.Image.Bounds(), src.Bounds())
 			out, err = s.enh.ProcessWithSkinRegions(ctx, src, cfg, mask, regions)
 		} else {
 			out, err = s.enh.Process(ctx, src, cfg)
@@ -421,94 +419,85 @@ func (s *Service) RemoveEnhancementPreset(id string) error {
 	return nil
 }
 
-// enhancementPreview renders a before/after preview (preset "original" = before)
-// of the sample scene, the latest photo ("latest") or one photo (its media ID).
-// Results are cached; identical concurrent requests are processed once.
+// enhancementPreview renders a preview with the colour style only (no beauty).
 func (s *Service) enhancementPreview(ctx context.Context, source, presetID string, intensity float64, width int) ([]byte, error) {
 	return s.enhancementPreviewWithBeauty(ctx, source, presetID, intensity, width, enhancement.BeautyConfig{})
 }
 
+// enhancementPreviewWithBeauty renders exactly what a session would produce for
+// the same settings: the same effective snapshot, the same content identity and
+// the same canonical analysis as the print path, reduced to the preview width.
+// source is "sample" or a media ID; "latest" is accepted for compatibility but
+// callers should resolve it once with ResolveEnhancementSource.
 func (s *Service) enhancementPreviewWithBeauty(ctx context.Context, source, presetID string, intensity float64, width int, beauty enhancement.BeautyConfig) ([]byte, error) {
 	if _, ok := s.presets.Get(presetID); !ok {
-		return nil, presets.ErrNotFound
+		return nil, fmt.Errorf("%w: unknown style", ErrPreviewBadRequest)
 	}
-	width = max(64, min(width, 1600))
-	intensity = math.Max(0, math.Min(1, intensity))
 	if math.IsNaN(intensity) {
 		intensity = 0
 	}
-	snap := s.presets.Snapshot(true, presetID, intensity)
-	srcID, load := "sample:v1", func() (image.Image, error) { return sample.Scene(width, width*2/3), nil }
-	seed := enhancement.Seed("sample")
-	if source != "" && source != "sample" {
-		var m sessions.Media
-		var err error
-		if source == "latest" {
-			m, err = s.store.LatestPhoto()
-		} else {
-			m, err = s.store.Media(source)
-		}
-		if err != nil || m.Kind != "photo" {
-			return nil, errors.New("no such photo")
-		}
-		srcID, seed = m.ID+":"+m.SHA256+":"+m.EditedRel, enhancement.Seed(m.ID, m.SHA256)
-		id := m.ID
-		load = func() (image.Image, error) {
-			path, err := s.store.FilePath(id, "edited")
-			if err != nil {
-				return nil, err
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return nil, err
-			}
-			img, err := media.Decode(data)
-			if err != nil {
-				return nil, err
-			}
-			return media.Fit(img, width, width), nil
-		}
-	}
-	cfg := snap.Config(seed, nil)
+	width = max(64, min(width, canonicalAnalysisSide))
+	intensity = math.Max(0, math.Min(1, intensity))
 	if beauty.Enabled {
 		if err := beauty.Validate(); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrPreviewBadRequest, err)
+		}
+	}
+	var (
+		canon canonicalSource
+		seed  = enhancement.Seed("sample")
+		owner = ""
+	)
+	if source == "" || source == sampleSourceID {
+		canon = sampleCanonical()
+	} else {
+		m, err := s.photoForSource(source)
+		if err != nil {
 			return nil, err
 		}
-		cfg.Beauty = beauty
+		if canon, err = s.loadCanonical(m); err != nil {
+			return nil, err
+		}
+		seed, owner = enhancement.Seed(m.ID, m.SHA256), m.ID
+	}
+	snap := s.effectiveSnapshot(true, presetID, intensity, beauty)
+	cfg, err := s.presets.Config(snap, seed)
+	if err != nil {
+		return nil, err
 	}
 	lutSum := ""
 	if snap.LUT != nil {
 		lutSum = snap.LUT.SHA256
 	}
-	key := cache.Key(srcID, snap.PresetID+"@"+strconv.Itoa(snap.PresetVersion), cfg.Hash(), lutSum, enhancement.ProcessingVersion, strconv.Itoa(width))
+	identity := analysisIdentity(canon.Identity)
+	if owner != "" {
+		identity += "|" + owner // the grain seed follows the media record
+	}
+	cb := canon.Image.Bounds()
+	if width > cb.Dx() && width > cb.Dy() {
+		width = max(cb.Dx(), cb.Dy())
+	}
+	key := cache.Key(identity, snap.PresetID+"@"+strconv.Itoa(snap.PresetVersion), cfg.Hash(), lutSum, enhancement.ProcessingVersion, strconv.Itoa(width))
 	started := time.Now()
+	ctx, cancel := context.WithTimeout(ctx, previewDeadline)
+	defer cancel()
 	data, hit, err := s.enhCache.Do(ctx, key, func() ([]byte, error) {
-		img, err := load()
-		if err != nil {
-			return nil, err
-		}
-		c, err := s.presets.Config(snap, seed)
-		if err != nil {
-			return nil, err
-		}
-		if beauty.Enabled {
-			c.Beauty = beauty
-			analyzer, err := s.skinAnalyzer()
-			if err != nil {
-				return nil, err
+		img := media.Fit(canon.Image, width, width)
+		var out image.Image
+		var err error
+		if cfg.Beauty.Enabled {
+			analysis, aerr := s.canonicalAnalysis(ctx, canon)
+			if aerr != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				return nil, fmt.Errorf("%w: %v", ErrPreviewUnavailable, aerr)
 			}
-			analysis, err := s.analyzeSkin(ctx, analyzer, srcID, img)
-			if err != nil {
-				return nil, err
-			}
-			regions := scaleFaceRegions(analysis.Faces, img.Bounds(), img.Bounds())
-			out, err := s.enh.ProcessWithSkinRegions(ctx, img, c, analysis.SkinMask, regions)
-			if err != nil {
-				return nil, err
-			}
-			return media.EncodeJPEG(out, 85)
+			mask, regions := analysisFor(analysis, cb, img.Bounds())
+			out, err = s.enh.ProcessWithSkinRegions(ctx, img, cfg, mask, regions)
+		} else {
+			out, err = s.enh.Process(ctx, img, cfg)
 		}
-		out, err := s.enh.Process(ctx, img, c)
 		if err != nil {
 			return nil, err
 		}

@@ -1,10 +1,11 @@
 # Skin enhancement model and runtime evaluation
 
-Status: PE-2 remains incomplete. A Windows x64 CPU runtime, pinned
-segmentation and detection models, and face-mask composition passed CI
-inference on licensed real photographs. The resulting masks and retouch output
-have not received visual quality review; this is real-image inference evidence,
-not photographic acceptance.
+Status: experimental. A Windows x64 CPU runtime, pinned segmentation and
+detection models, and face-mask composition pass inference on licensed real
+photographs. PE-3.0 corrected the detector's anchor decoding, added multi-scale
+detection and feature protection, and evaluated detection against hand-drawn
+ground truth (see [PE-3.0](PE3_0_STABILIZATION.md)). Results have been reviewed
+only by the engineer who wrote them; this is not photographic acceptance.
 
 ## Candidate analysis stack
 
@@ -20,10 +21,12 @@ The current candidate is a two-model stack from Google MediaPipe:
    clothes, and accessories.
 2. **BlazeFace Short Range float16 v1** supplies multi-face boxes and six sparse
    keypoints. It is smaller and uses the same LiteRT runtime as the segmenter.
-   Six points are not dense landmarks and cannot reliably protect eyebrows,
-   eyelashes, teeth, facial hair, glasses, makeup, or every occlusion. The
-   current sparse-point mask protection is only groundwork and is not accepted
-   as a production-quality semantic face parser.
+   Six points are not dense landmarks and cannot protect eyebrows, eyelashes,
+   teeth, facial hair, glasses or makeup by themselves. PE-3.0 therefore
+   protects those features from the image itself (a per-face skin model, see
+   [PE3_0_STABILIZATION.md](PE3_0_STABILIZATION.md#4-facial-feature-protection))
+   and keeps the keypoints only as a soft secondary safeguard. No third model
+   and no other inference engine was added; the evidence did not call for one.
 
 Both model cards state Apache License 2.0. The source versions are pinned to the
 official Google Cloud Storage paths below. CI downloads the exact artifacts,
@@ -63,8 +66,12 @@ processing with the bundled Windows models. Results: original portrait
 457,162 mask pixels; Mark Sherman portrait 3177×3971, two faces, 3,125,415
 mask pixels; Jlesly bearded portrait 2976×1984, three faces, 2,375,005 mask
 pixels. Each profile changed pixels inside its inferred mask and preserved
-pixels exactly outside it. The last two detection counts exceed the apparent
-single-subject fixture intent and need review against the generated overlays.
+pixels exactly outside it. The last two detection counts (2 and 3) were a
+detector defect, not extra people: the anchor table was laid out layer by layer
+instead of in MediaPipe's cell-by-cell order, which translated detections into
+ghost faces. With the corrected table the same raw outputs give 1, 2, 1 and 1,
+matching what is in the photographs. The face counts above are the PE-2 numbers
+and are kept as the record of the defect.
 These are real-image execution and mask-confinement results, not ground-truth
 mask accuracy, demographic coverage, retouch quality, subject release evidence,
 or a professional-photo quality claim. Visual evaluation still requires a
@@ -83,9 +90,16 @@ fresh-cache runtime extraction, app startup/session tests, notices, camera
 enumeration, and Windows spooler/GDI file-port printing.
 
 The BlazeFace detector is configured for 128×128 letterboxed RGB input,
-896 anchors, sigmoid confidence, and weighted NMS. Its six sparse points are
-used only to avoid the immediate eye, nose, mouth, and tragion areas. No face
-identity, expression, or biometric data is inferred or retained.
+896 anchors, sigmoid confidence, and weighted NMS. The anchors are generated the
+way MediaPipe's SSD anchor calculator does for this model (strides 8, 16, 16,
+16; same-stride layers merged; cell-major order): 16×16×2 = 512 anchors, then
+8×8×6 = 384. Because the model sees only 128×128 pixels, faces that are a few
+percent of a photograph's width are missed in a single pass, so the detector is
+also run over overlapping square tiles; a tile-only face is accepted only when it
+is repeated and confident, and every accepted face must also look like skin on
+its own crop. Its six sparse points are used only as a soft safeguard around the
+eyes, nose, mouth and tragion areas. No face identity, expression, or biometric
+data is inferred or retained.
 
 ## Quality and intended-use limits
 
@@ -96,12 +110,13 @@ face scale, position, rotation, and image quality. Those limits must be tested
 on DSLR portraits, group photos, moderately rotated faces, and partial
 occlusions before relying on its landmarks for mask protection.
 
-The combination is a candidate, not a quality claim. The current mask composes
-the segmenter's face-skin confidence with detected face bounds and sparse-point
-exclusion ellipses. Those ellipses cannot demonstrate protection for all listed
-features. Before enabling it for operators, visual review must confirm skin
-coverage and protection for eyes, lips, teeth, hair, glasses, facial hair, and
-clothing across diverse skin tones and lighting. A low-confidence or malformed
+The combination is a candidate, not a quality claim. The mask now composes the
+segmenter's face-skin confidence with a per-face skin model and soft keypoint
+safeguards. Protection of eyes, lashes, brows, lips, teeth, beards and glasses
+frames was seen working on the PE-3.0 evaluation photographs, with known
+weaknesses (shadowed skin and pale beards are partly left unretouched). Before
+operators rely on it, independent visual review must confirm skin coverage and
+protection across diverse skin tones, makeup and lighting, and on paper. A low-confidence or malformed
 result must fail closed to the existing PE-1 color-only path.
 
 ## Runtime and portable packaging gate

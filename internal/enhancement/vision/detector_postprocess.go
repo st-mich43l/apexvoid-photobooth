@@ -58,11 +58,17 @@ func DecodeFaces(boxes, scores []float32, source image.Rectangle, scale, padX, p
 	if len(boxes) != detectorBoxOutputN || len(scores) != detectorAnchorCount || source.Empty() || scale <= 0 || math.IsNaN(scale) || math.IsInf(scale, 0) {
 		return nil, errors.New("vision: invalid BlazeFace output or transform")
 	}
-	anchors := blazeFaceAnchors()
+	return decodeFacesWithAnchors(blazeFaceAnchors(), boxes, scores, source, scale, padX, padY)
+}
+
+func decodeFacesWithAnchors(anchors []faceAnchor, boxes, scores []float32, source image.Rectangle, scale, padX, padY float64) ([]Face, error) {
+	if len(anchors) != detectorAnchorCount {
+		return nil, errors.New("vision: invalid BlazeFace anchor table")
+	}
 	candidates := make([]faceCandidate, 0, 8)
 	for i := 0; i < detectorAnchorCount; i++ {
 		logit := float64(scores[i])
-		if !validScore(logit) {
+		if math.IsNaN(logit) || math.IsInf(logit, 0) {
 			return nil, errors.New("vision: invalid face detector score")
 		}
 		probability := 1 / (1 + math.Exp(-max(-100.0, min(100.0, logit))))
@@ -70,10 +76,15 @@ func DecodeFaces(boxes, scores []float32, source image.Rectangle, scale, padX, p
 			continue
 		}
 		r := boxes[i*detectorBoxValues : (i+1)*detectorBoxValues]
+		extreme := false
 		for _, v := range r {
-			if !validScore(float64(v)) {
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
 				return nil, errors.New("vision: invalid face detector regression")
 			}
+			extreme = extreme || math.Abs(float64(v)) > 1000
+		}
+		if extreme {
+			continue // a degenerate regression is not a face; it is not a model failure either
 		}
 		cx := float64(r[0])/detectorWidth + anchors[i].x
 		cy := float64(r[1])/detectorHeight + anchors[i].y
@@ -128,7 +139,32 @@ type faceCandidate struct {
 	score  float64
 }
 
+// blazeFaceAnchors reproduces the MediaPipe SSD anchor table for the short
+// range model (4 layers, strides 8/16/16/16, one aspect ratio, interpolated
+// scale => 2 anchors per layer cell). MediaPipe merges consecutive layers
+// that share a stride into one feature map and emits anchors cell by cell:
+// the three stride-16 layers therefore contribute 6 anchors per 8x8 cell, with
+// all six at the same centre, not three separate 8x8x2 blocks.
 func blazeFaceAnchors() []faceAnchor {
+	anchors := make([]faceAnchor, 0, detectorAnchorCount)
+	appendLayer := func(stride, perCell int) {
+		grid := detectorWidth / stride
+		for y := 0; y < grid; y++ {
+			for x := 0; x < grid; x++ {
+				for range perCell {
+					anchors = append(anchors, faceAnchor{(float64(x) + 0.5) / float64(grid), (float64(y) + 0.5) / float64(grid)})
+				}
+			}
+		}
+	}
+	appendLayer(8, 2)
+	appendLayer(16, 6)
+	return anchors
+}
+
+// legacyLayerMajorAnchors is the PE-2 (pre-3.0) ordering, kept only so tests
+// can demonstrate that it is wrong.
+func legacyLayerMajorAnchors() []faceAnchor {
 	anchors := make([]faceAnchor, 0, detectorAnchorCount)
 	for _, stride := range []int{8, 16, 16, 16} {
 		grid := detectorWidth / stride

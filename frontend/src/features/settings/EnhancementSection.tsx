@@ -6,7 +6,7 @@ import { ErrorNote, useAction } from "../../shared/ui";
 import { StateBlock } from "../studio/operator/parts";
 import type { EnhancementSettings } from "../../shared/types";
 import { BeforeAfter } from "../enhancement/PreviewImage";
-import { beautyProfiles, enhancementDefaults, presetDescription, presetName, useEnhancementPresets, usePreviewSource } from "../enhancement/presets";
+import { beautyIsCustomized, beautyProfiles, enhancementDefaults, presetDescription, presetName, useEnhancementPresets, usePreviewSource, useVisionStatus, type BeautyProfileId } from "../enhancement/presets";
 
 async function fileToBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -24,19 +24,24 @@ export function EnhancementSection({ value, onChange }: { value?: EnhancementSet
   const v = { ...enhancementDefaults, ...value };
   const { presets, state, reload, setPresets } = useEnhancementPresets();
   const preview = usePreviewSource();
-  const [shown, setShown] = useState({ id: v.defaultPresetId, intensity: v.defaultIntensity });
+  const vision = useVisionStatus();
+  // what the preview shows: colour AND beauty settle together, so dragging a slider issues one render when it stops
+  const [shown, setShown] = useState({ id: v.defaultPresetId, intensity: v.defaultIntensity, beauty: v.beauty });
   const file = useRef<HTMLInputElement>(null);
   const act = useAction();
-  // the slider can move quickly: the preview follows once it settles
+  // a slider can move quickly: the preview follows once it settles (the beauty sliders included)
+  const beautyKey = JSON.stringify(v.beauty);
   useEffect(() => {
-    const timer = window.setTimeout(() => setShown({ id: v.defaultPresetId, intensity: v.defaultIntensity }), 250);
+    const timer = window.setTimeout(() => setShown({ id: v.defaultPresetId, intensity: v.defaultIntensity, beauty: v.beauty }), 250);
     return () => window.clearTimeout(timer);
-  }, [v.defaultPresetId, v.defaultIntensity]);
+  }, [v.defaultPresetId, v.defaultIntensity, beautyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const selected = presets.find((p) => p.id === v.defaultPresetId);
   const builtins = presets.filter((p) => p.builtin), custom = presets.filter((p) => !p.builtin);
   const set = (patch: Partial<EnhancementSettings>) => onChange({ ...v, ...patch });
   const percent = Math.round(v.defaultIntensity * 100);
   const beauty = v.beauty;
+  const customized = beauty.enabled && beautyIsCustomized(beauty);
+  const usable = vision.state === "ready";
   const setBeauty = (patch: Partial<typeof beauty>) => set({ beauty: { ...beauty, ...patch } });
   const beautyRange = (key: "smoothing"|"toneBalance"|"illumination"|"texturePreservation"|"rednessCorrection", label: TranslationKey) => <label>{t(label)}
     <span className="enh-range"><input type="range" min={0} max={100} step={5} value={Math.round(beauty[key]*100)} aria-valuetext={`${Math.round(beauty[key]*100)}%`}
@@ -51,10 +56,19 @@ export function EnhancementSection({ value, onChange }: { value?: EnhancementSet
       {state === "error" && <StateBlock kind="error" action={<button onClick={() => { void reload(); }}>{t("tryAgain")}</button>}>{t("enhListFailed")}</StateBlock>}
       <div className="form">
         <fieldset className="form"><legend>{t("beautyTitle")}</legend>
-          <label>{t("beautyProfile")}<select aria-label={t("beautyProfile")} value={beauty.profile} onChange={(e) => set({ beauty: { ...beautyProfiles[e.target.value as keyof typeof beautyProfiles] } })}>
-            <option value="off">{t("beautyOff")}</option><option value="natural">{t("beautyNatural")}</option><option value="soft">{t("beautySoft")}</option><option value="studio">{t("beautyStudio")}</option>
+          <p className="muted small"><span className="enh-tile-badge">{t("beautyExperimental")}</span></p>
+          <label>{t("beautyProfile")}<select aria-label={t("beautyProfile")} value={customized ? "custom" : beauty.profile} onChange={(e) => set({ beauty: { ...beautyProfiles[e.target.value as BeautyProfileId] } })}>
+            <option value="off">{t("beautyOff")}</option>
+            <option value="natural" disabled={!usable && beauty.profile !== "natural"}>{t("beautyNatural")}</option>
+            <option value="soft" disabled={!usable && beauty.profile !== "soft"}>{t("beautySoft")}</option>
+            <option value="studio" disabled={!usable && beauty.profile !== "studio"}>{t("beautyStudio")}</option>
+            {customized && <option value="custom" disabled>{`${t(`beauty${beauty.profile.charAt(0).toUpperCase()}${beauty.profile.slice(1)}` as TranslationKey)} (${t("beautyCustom").toLowerCase()})`}</option>}
           </select></label>
-          <label className="check"><input type="checkbox" checked={beauty.enabled} onChange={(e) => set({ beauty: { ...(e.target.checked ? beautyProfiles.natural : beautyProfiles.off) } })} /> {t("beautyEnable")}</label>
+          {(vision.state === "unavailable" || vision.state === "error") && <p className="warn-text small" role="alert">
+            {beauty.enabled ? t("beautyOnButUnavailable") : vision.state === "error" ? t("beautyStatusError") : t("beautyUnavailable")}{" "}
+            <button type="button" onClick={() => { void vision.check(); }}>{t("beautyRecheck")}</button>
+          </p>}
+          <label className="check"><input type="checkbox" checked={beauty.enabled} disabled={!beauty.enabled && !usable} onChange={(e) => set({ beauty: { ...(e.target.checked ? beautyProfiles.natural : beautyProfiles.off) } })} /> {t("beautyEnable")}</label>
           <label className="check"><input type="checkbox" checked={beauty.protectSkinColors} disabled={!beauty.enabled} onChange={(e) => setBeauty({ protectSkinColors: e.target.checked })} /> {t("beautyProtect")}</label>
           {beautyRange("smoothing","beautySmoothing")}{beautyRange("toneBalance","beautyTone")}{beautyRange("illumination","beautyLight")}{beautyRange("texturePreservation","beautyTexture")}{beautyRange("rednessCorrection","beautyRedness")}
         </fieldset>
@@ -81,10 +95,10 @@ export function EnhancementSection({ value, onChange }: { value?: EnhancementSet
         </label>
       </div>
       {boot?.mediaBase && state !== "error" && <>
-        <BeforeAfter preset={shown.id} name={selected ? presetName(selected, language) : t("enhPreviewAfter")} intensity={shown.intensity} source={preview.source} beauty={beauty} />
-        <label className="check small"><input type="checkbox" checked={preview.source === "latest"} disabled={!preview.hasPhoto && preview.source === "sample"}
+        {!preview.resolving && <BeforeAfter preset={shown.id} name={selected ? presetName(selected, language) : t("enhPreviewAfter")} intensity={shown.intensity} source={preview.source} beauty={shown.beauty} />}
+        <label className="check small"><input type="checkbox" checked={!preview.isSample} disabled={!preview.hasPhoto && preview.isSample}
           onChange={(e) => preview.setSource(e.target.checked ? "latest" : "sample")} /> {t("enhPreviewLatest")}</label>
-        {preview.source === "sample" && <p className="muted small">{t("enhPreviewSample")}</p>}
+        {preview.isSample && <p className="muted small">{t("enhPreviewSample")}</p>}
       </>}
       <div className="row tight">
         <button onClick={() => set({ defaultPresetId: enhancementDefaults.defaultPresetId, defaultIntensity: enhancementDefaults.defaultIntensity })}>{t("enhReset")}</button>

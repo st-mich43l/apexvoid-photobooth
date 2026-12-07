@@ -356,8 +356,8 @@ func TestEnhancementPreviewIsServedCachedAndAuthenticated(t *testing.T) {
 	if img, err := media.Decode(after); err != nil || img.Bounds().Dx() != 300 {
 		t.Fatalf("preview decode: %v", err)
 	}
-	if r, _ := get("preset=does-not-exist&src=sample&t=" + tok); r.StatusCode != 404 {
-		t.Fatalf("unknown style must be 404, got %d", r.StatusCode)
+	if r, _ := get("preset=does-not-exist&src=sample&t=" + tok); r.StatusCode != 400 {
+		t.Fatalf("unknown style must be 400 (bad request), got %d", r.StatusCode)
 	}
 	if r, _ := get("preset=seoul-soft&src=latest&t=" + tok); r.StatusCode != 404 {
 		t.Fatalf("latest photo with an empty library must be 404, got %d", r.StatusCode)
