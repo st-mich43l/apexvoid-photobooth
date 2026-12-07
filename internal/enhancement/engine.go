@@ -103,7 +103,15 @@ func (e *Engine) ProcessWithSkinRegions(ctx context.Context, src image.Image, cf
 		if skinMask.Bounds().Dx() != b.Dx() || skinMask.Bounds().Dy() != b.Dy() {
 			return nil, errors.New("enhancement: skin mask dimensions do not match the source")
 		}
-		beautified, err := ApplyBeautyWithRegions(ctx, src, skinMask, faceRegions, cfg.Beauty)
+		// The skin pass takes a processing slot like the colour pass, so previews
+		// and printing together stay within the engine's concurrency limit.
+		select {
+		case e.sem <- struct{}{}:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		beautified, err := applyBeauty(ctx, src, skinMask, faceRegions, cfg.Beauty, e.workers)
+		<-e.sem
 		if err != nil {
 			return nil, err
 		}

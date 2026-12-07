@@ -70,6 +70,22 @@ export interface GuestSessionLook { sessionId: string; mode: GuestMode; lookId: 
 export interface CompositionPreview { key: string; revision: number; lookId: string; width: number; height: number; status: "applied" | "color_only" | "no_face" | "original" | "unprocessed" }
 /** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */
 export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<EnhancementSettings> };
+/** Enhancement Studio (operator): the booth's look as edited in the studio; names match the settings object. */
+export type StudioLook = Pick<EnhancementSettings, "enabled" | "defaultPresetId" | "defaultIntensity" | "beauty">;
+/** One rendered comparison. Everything here describes exactly the two images behind beforeKey and afterKey. */
+export interface StudioPreview {
+  seq: number; superseded: boolean; source: string; sourceRevision: string; beforeKey: string; afterKey: string;
+  width: number; height: number; sourceWidth: number; sourceHeight: number; fullResolution: boolean;
+  configHash: string; processingVersion: string; analysisRecipe: string;
+  color: { applied: boolean; presetId: string; intensity: number; fallback?: string };
+  beauty: { requested: boolean; applied: boolean; reason?: string; config: BeautySettings };
+  /** -1: the photo was not analysed */
+  faces: number; analysisMs: number; renderMs: number; cached: boolean;
+}
+export interface StudioFace { x: number; y: number; w: number; h: number; confidence: number }
+export interface StudioAnalysis { source: string; sourceRevision: string; faces: StudioFace[]; skinCoverage: number; analysisMs: number; cached: boolean }
+export interface StudioApplyResult { conflict: boolean; saved: StudioLook; settings?: Settings }
+
 export interface EnhancementPreset {
   id: string; version: number; nameKey?: string; descriptionKey?: string; name?: string; category: string; builtin: boolean;
   defaultIntensity: number; colorProfile: string; lut?: { sha256: string; title?: string; size?: number; amount: number } | null;

@@ -42,6 +42,9 @@ type Snapshot struct {
 	LUT           *LUTRef              `json:"lut,omitempty"`
 	Beauty        BeautyConfig         `json:"beauty,omitempty"`
 	BeautyModel   *BeautyModelIdentity `json:"beautyModel,omitempty"`
+	// AnalysisRecipe pins how the picture is prepared for analysis (PE-3.1);
+	// empty in older snapshots, whose BeautyModel.Preprocessing still pins the rest.
+	AnalysisRecipe string `json:"analysisRecipe,omitempty"`
 	// Fallback says why the configured style was replaced by Original when the
 	// snapshot was taken (for example "preset_unavailable").
 	Fallback string `json:"fallback,omitempty"`

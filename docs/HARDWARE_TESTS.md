@@ -218,3 +218,23 @@ ran it, date.
 | J8 | Two guests back to back; tap Home during review for the first | The second guest never sees the first one's photos, thumbnails or preview | UNVERIFIED |
 | J9 | Landscape and portrait touchscreen at 100 %, 125 % and 150 % scaling | Large touch targets, nothing overlapped or clipped | UNVERIFIED |
 | J10 | Time a full session on the booth machine (N100 class if that is the target) | Record new-thumbnail and final-preview times against the targets in ENHANCEMENT_BENCHMARKS.md | UNVERIFIED |
+
+## K. PE-3.1 Enhancement Studio (real desktop window)
+
+Status of every row: **UNVERIFIED**. The studio was tested with automated tests and in a headless browser against the
+real Go service. It has not been opened by the project in the Wails/WebView2 window, on a touchscreen or on the booth
+machine.
+
+Record: machine, Windows version, display size and scaling, app version, who ran it, date.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| K1 | Studio → **Enhance**, and Prepare Booth → **Open Enhancement Studio** | The workspace opens on the latest photo | UNVERIFIED |
+| K2 | Take a new photo elsewhere, come back without choosing | Nothing changes until **Latest photo** is pressed | UNVERIFIED |
+| K3 | Split divider, pinch zoom and drag on the touchscreen | Smooth, both sides stay aligned, the page does not scroll | UNVERIFIED |
+| K4 | **Face detail** and **1:1** on a group photo | Each face is framed; 1:1 says "Full resolution" and is sharp | UNVERIFIED |
+| K5 | Drag the intensity and smoothing sliders on the booth machine | The preview follows; note the felt delay | UNVERIFIED |
+| K6 | **Apply to Booth**, then run a guest session and print | The print matches the studio's After | UNVERIFIED |
+| K7 | Change something, then press another page and **Open Booth Mode** | Asked to stay, discard or apply | UNVERIFIED |
+| K8 | Landscape and portrait, 100 %, 125 % and 150 % scaling, English and Vietnamese | Nothing clipped, no horizontal scroll, Apply always reachable | UNVERIFIED |
+| K9 | Live view or Booth running while the studio renders at full resolution | The camera preview does not stall | UNVERIFIED |

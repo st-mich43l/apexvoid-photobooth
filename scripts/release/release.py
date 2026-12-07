@@ -33,8 +33,9 @@ COMMIT = re.compile(r"^[0-9a-f]{40}$")
 MANIFEST_URL = "https://photobooth.apexvoid.net/downloads/index.json"
 VARIANTS = {"standard": False, "canon": True}  # variant -> includes the Canon SDK
 REQUIRED_GATES = {"standard": ["applicationLicense", "ffmpegLgpl"], "canon": ["applicationLicense", "ffmpegLgpl", "canonRedistribution"]}
-FFMPEG_BUILD = "ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1"
-FFMPEG_RELEASE = "https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45"
+FFMPEG_PIN = json.loads((Path(__file__).resolve().parent / "ffmpeg.json").read_text(encoding="utf-8"))
+FFMPEG_BUILD = FFMPEG_PIN["build"]
+FFMPEG_RELEASE = FFMPEG_PIN["releasePage"]
 
 
 class ReleaseError(Exception):
@@ -223,7 +224,7 @@ def assemble(exe: Path, notices: Path, out: Path, version: str, commit: str, var
         f"- Application: commit `{commit}` of https://github.com/st-mich43l/apexvoid-photobooth (master branch)"
         + (", MIT License (LICENSE.txt).\n" if (root / "LICENSE").is_file() else ".\n")
         + f"- FFmpeg (LGPL v3, unmodified, run as a separate process): build `{FFMPEG_BUILD}` from {FFMPEG_RELEASE};\n"
-        "  the FFmpeg source is available from https://ffmpeg.org/ and the build configuration from\n"
+        f"  its source is commit {FFMPEG_PIN['sourceCommit']} of https://github.com/FFmpeg/FFmpeg and the build configuration is from\n"
         "  https://github.com/BtbN/FFmpeg-Builds. The executable unpacks it to\n"
         "  `%LOCALAPPDATA%\\ApexVoidPhotobooth\\bin\\` and any `ffmpeg.exe` you place next to the application replaces it.\n"
         + ("- Canon EDSDK: proprietary, redistributed under Canon's terms; no source is available.\n" if VARIANTS[variant] else ""),

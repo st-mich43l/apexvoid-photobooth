@@ -23,6 +23,7 @@ A local-first Windows photobooth for events: connect a camera, guide guests thro
 - **Media library:** local SQLite metadata and files, paginated session browsing, search, editing, session ZIP export, recoverable trash and restoration.
 - **Photo enhancement (optional, off by default):** a native colour-grading engine grades the selected photos before they are placed in the frame. It offers eight original ApexVoid styles plus Original, an intensity control, and safe import of 3D `.cube` LUTs; switch it on and choose the style in **Studio → Prepare Booth**, and Booth shows the style in use. Original photos are never changed, and each session keeps the style it was shot with.
 - **Guest choice of look (optional, off by default):** the operator picks which looks Booth guests may choose; guests see the look on their photos, approve the finished picture and get exactly that. See [Guest choice](docs/GUEST_ENHANCEMENT.md).
+- **Enhancement Studio:** an operator workspace (**Studio → Enhance**) to compare colour styles and the experimental skin enhancement on a real photo, inspect faces up close, and apply the result to future sessions.
 - **Operator tools:** setup and readiness checks, a complete English/Vietnamese interface, an independent guest-language preference, offline support diagnostics, and library backup and recovery guidance.
 
 ## Download and run
@@ -75,6 +76,7 @@ The production-style CI build embeds both dependencies and Windows resources. Ru
 | [Photo enhancement](docs/PHOTO_ENHANCEMENT.md) | Colour-grading pipeline, LUT support, session snapshots, failure handling |
 | [Skin enhancement (PE-2)](docs/SKIN_ENHANCEMENT.md) | Experimental, not release-ready; local vision models, profile controls, and current acceptance gaps |
 | [Guest choice of look (PE-4)](docs/GUEST_ENHANCEMENT.md) | Booth look selection, approval, session isolation and limits; not yet accepted on hardware |
+| [Enhancement Studio](docs/PE3_1_ENHANCEMENT_STUDIO.md) | The operator workspace: comparison, draft and apply, inspector, reproducibility |
 | [Enhancement presets](docs/ENHANCEMENT_PRESETS.md) | The built-in styles, quality guards and versioning |
 | [Enhancement benchmarks](docs/ENHANCEMENT_BENCHMARKS.md) | Measured latency and memory, and what is not yet measured |
 | [Hardware tests](docs/HARDWARE_TESTS.md) | Device, touchscreen, filesystem and endurance test procedures |

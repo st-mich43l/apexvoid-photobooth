@@ -11,7 +11,7 @@ PE-1 adds a photographic colour-grading engine. It grades the photos a guest sel
 the frame. Phase 1 covers colour and tone only. It contains **no** skin smoothing, face detection, reshaping,
 whitening, real-time camera filters or video enhancement. (Booth guests can choose a look since PE-4; see
 [GUEST_ENHANCEMENT.md](GUEST_ENHANCEMENT.md).) See
-[Future work](#future-work-pe-2-and-later).
+[Future work](#future-work-pe-3-and-later).
 
 Enhancement is **off by default**. Existing installations and every session made before PE-1 render exactly as
 before.
@@ -218,6 +218,9 @@ snapshot stored in `sessions.enhancement`, for example:
   algorithm change must bump this version (it is also part of every cache key).
 - If the configured default style no longer exists, the session uses Original and records
   `"fallback":"preset_unavailable"`.
+- A finished composition is a stored file and is never re-rendered. Re-making one from an older session is a new
+  render; its record carries `compatibility` when this build cannot promise the original pixels
+  ([details](PE3_1_ENHANCEMENT_STUDIO.md#reproducibility)).
 
 ## Previews and cache
 
@@ -227,6 +230,12 @@ media server returns a JPEG. Use `preset=original` for the "before" image. Sourc
 - `sample`: the synthetic test scene.
 - `latest`: the newest active photo in the library.
 - `<mediaID>`: one specific photo.
+
+Responses are not kept by the browser, so an edited photo is rendered again.
+
+The Enhancement Studio uses two more routes with the same token: `/enhance/result?key=` serves an image that
+`RenderStudioPreview` has just rendered into the cache below (404 once evicted), and
+`/enhance/overlay?src=&layer=mask|protected` draws the inspector layers.
 
 The derivative cache:
 
@@ -383,7 +392,7 @@ production-supported enhancement path until those gates pass.
 
 ## Future work (PE-3 and later)
 
-- **PE-3.1 Enhancement Studio**: designed in [PE3_1_ENHANCEMENT_STUDIO.md](PE3_1_ENHANCEMENT_STUDIO.md),
-  not implemented.
+- **PE-3.2**: further colour work. The operator workspace itself is the
+  [Enhancement Studio](PE3_1_ENHANCEMENT_STUDIO.md).
 - `Engine.Process` is the single entry point, so GPU or tetrahedral implementations can be added behind it without
   changing callers.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Window } from "@wailsio/runtime";
 import { enterFullscreen, leaveFullscreen } from "../../shared/fullscreen";
 import { useApp, useT } from "../../app/state";
@@ -7,6 +7,7 @@ import { MigrationDialog } from "../settings/MigrationDialog";
 import { CameraPage } from "../camera/pages/CameraPage";
 import { Dashboard } from "../dashboard/Dashboard";
 import { DiagnosticsPage } from "../diagnostics/DiagnosticsPage";
+import { EnhancementStudio, type LeaveGuard } from "../enhancement/studio/EnhancementStudio";
 import { Gallery } from "../gallery/pages/Gallery";
 import { PhotoPage } from "../photo/PhotoPage";
 import { SettingsPage } from "../settings/pages/Settings";
@@ -19,7 +20,7 @@ import { PreparePage } from "./operator/PreparePage";
 import { useOpenBooth } from "./operator/useOpenBooth";
 
 /** Daily operation first; the rest under Tools. Every page that existed before is still here. */
-export const NAV_MAIN: Array<[string, string]> = [["dashboard", "Dashboard"], ["prepare", "Prepare Booth"], ["camera", "Camera"], ["printer", "Printer"], ["frames", "Frames"], ["gallery", "Gallery"]];
+export const NAV_MAIN: Array<[string, string]> = [["dashboard", "Dashboard"], ["prepare", "Prepare Booth"], ["camera", "Camera"], ["printer", "Printer"], ["frames", "Frames"], ["enhance", "Enhance"], ["gallery", "Gallery"]];
 export const NAV_TOOLS: Array<[string, string]> = [["photo", "Photo"], ["video", "Video"], ["settings", "Settings"], ["diagnostics", "Diagnostics"]];
 const NAV = [...NAV_MAIN, ...NAV_TOOLS];
 
@@ -54,7 +55,15 @@ export function Studio({ onBooth }: { onBooth: () => void }) {
   // #camera, #gallery … deep-link straight to a page (handy for support and screenshots)
   const [page, setPage] = useState(() => (NAV.some(([id]) => id === window.location.hash.slice(1).split("/")[0]) ? window.location.hash.slice(1).split("/")[0] : "dashboard"));
   const ok = camera.device && camera.state !== "error" && !camera.reconnecting;
-  const go = useCallback((id: string) => { setPage(id); try { window.history.replaceState(null, "", `#${id}`); } catch { /* not available in some web views */ } }, []);
+  // a page with unsaved work (the Enhancement Studio) is asked before it is left, whichever way out is taken
+  const leave: LeaveGuard = useRef(null);
+  const unlessUnsaved = useCallback((then: () => void) => { if (leave.current) leave.current(then); else then(); }, []);
+  const current = useRef(page);
+  current.current = page;
+  const go = useCallback((id: string) => {
+    const open = () => { setPage(id); try { window.history.replaceState(null, "", `#${id}`); } catch { /* not available in some web views */ } };
+    if (current.current === id) open(); else unlessUnsaved(open);
+  }, [unlessUnsaved]);
   // every way into Booth Mode checks readiness first (one launch at a time, failing items listed, no camera is switched)
   const booth = useOpenBooth(onBooth, go);
   const navButton = ([id, label]: [string, string]) => (
@@ -74,7 +83,7 @@ export function Studio({ onBooth }: { onBooth: () => void }) {
             <span className="camera-status">{ok ? <Badge kind={camera.device!.simulated ? "sim" : "ok"}>{camera.device!.simulated ? t("demoCameraBadge") : camera.device!.name}</Badge>
               : camera.reconnecting ? <Badge kind="warn">{t("reconnectingBadge")}</Badge> : <Badge kind="err">{t("noCameraBadge")}</Badge>}</span>
             <button className="fullscreen-btn" onClick={toggleFullscreen} disabled={fullscreenBusy} aria-label={t(fullscreen ? "exitFullscreen" : "enterFullscreen")} title={t(fullscreen ? "exitFullscreen" : "enterFullscreen")} aria-pressed={fullscreen}><Icon name={fullscreen ? "fullscreenExit" : "fullscreen"} size={19} /></button>
-            <button className="booth-action" onClick={booth.open} disabled={booth.busy} aria-label={t("boothOpenLabel")}><Icon name="play" size={16} />{t("boothOpenLabel")}</button>
+            <button className="booth-action" onClick={() => unlessUnsaved(booth.open)} disabled={booth.busy} aria-label={t("boothOpenLabel")}><Icon name="play" size={16} />{t("boothOpenLabel")}</button>
           </div>
         </header>
         {fullscreenError && <div className="note warn banner" role="alert">{t("fullscreenFailed")}</div>}
@@ -88,6 +97,7 @@ export function Studio({ onBooth }: { onBooth: () => void }) {
         {page === "video" && <VideoPage />}
         {page === "gallery" && <Gallery />}
         {page === "frames" && <Frames />}
+        {page === "enhance" && <EnhancementStudio leave={leave} />}
         {page === "printer" && <PrinterPage />}
         {page === "settings" && <SettingsPage />}
         {page === "diagnostics" && <DiagnosticsPage />}

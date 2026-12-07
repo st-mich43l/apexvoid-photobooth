@@ -371,6 +371,17 @@ func TestGuestOriginalAndBeautyOnly(t *testing.T) {
 	if r := record(t, s, done.ResultID); !r.BeautyApplied || r.BeautyProfile != "soft" {
 		t.Fatalf("%+v", r)
 	}
+	// a guest session pins its analysis like any other, so Gallery has no compatibility note
+	raw, err := s.store.Enhancement(done.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap, err := enhancement.ParseSnapshot(raw); err != nil || snap.AnalysisRecipe != canonicalVersion {
+		t.Fatalf("%+v %v", snap, err)
+	}
+	if r := record(t, s, done.ResultID); r.Compatibility != "" {
+		t.Fatalf("%+v", r)
+	}
 }
 
 func TestGuestSkinRuntimeFailureIsReportedNeverClaimed(t *testing.T) {
@@ -408,7 +419,7 @@ func TestGuestSkinRuntimeFailureIsReportedNeverClaimed(t *testing.T) {
 func TestGuestLooksWithoutSkinRuntime(t *testing.T) {
 	s := guestApp(t, enhancement.GuestSelection)
 	s.visionOverride = nil
-	s.visionOnce.Do(func() { s.visionErr = errors.New("runtime not bundled") })
+	s.visionTried, s.visionErr = true, errors.New("runtime not bundled")
 	o := s.GuestEnhancementOptions()
 	if !slices.Equal(lookIDs(o.Looks), []string{"original", "warm", "noir"}) || !o.Looks[2].Limited {
 		t.Fatalf("%+v", o.Looks)

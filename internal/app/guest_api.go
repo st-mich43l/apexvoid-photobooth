@@ -219,10 +219,7 @@ func (s *Service) guestLooks() []enhancement.SessionLook {
 		if recipe.Fallback != "" {
 			continue
 		}
-		if recipe.Beauty.Enabled {
-			model := currentBeautyModelIdentity()
-			recipe.BeautyModel = &model
-		}
+		pinBeauty(&recipe)
 		out = append(out, enhancement.SessionLook{ID: l.ID, Name: l.Name, PresetID: l.PresetID, Beauty: l.Beauty, Limited: limited, Recipe: recipe})
 	}
 	return out

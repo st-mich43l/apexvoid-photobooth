@@ -35,12 +35,12 @@ function useFailureReason(failed: boolean, source: PreviewSource, beautyOn: bool
 }
 
 /** One preview from the loopback renderer. Loading and failure are shown (with a retry), never a broken image. */
-export function PreviewImage({ preset, intensity, width, source, alt, className = "", beauty }: { preset: string; intensity: number; width: number; source: PreviewSource; alt: string; className?: string; beauty?: BeautySettings }) {
+export function PreviewImage({ preset, intensity, width, source, alt, className = "", beauty, revision = 0 }: { preset: string; intensity: number; width: number; source: PreviewSource; alt: string; className?: string; beauty?: BeautySettings; /** bump to fetch again after the photo was edited */ revision?: number }) {
   const { boot, settings } = useApp();
   const t = (key: TranslationKey) => translate(settings?.language, key);
   const [nonce, setNonce] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
-  const url = previewUrl(boot, { preset, intensity, width, source, beauty, nonce });
+  const url = previewUrl(boot, { preset, intensity, width, source, beauty, nonce: revision * 1000 + nonce });
   const { state, imgProps } = useImageLifecycle({
     src: url, automaticRetries: 1, retryDelaysMs: [600], timeoutMs: PREVIEW_TIMEOUT_MS,
     onFailed: (reason) => setTimedOut(reason === "load_timeout"),

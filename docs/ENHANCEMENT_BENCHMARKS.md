@@ -112,6 +112,26 @@ PE2_PORTRAIT_FIXTURE_DIR=<fixtures> go test -count=1 -v -tags embedvision ./inte
 
 CI runs the same test on its Windows runner and puts the numbers in the job summary.
 
+## Enhancement Studio (PE-3.1)
+
+One run of `TestLicensedPortraitStudio` with the bundled models on a development PC (AMD Ryzen 7 PRO 7840U, 16
+threads) on four licensed portraits of 2 to 13 MP. **Not an N100 measurement.**
+
+| Step | n | p50 | p95 |
+| --- | --- | --- | --- |
+| First preview of a photo, including analysis (1280 px) | 4 | 1.11 s | 1.30 s |
+| While a slider is dragged (480 px, analysis cached) | 32 | 57 ms | 68 ms |
+| After release (1280 px) | 32 | 99 ms | 132 ms |
+| Full resolution | 4 | 1.08 s | 2.20 s |
+
+The runtime started in 215 ms. A full-resolution render that was replaced returned 306 ms after the newer request,
+which itself took 41 ms. The test process reserved at most 527 MB of heap. Windows CI repeats the run and writes the
+lines to its job summary.
+
+PE-3.0's slowest full-resolution case (5 s, a 24 MP photo) was the single-threaded skin pass. On the same PC under
+WSL, a 24 MP benchmark of that pass went from 4.18 s to 1.23 s with identical pixels. UI responsiveness on the booth
+machine has not been measured.
+
 ## How to reproduce
 
 ```sh

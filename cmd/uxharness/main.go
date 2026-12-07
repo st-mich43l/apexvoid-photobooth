@@ -116,6 +116,7 @@ func main() {
 	fewFrames := flag.Bool("few-frames", false, "leave the default set of frames (instead of switching every design on)")
 	printer := flag.Bool("printer", true, "configure the fake printer")
 	seed := flag.Int("seed-sessions", 0, "create synthetic completed sessions for gallery screenshots")
+	photos := flag.String("photos", "", "import every .jpg in this folder as a captured photo (face tests with licensed pictures; keep their screenshots local)")
 	seedGallery := flag.Bool("seed-gallery", false, "create the Gallery session-detail scenarios (compositions, videos, print jobs)")
 	guest := flag.String("guest", "", "guest choice mode (guest_selection | guest_flexible) with a few sample looks")
 	flag.Parse()
@@ -174,6 +175,12 @@ func main() {
 			}
 		}
 		if err = db.Close(); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	if *photos != "" {
+		if err := importPhotos(st.MediaDir, *photos); err != nil {
 			log.Fatal(err)
 		}
 	}
@@ -287,4 +294,37 @@ func main() {
 	})
 	log.Printf("uxharness on http://%s (media in %s)", *addr, dir)
 	log.Fatal(http.ListenAndServe(*addr, mux))
+}
+
+// importPhotos adds each .jpg of a folder as its own completed session, in name order (the last is the latest photo).
+func importPhotos(root, dir string) error {
+	files, err := filepath.Glob(filepath.Join(dir, "*.jpg"))
+	if err != nil || len(files) == 0 {
+		return fmt.Errorf("no .jpg photos in %s", dir)
+	}
+	db, err := storage.Open(storage.Layout{Root: root})
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	store := sessions.New(db)
+	for i, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		at := time.Now().UTC().Add(-time.Duration(len(files)-i) * time.Minute)
+		store.SetClock(func() time.Time { return at })
+		sess, err := store.Create("photo", 1, "", false)
+		if err != nil {
+			return err
+		}
+		if _, err := store.AddPhoto(sess.ID, sessions.PhotoInput{Data: data, Source: "imported test photo"}); err != nil {
+			return err
+		}
+		if err := store.SetStatus(sess.ID, sessions.StatusCompleted, ""); err != nil {
+			return err
+		}
+	}
+	return nil
 }

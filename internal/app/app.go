@@ -72,7 +72,8 @@ type Service struct {
 	presets        *presets.Registry   // enhancement styles; custom LUTs live in the library
 	enhCache       *cache.Cache        // enhancement previews
 	visionCache    *vision.AnalysisCache
-	visionOnce     sync.Once
+	visionMu       sync.Mutex // guards the three fields below; held while the runtime loads
+	visionTried    bool
 	visionAnalyzer *vision.RuntimeAnalyzer
 	visionErr      error
 	visionOverride vision.Analyzer // tests only: replaces the bundled runtime
@@ -81,6 +82,7 @@ type Service struct {
 	guestCache     *cache.Cache    // thumbnails of the session on screen; emptied when it ends
 	guestSources   *sourceCache    // its decoded photos; emptied when it ends
 	thumbs         *thumbWorker    // prepares guest thumbnails in the background
+	studio         *studioState
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -172,6 +174,7 @@ func New(o Options) (*Service, error) {
 	s.enhCache = cache.New(enhancePreviewCacheMB << 20)
 	s.visionCache = vision.NewAnalysisCache(64 << 20)
 	s.previewSources = newSourceCache(previewSourceEntries)
+	s.studio = &studioState{}
 	s.guestCache = cache.New(guestThumbCacheMB << 20)
 	s.guestSources = newSourceCache(guestSourceEntries)
 	s.thumbs = newThumbWorker(s.prepareThumb)

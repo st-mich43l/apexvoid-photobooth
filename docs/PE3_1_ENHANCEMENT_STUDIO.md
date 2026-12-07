@@ -1,108 +1,117 @@
-# PE-3.1: Enhancement Studio (architecture, not implemented)
+# PE-3.1: Enhancement Studio
 
-This is a design for the next step. PE-3.0 deliberately builds only the
-foundations it needs (a pinned source model and one shared pipeline). The studio
-itself is not built, and nothing here is a commitment on scope or timing.
+The operator workspace for tuning the booth's look against a real photo. Open it
+from **Enhance** in the Studio navigation, or **Open Enhancement Studio** on
+Prepare Booth. Guests have no way into it.
 
-## Purpose
+Skin enhancement stays **Experimental**: the studio does not change any of the
+open acceptance gates in [SKIN_ENHANCEMENT.md](SKIN_ENHANCEMENT.md#remaining-acceptance-work).
 
-Let an operator tune the look (colour style plus beauty) against a real photo,
-compare it with the original, and save it as the booth's setting, with what they
-see matching what prints.
+![Enhancement Studio, split comparison](img/pe3.1/studio-split-1920x1080.jpg)
 
-## What PE-3.0 already provides
+## What the operator can do
 
-| Piece | Where | What it gives the studio |
-| --- | --- | --- |
-| Fixed preview source | `ResolveEnhancementSource`, `ListEnhancementSources` (`internal/app/enhance_source.go`) | A source is `sample` or one media ID. `latest` is resolved once, so the photo under the sliders never changes by itself. |
-| Content identity | SHA-256 of the edited bytes | Re-editing a photo invalidates its previews; an unchanged photo never re-analyses. |
-| One analysis | canonical image ≤ 1280 px, shared by every preview width and print | Slider drags reuse face geometry and the mask. |
-| One effective config | `effectiveSnapshot` / `SnapshotWithBeauty` | The studio's "After" is built by the same code path as a print snapshot. |
-| Typed preview errors | 400 / 404 / 503 / 504 / 500 | The studio can say why a preview failed. |
-| One image lifecycle | `useImageLifecycle` | Loading, retry, timeout and stale-response rejection are not re-implemented. |
-| Independent controls | colour and beauty state are independent in every combination | Any combination can be compared. |
+| Task | How |
+| --- | --- |
+| Choose a photo | Sample scene, Latest photo, or a recent thumbnail (up to 60). The photo changes only when you choose; a new capture never replaces it. |
+| Compare | Split (default), Side by side, Enhanced only, Original only. |
+| Inspect | Zoom, drag, pinch or mouse wheel; both panes move together. **Face detail** frames each face in turn. **1:1** renders at full resolution first, then shows one photo pixel per screen pixel. |
+| Adjust colour | On or off, any built-in or custom LUT style, intensity, back to the style's default. |
+| Adjust skin | Off, Natural, Soft, Studio, five sliders and skin-colour protection, back to the profile's values. Independent of colour. |
+| Keep or drop | **Apply to Booth** or **Revert**. Leaving with unsaved changes asks first. |
 
-## Components
+Keyboard: the divider moves with the arrow keys, Home and End; the canvas takes
+`+`, `-`, `0` and the arrows.
 
-```
-Settings ▸ Enhancement Studio
-├─ SourcePicker        recent photos + "sample"; shows the fixed source ID in use
-├─ ComparisonStage     Before | After, split slider or side by side, zoom + pan synced
-├─ StyleControls       colour style, intensity (existing PE-1 controls)
-├─ BeautyControls      profile, sliders (existing PE-2 controls, debounced)
-├─ AnalysisInspector   optional overlay: face boxes, skin mask, protection (diagnostic)
-├─ StatusBar           runtime state, "applied" status from real render metadata
-└─ SaveBar             apply to booth, revert, reset to preset
-```
+Portrait and narrow screens stack the canvas above the adjustments, with the
+apply bar always visible.
 
-`ComparisonStage` renders two `PreviewImage`s that share one `useImageLifecycle`
-implementation. Before is always the unenhanced photo.
+![Portrait layout](img/pe3.1/studio-portrait-1080x1920.jpg)
 
-## Data flow
+The images in `img/pe3.1/` are from a headless browser driving the real Go
+service on the synthetic sample scene. They are not the Wails desktop window.
 
-1. `SourcePicker` calls `ListEnhancementSources(limit)` and holds a fixed
-   `EnhancementSource.ID`. Choosing "newest" resolves to an ID once and shows it.
-2. Controls produce a draft `{colour, beauty}` that is local to the studio. Nothing
-   is written to settings until Save.
-3. The stage requests `/enhance/preview?src=<id>&preset=…&intensity=…&w=<width>` (beauty parameters as today). The server
-   renders through `effectiveSnapshot` using the cached canonical analysis.
-4. The response headers/metadata report what was actually applied (profile, faces
-   found, fallback). The status bar shows that, not the requested values.
-5. Save writes `settings.enhancement` once through the field-wise patch. New
-   sessions snapshot it as they do today; existing snapshots are untouched.
+## Draft, saved, applied
 
-## API additions (small)
+- **Saved** is the booth settings. New sessions use it.
+- **Draft** is what is on the controls. Moving a slider writes nothing.
+- **Applied** is the row under the canvas. It comes from the render that produced
+  the picture on screen, so a skin profile that could not run reads "not
+  applied" with the reason. It changes only when the new images have loaded.
 
-- Source listing needs nothing new: `listEnhancementSources` and
-  `resolveEnhancementSource` are already bound in `frontend/src/shared/api.ts`.
-- `GET /enhance/analysis?src=` → face boxes and mask summary for the inspector
-  (read-only, from the cached analysis; new).
-- Preview responses add an `X-Enhance-Applied` summary (new). The existing
-  `AppliedStyle` logic is the model.
+`ApplyStudioLook(base, next)` writes only the colour switch, style, intensity and
+skin settings, and only if the saved look still equals `base`. If something else
+changed it meanwhile, nothing is written and the operator chooses between the
+saved settings and the draft. A failed save keeps the draft. A session already
+running keeps its own snapshot.
 
-No new write endpoints. Whether the applied summary is a header or a JSON side-call is an open design choice.
+With [guest choice](GUEST_ENHANCEMENT.md) on, booth guests pick one of the looks
+set in Settings, so the look applied here reaches only sessions shot from the
+Studio. The apply bar says so. Applying never changes the guest looks.
 
-## Caching and performance
+## Rendering
 
-- Analysis once per content identity (64 MiB LRU, existing).
-- Rendered previews per `(identity, config hash, width)` (48 MB LRU, existing).
-- While a slider is dragging: render at 480 px or 960 px; on release, render the
-  larger size. PE-3.0 measured 4 to 112 ms for those widths on a development PC
-  with a warm analysis; that has not been measured on the booth hardware.
-- Cancel the in-flight request on every new input (the request context already
-  cancels the render). Ignore any response whose request key is stale.
-- The first request for a photo pays the analysis (about 0.6 to 1.2 s on the
-  development PC). The studio should show "analysing" separately from "rendering".
+`RenderStudioPreview` returns a description plus two cache keys; the images are
+fetched from `/enhance/result?key=`. Before and After come from the same decoded
+source, and the description cannot belong to a different picture.
 
-## State model
+It uses what PE-3.0 built: the fixed source, content identity,
+`effectiveSnapshot`, the canonical analysis (64 MiB cache) and the derivative
+cache (48 MB). Changing a parameter does not analyse the photo again.
 
-- Draft (studio-local), Saved (settings), Applied (from render metadata) are three
-  different things and are shown as such. A dirty indicator compares Draft with
-  Saved.
-- The runtime unavailable state is shown, offers "check again", and always allows
-  Beauty Off. Colour grading keeps working.
+- While a slider is dragged: 480 px, one request at a time.
+- On release and for other changes: 1280 px.
+- Full resolution: only when asked, one at a time.
+- Every request carries an increasing number. A newer one cancels the older, and
+  an older answer is never shown.
 
-## Testing plan
+A test renders one photo through the studio at full resolution and through the
+print path and requires identical bytes.
 
-- Reuse the PE-3.0 combination matrix (seven colour/beauty combinations) against
-  the studio's request builder.
-- A request-ordering test: out-of-order responses never replace a newer one.
-- Dirty/Saved/Applied transitions; Save writes one patch; Revert restores Saved.
-- Accessibility: keyboard-operable split slider, labelled controls, reduced motion.
-- Visual: the evidence harness already produces four-panel comparisons; a golden
-  comparison against the saved look would catch preview/print drift.
+## Inspector
 
-## Risks
+Closed by default; nothing is analysed until it opens. It shows face boxes, the
+skin mask, the protected areas around the detected keypoints, face count, skin
+area, runtime state and timings. The overlays come from `/enhance/overlay`
+(authenticated, loopback). Nothing is stored and nobody is identified.
 
-- Preview/print drift is the main risk. Keep a single config builder and add a
-  test that renders the same photo through the preview path and the print path and
-  compares pixels at equal size.
-- A slow runtime on the target hardware may make live sliders feel laggy; measure
-  on the N100 before committing to live preview rather than apply-on-release.
-- Large mask overlays are diagnostic only; do not ship them to guests.
+## Runtime states
 
-## Explicitly out of scope for PE-3.1's first cut
+Initializing, Ready, Unavailable and Error, beside the Experimental label.
+**Check again** retries a failed load. Off can always be chosen, and colour
+styles keep working.
 
-Per-face adjustment, manual mask painting, new models, new inference engines,
-guest-facing style selection, and any change to the pinned `pe2.4` pixel
-algorithm.
+## Reproducibility
+
+PE-3.0 changed face detection, the canonical analysis image and the mask while
+the processing version stayed `pe2.4`.
+
+- A finished composition is a stored file. Reprints use it; nothing re-renders it.
+- Re-making a composition from an older session is a new render. Sessions whose
+  pinned model preprocessing differs keep colour only and say so.
+- New snapshots with skin enhancement also record `analysisRecipe`; a snapshot
+  naming a recipe this build does not have keeps colour only.
+- Records carry `compatibility` when the render cannot promise the original's
+  pixels (`processing_version_differs`, `processing_version_unrecorded`,
+  `analysis_recipe_unrecorded`). Gallery shows a note.
+- Old snapshots are read as they are. None is rewritten, and no copy of the old
+  runtime is kept: shipping two analysis pipelines would cost size and testing
+  for a re-render that is already labelled.
+
+## Tests
+
+| Where | What |
+| --- | --- |
+| `internal/app/studio_test.go` | Real engine: source identity and edits, every colour/skin combination, studio/print equality, runtime failures, supersession, apply conflicts, running sessions, older snapshots, authenticated routes. |
+| `internal/app/pe31_studio_windows_test.go` | Real bundled models on licensed portraits, with timings (Windows CI). |
+| `frontend/src/features/enhancement/studio/studio.test.tsx` | Controls, draft and apply, ordering, dragging, comparison modes, zoom and pan, runtime states, inspector, Vietnamese. |
+
+Timings are in [ENHANCEMENT_BENCHMARKS.md](ENHANCEMENT_BENCHMARKS.md#enhancement-studio-pe-31).
+Checks still to do on the booth machine are in
+[HARDWARE_TESTS.md section K](HARDWARE_TESTS.md#k-pe-31-enhancement-studio-real-desktop-window).
+
+## Not included
+
+Per-face adjustment, mask painting, new models or colour algorithms (PE-3.2),
+reshaping or whitening, editing the guest looks (PE-4, in Settings), a light
+theme (the application has none), and LUT import (still in Settings).
