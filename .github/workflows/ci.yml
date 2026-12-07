@@ -90,6 +90,9 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      - name: Dependency licence notices match what is linked and bundled
+        shell: bash
+        run: python scripts/release/dependency_notices.py --check
       - name: Fetch and verify the pinned PE-2 model and LiteRT runtime; build the custom operator
         shell: pwsh
         run: ./scripts/prepare-pe2-runtime.ps1
@@ -427,6 +430,20 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path notices-ci.txt)) { throw 'Portable executable did not export its notices' }
           $notices = Get-Content notices-ci.txt -Raw
           if ($notices -notmatch 'SIL OPEN FONT LICENSE' -or $notices -notmatch 'GNU LESSER GENERAL PUBLIC LICENSE') { throw 'Embedded font or FFmpeg license text is missing' }
+          if ($notices -notmatch 'Apache License, Version 2.0' -or $notices -notmatch 'Model Card Multiclass Segmentation' -or $notices -notmatch 'BlazeFace Model Card') { throw 'Embedded skin runtime or model notices are missing' }
+      # This is the executable that gets published, so it must prove its own embedded models run.
+      - name: Inference from the published executable (fresh runtime cache)
+        shell: pwsh
+        run: |
+          Remove-Item "$env:LOCALAPPDATA\ApexVoidPhotobooth\skin-runtime" -Recurse -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath dist\ApexVoidPhotobooth.exe -ArgumentList '--skin-runtime-selftest', "$PWD\skin-runtime-selftest.json" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path skin-runtime-selftest.json)) {
+            Get-Content skin-runtime-selftest.json -ErrorAction SilentlyContinue
+            throw "skin model inference from the Canon executable failed (exit $($p.ExitCode))"
+          }
+          $r = Get-Content skin-runtime-selftest.json -Raw | ConvertFrom-Json
+          if (-not $r.ok -or -not $r.syntheticInput -or $r.outputValues -ne 393216 -or $r.detectorOutputValues -ne 15232) { throw "invalid inference report: $($r | ConvertTo-Json)" }
+          "Canon executable skin runtime: init $($r.initializationMs) ms; cold inference $($r.inferenceColdMs) ms; warm inference $($r.inferenceWarmMs) ms (synthetic input; not photo-quality evidence)." >> $env:GITHUB_STEP_SUMMARY
       - name: Check SDK extraction and native initialization
         shell: pwsh
         run: |

@@ -196,5 +196,6 @@ Remaining proof before production PE-2:
 - Repeat runtime build/fetch, checksums, notices, DLL dependency checks, and
   standalone extraction in CI for every release candidate.
 
-Until these gates pass, PE-2 remains unavailable and PE-1 behavior remains the
-only supported enhancement path.
+Until these gates pass, skin enhancement ships only as an **Experimental**
+feature, off by default; PE-1 colour styles remain the only supported
+enhancement path.

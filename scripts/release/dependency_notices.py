@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Licence texts of the Go modules linked into the executable and the npm packages bundled into its UI.
+
+    dependency_notices.py            rewrite release/DEPENDENCY-NOTICES.txt
+    dependency_notices.py --check    fail if the committed file is out of date
+
+Needs an official Go toolchain (some Linux packages omit GOROOT/LICENSE: use GOTOOLCHAIN=go1.26.0),
+an installed frontend (npm ci) and a built one (npm run build: cmd/photobooth embeds it).
+The release package appends the committed file to THIRD-PARTY-NOTICES.txt (release.py assemble).
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / "release/DEPENDENCY-NOTICES.txt"
+LICENCE_PREFIXES = ("license", "licence", "copying", "notice")
+
+
+def licence_files(directory: Path) -> list[Path]:
+    return sorted(
+        (p for p in directory.iterdir() if p.is_file() and p.name.lower().startswith(LICENCE_PREFIXES) and p.suffix != ".go"),
+        key=lambda p: p.name,
+    )
+
+
+def go_env() -> dict:
+    # The release target, whatever machine this runs on.
+    return dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0")
+
+
+def go_modules() -> list[tuple[str, str, list[tuple[str, Path]]]]:
+    out = subprocess.run(
+        ["go", "list", "-deps", "-json=ImportPath,Dir,Module", "./cmd/photobooth"],
+        cwd=ROOT, env=go_env(), check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout
+    decoder, index, modules = json.JSONDecoder(), 0, {}
+    while index < len(out.rstrip()):
+        package, index = decoder.raw_decode(out, index)
+        index += len(out[index:]) - len(out[index:].lstrip())
+        module = package.get("Module")
+        if not module or module.get("Main"):
+            continue
+        top, here = Path(module["Dir"]), Path(package["Dir"])
+        entry = modules.setdefault((module["Path"], module["Version"]), {})
+        # A module may carry vendored code with its own licence next to the package that uses it.
+        while True:
+            for f in licence_files(here):
+                entry[f.relative_to(top).as_posix()] = f
+            if here == top:
+                break
+            here = here.parent
+        # The Go fonts used by the frame renderer state their licence here rather than in a LICENSE file.
+        if package["ImportPath"].startswith("golang.org/x/image/font/gofont/"):
+            readme = top / "font/gofont/ttfs/README"
+            entry[readme.relative_to(top).as_posix()] = readme
+    return [(path, version, sorted(files.items())) for (path, version), files in sorted(modules.items())]
+
+
+def npm_packages() -> list[tuple[str, str, list[tuple[str, Path]]]]:
+    frontend = ROOT / "frontend"
+    found: dict[tuple[str, str], list[tuple[str, Path]]] = {}
+    queue = [(name, frontend) for name in json.loads((frontend / "package.json").read_text(encoding="utf-8"))["dependencies"]]
+    while queue:
+        name, parent = queue.pop()
+        directory = next(
+            (base / "node_modules" / name for base in [parent, *parent.parents] if (base / "node_modules" / name).is_dir()),
+            None,
+        )
+        if directory is None:
+            raise SystemExit(f"::error::frontend dependency {name} is not installed (run npm ci)")
+        meta = json.loads((directory / "package.json").read_text(encoding="utf-8"))
+        key = (meta["name"], meta["version"])
+        if key in found:
+            continue
+        found[key] = [(f.name, f) for f in licence_files(directory)]
+        queue.extend((child, directory) for child in meta.get("dependencies", {}))
+    return [(name, version, files) for (name, version), files in sorted(found.items())]
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").strip()
+
+
+def render() -> str:
+    goroot = Path(subprocess.run(["go", "env", "GOROOT"], check=True, capture_output=True, text=True).stdout.strip())
+    components = [("go", "standard library and runtime", "", [("LICENSE", goroot / "LICENSE")])]
+    modules = go_modules()
+    components += [("go", path, version, files) for path, version, files in modules]
+    # The Wails npm package ships no licence file; it is built from the same repository as the Go module.
+    wails = next((files for path, _, files in modules if path == "github.com/wailsapp/wails/v3"), [])
+    components += [
+        ("npm", name, version, files or (wails if name == "@wailsio/runtime" else []))
+        for name, version, files in npm_packages()
+    ]
+    missing = [f"{kind}: {name}" for kind, name, _, files in components if not files or not all(f.is_file() for _, f in files)]
+    if missing:
+        raise SystemExit("::error::no licence file found for " + ", ".join(missing))
+    lines = [
+        "Go modules linked into the executable and npm packages bundled into its user interface",
+        "Generated by scripts/release/dependency_notices.py; do not edit by hand.",
+        "",
+    ]
+    lines += [f"{kind}: {name} {version}".rstrip() for kind, name, version, _ in components]
+    for kind, name, version, files in components:
+        lines += ["", "=" * 78, f"{kind}: {name} {version}".rstrip(), "=" * 78]
+        for relative, path in files:
+            lines += ["", f"--- {relative} ---", "", read(path)]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str]) -> int:
+    text = render()
+    if "--check" in argv:
+        if not OUTPUT.is_file() or read(OUTPUT) != text.strip():
+            print(f"::error::{OUTPUT.relative_to(ROOT)} is out of date: run scripts/release/dependency_notices.py", file=sys.stderr)
+            return 1
+        print("dependency notices are up to date")
+        return 0
+    OUTPUT.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {OUTPUT.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

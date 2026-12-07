@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -21,7 +22,7 @@ class Repo:
 
     def __init__(self, version: str = "0.3.0") -> None:
         self.dir = Path(tempfile.mkdtemp())
-        for f in ("frontend/package.json", "build/winres/winres.json", "release/publication.json", "docs/THIRD-PARTY.md", "LICENSE"):
+        for f in ("frontend/package.json", "build/winres/winres.json", "release/publication.json", "docs/THIRD-PARTY.md", "release/DEPENDENCY-NOTICES.txt", "LICENSE"):
             (self.dir / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / f, self.dir / f)
         self.set_version(version)
@@ -232,6 +233,8 @@ class AssembleTests(unittest.TestCase):
         notices = (self.tmp / "pkg/files/THIRD-PARTY-NOTICES.txt").read_text()
         self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", notices)
         self.assertIn("# Third-party software", notices)
+        self.assertIn("npm: react ", notices)
+        self.assertIn("go: github.com/wailsapp/wails/v3 ", notices)
         self.assertEqual(json.loads((self.tmp / "pkg/release.json").read_text()), rec)
         self.assertNotIn("publishedAt", rec, "the publisher sets the publication time")
 
@@ -246,6 +249,21 @@ class AssembleTests(unittest.TestCase):
         self.notices.write_text("SIL OPEN FONT LICENSE only")
         with self.assertRaisesRegex(rel.ReleaseError, "notices"):
             self.build()
+
+    def test_missing_dependency_notices_fail(self):
+        (self.r.dir / "release/DEPENDENCY-NOTICES.txt").unlink()
+        with self.assertRaisesRegex(rel.ReleaseError, "DEPENDENCY-NOTICES"):
+            self.build()
+
+    def test_committed_dependency_notices_name_the_shipped_versions(self):
+        listed = (REPO / "release/DEPENDENCY-NOTICES.txt").read_text(encoding="utf-8").splitlines()
+        for name, version in json.loads((REPO / "frontend/package.json").read_text())["dependencies"].items():
+            self.assertIn(f"npm: {name} {version}", listed)
+        required = dict(re.findall(r"^\s+(\S+) (v\S+)", (REPO / "go.mod").read_text(), re.MULTILINE))
+        modules = [line.split()[1:] for line in listed if line.startswith("go: ") and line.split()[-1].startswith("v")]
+        self.assertTrue(modules)
+        for path, version in modules:
+            self.assertEqual(required.get(path), version, path)
 
     def test_missing_release_notes_fail(self):
         with self.assertRaisesRegex(rel.ReleaseError, "missing"):
