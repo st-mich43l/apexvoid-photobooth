@@ -40,7 +40,7 @@ export function EnhancementPanel({ go }: { go: (page: string) => void }) {
   return (
     <>
       <PrepCard id="enhancement" icon="sparkle" title={t("enhSection")} view={view} pillLabel={active.active ? t("enhOn") : t("enhOff")}
-        actions={<><button onClick={() => setChoosing(true)}>{t("enhChooseStyle")}</button><button onClick={() => go("settings")}>{t("enhAdvanced")}</button></>}>
+        actions={<><button className="primary" onClick={() => go("enhance")}>{t("esOpen")}</button><button onClick={() => setChoosing(true)}>{t("enhChooseStyle")}</button><button onClick={() => go("settings")}>{t("enhAdvanced")}</button></>}>
         <ErrorNote error={error} onClose={clear} />
         {state === "error" && <StateBlock kind="error" action={<button onClick={() => { void reload(); }}>{t("tryAgain")}</button>}>{t("enhListFailed")}</StateBlock>}
         <label className="check enh-switch"><input type="checkbox" role="switch" checked={e.enabled} disabled={busy} onChange={(ev) => { void save({ enabled: ev.target.checked }); }} /> {t("enhEnable")}</label>

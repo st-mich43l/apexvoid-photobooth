@@ -435,6 +435,13 @@ func lookOf(e settings.Enhancement) StudioLook {
 func sameLook(a, b StudioLook) bool {
 	near := func(x, y float64) bool { return math.Abs(x-y) < 1e-6 }
 	p, q := a.Beauty, b.Beauty
+	// settings that never used skin enhancement store no profile name; the UI calls that "off"
+	if p.Profile == "" {
+		p.Profile = "off"
+	}
+	if q.Profile == "" {
+		q.Profile = "off"
+	}
 	return a.Enabled == b.Enabled && a.DefaultPresetID == b.DefaultPresetID && near(a.DefaultIntensity, b.DefaultIntensity) &&
 		p.Enabled == q.Enabled && p.Profile == q.Profile && p.ProtectSkinColors == q.ProtectSkinColors &&
 		near(p.Smoothing, q.Smoothing) && near(p.ToneBalance, q.ToneBalance) && near(p.Illumination, q.Illumination) &&

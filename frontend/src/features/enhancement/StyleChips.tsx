@@ -3,7 +3,7 @@ import { api } from "../../shared/api";
 import { useApp } from "../../app/state";
 import { formatTranslation, translate } from "../../shared/i18n";
 import type { EnhancementPreset, Media } from "../../shared/types";
-import { activeStyle, appliedRecord, presetName, safely, useEnhancementPresets } from "./presets";
+import { activeStyle, appliedRecord, presetName, safely, useEnhancementPresets, type AppliedRecord } from "./presets";
 
 /** Booth, before a session: the style new sessions will use (or that enhancement is off). Read from the saved settings, so it is what
  *  the next session will snapshot. Shown in the guest's language; no controls. */
@@ -21,8 +21,13 @@ export function PlannedStyleChip({ language }: { language?: string }) {
   return <p className={`enh-chip${a.active ? " on" : ""}`} data-active={a.active} role="status">{beautyText ? `${text} · ${beautyText}` : text}</p>;
 }
 
+/** A re-made composition from an older session says so, rather than pass for a copy of the first one. */
+const compatibilityNote: Record<string, Parameters<typeof translate>[1]> = {
+  processing_version_differs: "esCompatVersion", processing_version_unrecorded: "esCompatUnrecorded", analysis_recipe_unrecorded: "esCompatRecipe",
+};
+
 /** What a composed image's record says, as text: the style and intensity applied, or that the style was not applied. null = no enhancement. */
-export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefined, language?: string): { text: string; applied: boolean; detail?: string } | null {
+export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefined, language?: string): { text: string; applied: boolean; detail?: string; note?: string } | null {
   const [presets, setPresets] = useState<EnhancementPreset[]>([]);
   const rec = appliedRecord(media);
   useEffect(() => {
@@ -31,6 +36,12 @@ export function useAppliedText(media: Pick<Media, "enhancement"> | null | undefi
     return () => { live = false; };
   }, [rec?.applied, rec?.presetId]);
   if (!rec) return null;
+  const key = compatibilityNote[rec.compatibility ?? ""];
+  const result = describe(rec, presets, language);
+  return key ? { ...result, note: translate(language, key) } : result;
+}
+
+function describe(rec: AppliedRecord, presets: EnhancementPreset[], language?: string): { text: string; applied: boolean; detail?: string } {
   if (rec.noFacePhotos && rec.photos && rec.noFacePhotos === rec.photos) {
     return { text: translate(language, "beautyNoFace"), applied: false, detail: rec.beautyFallback ? formatTranslation(language, "enhResultFallbackDetail", { reason: rec.beautyFallback }) : undefined };
   }

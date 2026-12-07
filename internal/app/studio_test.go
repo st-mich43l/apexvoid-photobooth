@@ -288,6 +288,21 @@ func TestStudioApplyWritesOnlyTheLookAndRefusesAStaleDraft(t *testing.T) {
 	}
 }
 
+// A booth that never used skin enhancement stores no profile name, and the UI
+// sends "off": that is the same look, not a change made elsewhere.
+func TestStudioApplyOnUntouchedSettings(t *testing.T) {
+	s, _, _ := newTestApp(t)
+	base := lookOf(s.settings.Get().Enhancement)
+	if base.Beauty.Profile != "" {
+		t.Fatalf("fresh settings now name a profile: %q", base.Beauty.Profile)
+	}
+	base.Beauty.Profile = "off"
+	res, err := s.ApplyStudioLook(base, lookWith(true, "tokyo-cool", 0.6, "off"))
+	if err != nil || res.Conflict {
+		t.Fatalf("apply: %+v %v", res, err)
+	}
+}
+
 // A running session keeps the look it started with; the next one gets the new look.
 func TestStudioApplyDoesNotTouchARunningSession(t *testing.T) {
 	s, _, _ := newTestApp(t)

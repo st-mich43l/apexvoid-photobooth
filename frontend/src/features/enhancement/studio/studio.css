@@ -1,0 +1,76 @@
+/* Enhancement Studio. Landscape: sources, toolbar and a large canvas beside the adjustments. Portrait: the same parts stacked,
+   canvas above the adjustments, with the apply bar always in view. */
+.studio-shell main:has(> .es) { display: flex; flex-direction: column; }
+.es {
+  flex: 1; min-height: 460px; display: grid; gap: 8px 16px; padding: 0 32px;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "sources panel" "toolbar panel" "stage panel" "status save";
+}
+.es-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.es-sources { grid-area: sources; display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.es-strip { display: flex; gap: 6px; overflow-x: auto; flex: 1 1 160px; min-width: 0; padding: 2px; }
+.es-strip button { flex: 0 0 auto; width: 64px; height: 44px; min-height: 44px; padding: 0; overflow: hidden; border-width: 2px; }
+.es-strip button.on { border-color: var(--rose); }
+.es-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.es-strip button.es-more { width: auto; padding: 0 10px; }
+.es-current { flex-basis: 100%; margin: 0; }
+.es-toolbar { grid-area: toolbar; display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.es-seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.es-seg button { min-height: 40px; padding: 6px 12px; }
+.es-seg button.on { border-color: var(--rose); box-shadow: 0 0 0 1px var(--rose) inset; }
+
+.es-stage { grid-area: stage; position: relative; min-height: 220px; }
+.es-canvas { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; touch-action: none; cursor: grab; border-radius: 12px; }
+.es-canvas:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+.es-pane { position: relative; overflow: hidden; background: #08060f; border: 1px solid var(--line); border-radius: 12px; user-select: none; }
+.es-sheet { position: absolute; inset: 0; overflow: hidden; background: #08060f; }
+.es-layer { position: absolute; }
+.es-layer > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.es-overlay { object-fit: fill !important; }
+.es-face { position: absolute; border: 2px solid var(--ok); border-radius: 6px; color: var(--ok); font-size: 12px; font-weight: 700; padding: 0 4px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.es-tag { position: absolute; top: 8px; left: 8px; padding: 2px 10px; border-radius: 999px; background: #000a; font-size: 12px; pointer-events: none; }
+.es-tag.right { left: auto; right: 8px; }
+.es-split { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; display: grid; place-items: center; cursor: ew-resize; touch-action: none; }
+.es-split::before { content: ""; position: absolute; top: 0; bottom: 0; left: 21px; width: 2px; background: #fff; box-shadow: 0 0 4px #000; }
+.es-split span { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #1a1030; font-weight: 700; }
+.es-split:focus-visible span { outline: 3px solid var(--rose); }
+.es-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; grid-column: 1 / -1; }
+.es-notice { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 999px; background: #3a2d10; color: var(--warn); font-size: 12.5px; }
+
+.es-status { grid-area: status; min-width: 0; }
+.es-working { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.es-applied { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 2px 0; padding: 0; }
+.es-applied li { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; color: var(--muted); }
+.es-applied li.on { color: var(--purple); background: #231a45; border-color: #3d2f78; }
+.es-applied li.warn { color: var(--warn); background: #3a2d10; border-color: #6b5320; }
+.es-details { font-size: 12.5px; color: var(--muted); }
+.es-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 6px 0; font-size: 12.5px; }
+.es-facts dt { color: var(--muted); } .es-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.es-panel { grid-area: panel; overflow-y: auto; overflow-x: hidden; min-height: 0; padding-right: 4px; }
+.es-group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 14px; margin-bottom: 10px; }
+.es-group[open] { padding-bottom: 14px; }
+.es-group > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; font-weight: 650; }
+.es-group > * + * { margin-top: 10px; }
+.es-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.es-style { display: grid; gap: 4px; align-content: start; min-height: 0; padding: 4px; border-width: 2px; font-size: 12px; }
+.es-style.on { border-color: var(--rose); }
+.es-style .enh-img { border-radius: 8px; }
+.es-slider { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.es-slider input { min-height: 32px; }
+.es-runtime { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 0; }
+
+.es-save { grid-area: save; align-self: end; }
+.es-save p { margin: 0 0 4px; }
+.es-save .note { margin-bottom: 6px; }
+.es-save-actions { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+
+@media (orientation: portrait), (max-width: 900px) {
+  .es {
+    min-height: 900px; padding: 0 16px; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(300px, 1.2fr) auto minmax(260px, 1fr) auto;
+    grid-template-areas: "sources" "toolbar" "stage" "status" "panel" "save";
+  }
+  .es-seg button { min-height: 44px; }
+}

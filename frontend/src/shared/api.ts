@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type {
   BootInfo, CameraMode, CameraSources, CameraStatus, ModeReadiness, SavedMode, LibraryStatus, MigrationReport, DeviceInfo, Diagnostics, Edits, LibrarySummary, Media, PrintJob, PrintersResult, Report,
-  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus,
+  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult,
 } from "./types";
 
 // Wails addresses a bound method by "<go package path>.<type>.<method>".
@@ -134,6 +134,10 @@ export const api = {
   resolveEnhancementSource: (source: string) => wrap(call<EnhancementSource>("ResolveEnhancementSource", source)),
   listEnhancementSources: (limit: number) => wrap(call<EnhancementSource[]>("ListEnhancementSources", limit)),
   skinEnhancementStatus: () => wrap(call<VisionStatus>("SkinEnhancementStatus")),
+  recheckSkinEnhancement: () => wrap(call<VisionStatus>("RecheckSkinEnhancement")),
+  renderStudioPreview: (req: { source: string; look: StudioLook; width: number; seq: number }) => wrap(call<StudioPreview>("RenderStudioPreview", req)),
+  analyzeStudioSource: (source: string) => wrap(call<StudioAnalysis>("AnalyzeStudioSource", source)),
+  applyStudioLook: (base: StudioLook, next: StudioLook) => wrap(call<StudioApplyResult>("ApplyStudioLook", base, next)),
   importEnhancementLUT: (name: string, dataBase64: string) => wrap(call<EnhancementPreset>("ImportEnhancementLUT", name, dataBase64)),
   removeEnhancementPreset: (id: string) => wrap(call<void>("RemoveEnhancementPreset", id)),
   patchSettings: (p: SettingsPatch) => wrap(call<{ restartRequired: boolean; settings?: Settings }>("PatchSettings", p)),

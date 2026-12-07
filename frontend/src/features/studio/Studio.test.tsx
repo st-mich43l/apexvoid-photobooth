@@ -46,11 +46,11 @@ afterEach(cleanup);
 
 describe("Studio navigation", () => {
   it("daily operations first, everything else under Tools, and no page lost", () => {
-    expect(NAV_MAIN.map(([id]) => id)).toEqual(["dashboard", "prepare", "camera", "printer", "frames", "gallery"]);
+    expect(NAV_MAIN.map(([id]) => id)).toEqual(["dashboard", "prepare", "camera", "printer", "frames", "enhance", "gallery"]);
     expect(NAV_TOOLS.map(([id]) => id)).toEqual(["photo", "video", "settings", "diagnostics"]);
     render(<Studio onBooth={vi.fn()} />);
     const nav = screen.getByRole("navigation", { name: "Studio navigation" });
-    expect(within(within(nav).getByRole("group", { name: "Daily" })).getAllByRole("button")).toHaveLength(6);
+    expect(within(within(nav).getByRole("group", { name: "Daily" })).getAllByRole("button")).toHaveLength(7);
     expect(within(within(nav).getByRole("group", { name: "Tools" })).getAllByRole("button")).toHaveLength(4);
   });
   it("marks the current page and opens each page without a reload", () => {

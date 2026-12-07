@@ -335,7 +335,7 @@ function CompositionPanel({ session, compositions, active, hasPhotos, elsewhere,
         <div><dt>{t("sdFormat")}</dt><dd>{formatLabel(active, t, tf) || "—"}</dd></div>
         <div><dt>{t("sdResolution")}</dt><dd>{tf("sdPixels", { width: active.width, height: active.height })}</dd></div>
         <div><dt>{t("sdCreated")}</dt><dd>{when(active.capturedAt, settings?.language)}</dd></div>
-        {applied && <div><dt>{t("sdStyle")}</dt><dd title={applied.detail}>{applied.text.replace(/^[^:]+:\s*/, "")}</dd></div>}
+        {applied && <div><dt>{t("sdStyle")}</dt><dd title={applied.detail}>{applied.text.replace(/^[^:]+:\s*/, "")}{applied.note && <span className="warn-text small" role="note"> {applied.note}</span>}</dd></div>}
       </dl>
     </>}
     {printing && active && <PrintDialog media={active} onClose={() => setPrinting(false)} />}

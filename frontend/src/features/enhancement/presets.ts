@@ -147,11 +147,11 @@ export function useVisionStatus() {
 }
 
 /** What a composed image says about its enhancement (media.enhancement, written when it was rendered). */
-export interface AppliedRecord { applied: boolean; presetId?: string; presetVersion?: number; intensity: number; fallback?: string; beautyProfile?: string; beautyApplied?: boolean; beautyFallback?: string; noFacePhotos?: number; skippedBeautyPhotos?: number; photos?: number }
+export interface AppliedRecord { applied: boolean; presetId?: string; presetVersion?: number; intensity: number; fallback?: string; beautyProfile?: string; beautyApplied?: boolean; beautyFallback?: string; noFacePhotos?: number; skippedBeautyPhotos?: number; photos?: number; compatibility?: string }
 export function appliedRecord(m: Pick<Media, "enhancement"> | null | undefined): AppliedRecord | null {
   if (!m?.enhancement) return null;
   try {
     const r = JSON.parse(m.enhancement) as Partial<AppliedRecord>;
-    return { applied: !!r.applied, presetId: r.presetId, presetVersion: r.presetVersion, intensity: typeof r.intensity === "number" ? r.intensity : 0, fallback: r.fallback, beautyProfile: r.beautyProfile, beautyApplied: !!r.beautyApplied, beautyFallback: r.beautyFallback, noFacePhotos: r.noFacePhotos, skippedBeautyPhotos: r.skippedBeautyPhotos, photos: r.photos };
+    return { applied: !!r.applied, presetId: r.presetId, presetVersion: r.presetVersion, intensity: typeof r.intensity === "number" ? r.intensity : 0, fallback: r.fallback, beautyProfile: r.beautyProfile, beautyApplied: !!r.beautyApplied, beautyFallback: r.beautyFallback, noFacePhotos: r.noFacePhotos, skippedBeautyPhotos: r.skippedBeautyPhotos, photos: r.photos, compatibility: r.compatibility };
   } catch { return null; }
 }
