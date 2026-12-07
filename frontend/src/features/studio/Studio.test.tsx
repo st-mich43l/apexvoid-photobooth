@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ S: {} as Record<string, unknown>, api: { boothReadiness: vi.fn() }, fullscreen: false }));
@@ -29,6 +29,15 @@ vi.mock("../printer/pages/PrinterPage", () => ({ PrinterPage: () => <div data-te
 vi.mock("../video/VideoPage", () => ({ VideoPage: () => <div data-testid="page-VideoPage" /> }));
 vi.mock("./operator/PreparePage", () => ({ PreparePage: () => <div data-testid="page-PreparePage" /> }));
 vi.mock("../settings/MigrationDialog", () => ({ MigrationDialog: () => null }));
+// stands for a page with unsaved work: it registers a guard that remembers where the operator wanted to go
+const leaving = vi.hoisted(() => ({ wanted: [] as Array<() => void> }));
+vi.mock("../enhancement/studio/EnhancementStudio", async () => {
+  const { useEffect } = await import("react");
+  return { EnhancementStudio: ({ leave }: { leave: { current: ((p: () => void) => void) | null } }) => {
+    useEffect(() => { leave.current = (p) => { leaving.wanted.push(p); }; return () => { leave.current = null; }; }, [leave]);
+    return <div data-testid="page-EnhancementStudio" />;
+  } };
+});
 import { NAV_MAIN, NAV_TOOLS, Studio } from "./Studio";
 
 // the project has no @types/node; the tests run in node, so read the stylesheet from disk
@@ -52,6 +61,19 @@ describe("Studio navigation", () => {
     const nav = screen.getByRole("navigation", { name: "Studio navigation" });
     expect(within(within(nav).getByRole("group", { name: "Daily" })).getAllByRole("button")).toHaveLength(7);
     expect(within(within(nav).getByRole("group", { name: "Tools" })).getAllByRole("button")).toHaveLength(4);
+  });
+  it("asks a page with unsaved work before leaving it, by navigation or by opening the booth", async () => {
+    const onBooth = vi.fn();
+    render(<Studio onBooth={onBooth} />);
+    fireEvent.click(screen.getByRole("button", { name: "Enhance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gallery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Booth Mode" }));
+    expect(screen.getByTestId("page-EnhancementStudio")).toBeTruthy();
+    expect(h.api.boothReadiness).not.toHaveBeenCalled();
+    expect(leaving.wanted).toHaveLength(2);
+    act(() => leaving.wanted[0]());
+    expect(screen.getByTestId("page-Gallery")).toBeTruthy();
+    leaving.wanted.length = 0;
   });
   it("marks the current page and opens each page without a reload", () => {
     render(<Studio onBooth={vi.fn()} />);

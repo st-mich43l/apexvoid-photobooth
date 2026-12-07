@@ -58,9 +58,11 @@ export function Studio({ onBooth }: { onBooth: () => void }) {
   // a page with unsaved work (the Enhancement Studio) is asked before it is left, whichever way out is taken
   const leave: LeaveGuard = useRef(null);
   const unlessUnsaved = useCallback((then: () => void) => { if (leave.current) leave.current(then); else then(); }, []);
+  const current = useRef(page);
+  current.current = page;
   const go = useCallback((id: string) => {
     const open = () => { setPage(id); try { window.history.replaceState(null, "", `#${id}`); } catch { /* not available in some web views */ } };
-    if (window.location.hash === `#${id}`) open(); else unlessUnsaved(open);
+    if (current.current === id) open(); else unlessUnsaved(open);
   }, [unlessUnsaved]);
   // every way into Booth Mode checks readiness first (one launch at a time, failing items listed, no camera is switched)
   const booth = useOpenBooth(onBooth, go);
