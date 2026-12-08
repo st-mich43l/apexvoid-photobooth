@@ -75,7 +75,8 @@ export function LivePreview({ className = "", fit = "contain", objectPosition = 
   report.current = onAspect;
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const on = camera.liveView && camera.state !== "disconnected" && camera.state !== "error";
-  useEffect(() => setFailed(0), [rawUrl, liveUrl, wantsStyle]);
+  // a camera that went away and came back gets the styled stream another try
+  useEffect(() => setFailed(0), [rawUrl, liveUrl, wantsStyle, on]);
   // an MJPEG <img> may never fire "load": look for its first frame's size until it has one
   useEffect(() => {
     if (!on || !report.current) return;

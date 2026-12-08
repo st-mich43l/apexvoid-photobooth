@@ -53,6 +53,21 @@ describe("styled live preview", () => {
     }
     expect(src()).toEqual(["http://x/preview.mjpg"]);
   });
+  it("tries the styled stream again after the camera comes back", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<LivePreview styled />);
+    for (let i = 0; i < 2; i++) {
+      fireEvent.error(document.querySelector("img")!);
+      act(() => { vi.advanceTimersByTime(1000); });
+    }
+    const connected = h.camera;
+    h.camera = { ...connected, liveView: false, state: "disconnected", reconnecting: true };
+    rerender(<LivePreview styled />);
+    expect(src()).toEqual([]);
+    h.camera = connected;
+    rerender(<LivePreview styled />);
+    expect(src()).toEqual(["http://x/live.mjpg"]);
+  });
   it("keeps the mirror setting on the styled stream", () => {
     h.settings = { ...live(), previewMirror: true };
     const { container } = render(<LivePreview styled />);
