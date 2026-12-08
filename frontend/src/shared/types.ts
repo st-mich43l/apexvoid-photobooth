@@ -67,11 +67,12 @@ export interface LiveMetrics {
   running: boolean; subscribers: number; level: { name: string; maxShort: number; maxFps: number }; yielding: boolean; workers: number; busy: number;
   inputFps: number; outputFps: number; processP50: number; processP95: number; ageP50: number; ageP95: number;
   decodeMs: number; scaleMs: number; gradeMs: number; encodeMs: number; dropped: number; errors: number; fallbacks: number;
+  sourceWidth: number; sourceHeight: number; width: number; height: number;
 }
 /** fallback: the camera is shown instead of the style. metrics and the figures after it are absent in Booth Mode. */
 export interface LiveStatus {
   enabled: boolean; look: string; processing: boolean; fallback: "" | "overload" | "error";
-  metrics?: LiveMetrics; cameraWidth?: number; cameraHeight?: number; cpuPercent?: number; workingSetMb?: number; peakMb?: number;
+  metrics?: LiveMetrics; cpuPercent?: number; workingSetMb?: number; peakMb?: number;
 }
 
 export type GuestMode = "operator_locked" | "guest_selection" | "guest_flexible";

@@ -154,3 +154,73 @@ func TestLivePreviewBaseline(t *testing.T) {
 		_ = s.ServiceShutdown()
 	}
 }
+
+// TestLivePreviewEnhanced measures the styled preview the same way. Run with
+// LIVE_BENCH=1. Frame age is camera publication to frame ready to send, as the
+// engine measures it; the baseline above shows what sending adds.
+func TestLivePreviewEnhanced(t *testing.T) {
+	if os.Getenv("LIVE_BENCH") == "" {
+		t.Skip("set LIVE_BENCH=1")
+	}
+	window := envSeconds("LIVE_BENCH_WINDOW", 12*time.Second)
+	t.Logf("%s/%s, %d logical CPUs, GOMAXPROCS %d, %v per measurement, source 30 fps (SIMULATED), style apexvoid-signature",
+		runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), runtime.GOMAXPROCS(0), window)
+	for _, size := range liveSizes {
+		for _, quality := range []string{"balanced", "quality", "performance"} {
+			if (quality == "quality" && size.h < 1080) || (quality == "performance" && size.h <= 480) {
+				continue // the same work as balanced
+			}
+			for _, viewers := range []int{1, 3} {
+				if viewers == 3 && quality != "balanced" {
+					continue
+				}
+				measureEnhanced(t, size.w, size.h, quality, viewers, window)
+			}
+		}
+	}
+}
+
+func measureEnhanced(t *testing.T, w, h int, quality string, viewers int, window time.Duration) {
+	t.Helper()
+	d := newStreamDriver(t, w, h, 30)
+	s := newStreamApp(t, d)
+	defer func() { _ = s.ServiceShutdown() }()
+	if _, err := s.PatchSettings(map[string]any{"enhancement": map[string]any{"enabled": true, "defaultPresetId": "apexvoid-signature", "defaultIntensity": 1,
+		"live": map[string]any{"enabled": true, "quality": quality}}}); err != nil {
+		t.Fatal(err)
+	}
+	var subs []*subscriber
+	for i := 0; i < viewers; i++ {
+		subs = append(subs, subscribe(t, s.httpd.base+"/live.mjpg?t="+s.httpd.token))
+		defer subs[i].close()
+	}
+	until(t, "first frame", func() bool { return subs[0].count() > 0 })
+	time.Sleep(2 * time.Second) // let the level settle
+	before := s.live.engine.Status()
+	cpu0, _, _, _ := processUsage()
+	pub0, got0, start := d.published.Load(), subs[0].count(), time.Now()
+	time.Sleep(window)
+	el := time.Since(start).Seconds()
+	cpu1, ws, peak, _ := processUsage()
+	st := s.live.engine.Status()
+	t.Logf("%dx%d %-11s %d viewer(s): in %.1f out %.1f fps at %dx%d (level %s) | process p50 %.0f p95 %.0f ms | age p50 %.0f p95 %.0f ms | decode %.0f scale %.0f grade %.0f encode %.0f ms | paced %d replaced %d late %d fallbacks %d | CPU %.0f%% of one core, working set %d MB (peak %d)",
+		w, h, quality, viewers, float64(d.published.Load()-pub0)/el, float64(subs[0].count()-got0)/el, st.Width, st.Height, st.Level.Name,
+		st.ProcessP50, st.ProcessP95, st.AgeP50, st.AgeP95, st.DecodeMS, st.ScaleMS, st.GradeMS, st.EncodeMS,
+		st.Paced-before.Paced, st.Replaced-before.Replaced, st.Late-before.Late, st.Fallbacks-before.Fallbacks,
+		100*(cpu1-cpu0).Seconds()/el, ws>>20, peak>>20)
+	var shots []time.Duration
+	for i := 0; i < 8; i++ {
+		begin := time.Now()
+		if _, err := s.mgr.Capture(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		shots = append(shots, time.Since(begin))
+	}
+	c50, c95 := quantiles(shots)
+	d.setPresent(false)
+	until(t, "disconnect", func() bool { return s.CameraStatus().Reconnecting })
+	d.setPresent(true)
+	begin, n := time.Now(), subs[0].count()
+	until(t, "frames after reconnect", func() bool { return subs[0].count() > n })
+	t.Logf("    capture p50 %.0f p95 %.0f ms (150 ms simulated shutter) | same stream shows frames %d ms after replug", c50, c95, time.Since(begin).Milliseconds())
+}

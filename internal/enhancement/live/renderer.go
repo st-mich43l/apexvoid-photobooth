@@ -96,8 +96,11 @@ func (c *cube) at(r, g, b uint8) (y, cb, cr int32) {
 	return
 }
 
-// timings of one frame.
-type timings struct{ decode, scale, grade, encode time.Duration }
+// timings of one frame, and its size before and after.
+type timings struct {
+	decode, scale, grade, encode time.Duration
+	srcW, srcH, outW, outH       int
+}
 
 type renderFunc func(src []byte, c *cube, maxShort int) ([]byte, timings, error)
 
@@ -151,7 +154,9 @@ func (r *renderer) render(src []byte, c *cube, maxShort int) ([]byte, timings, e
 	}
 	lap(&tm.decode)
 
+	tm.srcW, tm.srcH = yp.w, yp.h
 	w, h := fit(yp.w, yp.h, maxShort)
+	tm.outW, tm.outH = w, h
 	cw, ch := (w+1)/2, (h+1)/2
 	yp = r.scaler.resize(yp, w, h, &r.y)
 	cbp = r.scaler.resize(cbp, cw, ch, &r.cb)

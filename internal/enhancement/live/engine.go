@@ -63,10 +63,11 @@ type Engine struct {
 	lastSeq   uint64
 	gen       uint64
 
-	received, processed, dropped, errs, fallbacks uint64
-	in, out                                       times
-	recent                                        ring
-	changedAt                                     time.Time // measurements before this describe another setup
+	received, processed, paced, replaced, late, errs, fallbacks uint64
+	size                                                        timings // of the latest processed frame
+	in, out                                                     times
+	recent                                                      ring
+	changedAt                                                   time.Time // measurements before this describe another setup
 }
 
 // New makes an idle engine: nothing runs until the first Subscribe.
@@ -308,11 +309,11 @@ func (e *Engine) offer(box *mailbox, j job) {
 		fps = min(fps, e.opts.YieldFPS)
 	}
 	if !e.pace.admit(j.frame.At, fps) {
-		e.dropped++
+		e.paced++
 		return
 	}
 	if box.put(j) {
-		e.dropped++
+		e.replaced++
 	}
 }
 
@@ -407,10 +408,11 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc) {
 	}
 	e.failed = 0
 	if !e.publish(j, l.revision, jpg, false, now) {
-		e.dropped++
+		e.late++
 		return
 	}
 	e.processed++
+	e.size = tm
 	if !start.Before(e.changedAt) && e.yield == 0 {
 		e.recent.add(frameSample{total: now.Sub(start), age: now.Sub(j.frame.At), timings: tm})
 	}
@@ -472,7 +474,9 @@ func (e *Engine) Status() Status {
 		Running: e.cancel != nil, Subscribers: e.subs, Look: e.look.recipe.Name,
 		Quality: ladder[e.ctl.ceiling].Name, Level: ladder[e.ctl.level], Adaptive: e.ctl.adaptive,
 		Yielding: e.yield > 0, Workers: e.opts.Workers, Busy: e.busy, Generation: e.gen, Revision: e.look.revision,
-		Received: e.received, Processed: e.processed, Dropped: e.dropped, Errors: e.errs, Fallbacks: e.fallbacks,
+		Received: e.received, Processed: e.processed, Paced: e.paced, Replaced: e.replaced, Late: e.late,
+		Dropped: e.paced + e.replaced + e.late, Errors: e.errs, Fallbacks: e.fallbacks,
+		SourceWidth: e.size.srcW, SourceHeight: e.size.srcH, Width: e.size.outW, Height: e.size.outH,
 	}
 	st.BakeMS = ms(time.Duration(e.look.baking.Load()))
 	if st.Running {

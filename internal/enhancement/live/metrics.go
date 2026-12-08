@@ -39,10 +39,19 @@ type Status struct {
 	EncodeMS   float64 `json:"encodeMs"`
 	BakeMS     float64 `json:"bakeMs"` // preparing the current look
 
+	// size of the latest processed frame, as it came and as it is shown
+	SourceWidth  int `json:"sourceWidth"`
+	SourceHeight int `json:"sourceHeight"`
+	Width        int `json:"width"`
+	Height       int `json:"height"`
+
 	// totals since the application started
 	Received  uint64 `json:"received"`
 	Processed uint64 `json:"processed"`
-	Dropped   uint64 `json:"dropped"` // replaced, paced out, or outdated
+	Dropped   uint64 `json:"dropped"`  // the three below together
+	Paced     uint64 `json:"paced"`    // above the target rate: never attempted
+	Replaced  uint64 `json:"replaced"` // a newer frame arrived before a worker was free
+	Late      uint64 `json:"late"`     // finished after a newer one, or for an old look or camera
 	Errors    uint64 `json:"errors"`
 	Fallbacks uint64 `json:"fallbacks"` // times the preview fell back to raw
 }

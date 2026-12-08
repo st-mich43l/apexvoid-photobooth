@@ -20,8 +20,8 @@ import { LivePreviewPanel } from "./LivePreviewPanel";
 
 const live = (over: Record<string, unknown> = {}, language = "en") => ({ language, previewMirror: false, enhancement: { enabled: true, defaultPresetId: "noir-glam", live: { enabled: true, mode: "color", quality: "balanced", adaptiveQuality: true, ...over } } });
 const status = (over: Partial<LiveStatus> = {}): LiveStatus => ({
-  enabled: true, look: "noir-glam", processing: true, fallback: "", cameraWidth: 1280, cameraHeight: 720, cpuPercent: 62, workingSetMb: 210, peakMb: 260,
-  metrics: { running: true, subscribers: 1, level: { name: "balanced", maxShort: 720, maxFps: 24 }, yielding: false, workers: 2, busy: 1, inputFps: 29.9, outputFps: 23.6, processP50: 31, processP95: 44, ageP50: 33, ageP95: 51, decodeMs: 6, scaleMs: 0, gradeMs: 11, encodeMs: 9, dropped: 12, errors: 0, fallbacks: 0 },
+  enabled: true, look: "noir-glam", processing: true, fallback: "", cpuPercent: 62, workingSetMb: 210, peakMb: 260,
+  metrics: { running: true, subscribers: 1, level: { name: "balanced", maxShort: 720, maxFps: 24 }, yielding: false, workers: 2, busy: 1, inputFps: 29.9, outputFps: 23.6, processP50: 31, processP95: 44, ageP50: 33, ageP95: 51, decodeMs: 6, scaleMs: 0, gradeMs: 11, encodeMs: 9, dropped: 12, errors: 0, fallbacks: 0, sourceWidth: 1920, sourceHeight: 1080, width: 1280, height: 720 },
   ...over,
 });
 const src = () => Array.from(document.querySelectorAll("img")).map((i) => i.getAttribute("src"));
@@ -87,7 +87,7 @@ describe("Live preview panel", () => {
     expect(await screen.findByText("Noir Glam · 24 frames per second")).toBeTruthy();
     const diagnostics = document.querySelector("details.live-diagnostics") as HTMLDetailsElement;
     expect(diagnostics.open).toBe(false);
-    expect(diagnostics.textContent).toContain("1280×720");
+    expect(diagnostics.textContent).toContain("1920×1080 → 1280×720");
     expect(diagnostics.textContent).toContain("30 → 24");
   });
   it("says plainly when the camera is shown instead of the style, in both languages", async () => {

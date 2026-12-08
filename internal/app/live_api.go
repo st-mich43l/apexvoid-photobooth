@@ -229,8 +229,6 @@ type LiveStatus struct {
 
 	// Studio only.
 	Metrics      *live.Status `json:"metrics,omitempty"`
-	CameraWidth  int          `json:"cameraWidth,omitempty"`
-	CameraHeight int          `json:"cameraHeight,omitempty"`
 	CPUPercent   float64      `json:"cpuPercent,omitempty"` // of one core, the whole application
 	WorkingSetMB uint64       `json:"workingSetMb,omitempty"`
 	PeakMB       uint64       `json:"peakMb,omitempty"`
@@ -244,9 +242,6 @@ func (s *Service) LivePreviewStatus() LiveStatus {
 		return out
 	}
 	out.Metrics = &st
-	if m := s.mgr.Status().Mode; m != nil {
-		out.CameraWidth, out.CameraHeight = m.Width, m.Height
-	}
 	if cpu, ws, peak, ok := processUsage(); ok {
 		out.WorkingSetMB, out.PeakMB = ws>>20, peak>>20
 		s.live.mu.Lock()
@@ -271,7 +266,8 @@ func (s *Service) logLive() {
 	s.log.Info("live preview", "look", st.Look, "level", st.Level.Name, "input_fps", round1(st.InputFPS), "output_fps", round1(st.OutputFPS),
 		"process_p50_ms", round1(st.ProcessP50), "process_p95_ms", round1(st.ProcessP95), "age_p95_ms", round1(st.AgeP95),
 		"decode_ms", round1(st.DecodeMS), "encode_ms", round1(st.EncodeMS), "dropped", st.Dropped, "errors", st.Errors,
-		"fallbacks", st.Fallbacks, "fallback", st.Fallback, "busy", st.Busy, "viewers", st.Subscribers, "stream", st.Generation, "revision", st.Revision)
+		"fallbacks", st.Fallbacks, "fallback", st.Fallback, "busy", st.Busy, "viewers", st.Subscribers, "stream", st.Generation, "revision", st.Revision,
+		"source", fmt.Sprintf("%dx%d", st.SourceWidth, st.SourceHeight), "shown", fmt.Sprintf("%dx%d", st.Width, st.Height), "replaced", st.Replaced, "late", st.Late)
 }
 
 func round1(v float64) float64 { return float64(int64(v*10+0.5)) / 10 }

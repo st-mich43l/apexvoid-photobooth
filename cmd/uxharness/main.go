@@ -29,6 +29,7 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/app"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera/mock"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/sample"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/printing"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/settings"
@@ -67,7 +68,10 @@ func (f *fakePrinter) Status(_ context.Context, _ string, nativeID string) (prin
 // fakeWebcam presents the mock camera as a physical USB webcam (backend "uvc", not simulated) so the operator
 // screens can be captured in their "real webcam" state. It is a harness stand-in only: nothing here proves anything
 // about real webcams, and the screenshots say so.
-type fakeWebcam struct{ *mock.Driver }
+type fakeWebcam struct {
+	*mock.Driver
+	scene bool // the preview is the app's sample illustration at 1280×720, 30 fps
+}
 
 func (fakeWebcam) Name() string { return "uvc" }
 func (fakeWebcam) Discover(context.Context) ([]camera.DeviceInfo, error) {
@@ -79,7 +83,65 @@ func (d fakeWebcam) Open(i camera.DeviceInfo) (camera.Camera, error) {
 	if err != nil {
 		return nil, err
 	}
+	if d.scene {
+		return newSceneCam(webcamCam{c, i}), nil
+	}
 	return webcamCam{c, i}, nil
+}
+
+// sceneCam streams the sample illustration, so a colour style can be seen on the live preview.
+type sceneCam struct {
+	webcamCam
+	frames *camera.FrameBuffer
+	jpg    []byte
+
+	mu   sync.Mutex
+	stop chan struct{}
+}
+
+func newSceneCam(c webcamCam) *sceneCam {
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, sample.Scene(1280, 720), &jpeg.Options{Quality: 88})
+	return &sceneCam{webcamCam: c, frames: camera.NewFrameBuffer(), jpg: b.Bytes()}
+}
+
+func (c *sceneCam) StartLiveView(ctx context.Context) error {
+	if err := c.webcamCam.StartLiveView(ctx); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.stop == nil {
+		stop := make(chan struct{})
+		c.stop = stop
+		go func() {
+			t := time.NewTicker(time.Second / 30)
+			defer t.Stop()
+			for {
+				select {
+				case <-stop:
+					return
+				case <-t.C:
+					c.frames.Publish(c.jpg)
+				}
+			}
+		}()
+	}
+	return nil
+}
+
+func (c *sceneCam) halt() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.stop != nil {
+		close(c.stop)
+		c.stop = nil
+	}
+}
+func (c *sceneCam) StopLiveView() error { c.halt(); return c.webcamCam.StopLiveView() }
+func (c *sceneCam) Disconnect() error   { c.halt(); return c.webcamCam.Disconnect() }
+func (c *sceneCam) WaitFrame(ctx context.Context, after uint64) (camera.Frame, error) {
+	return c.frames.Wait(ctx, after)
 }
 
 type webcamCam struct {
@@ -119,6 +181,8 @@ func main() {
 	photos := flag.String("photos", "", "import every .jpg in this folder as a captured photo (face tests with licensed pictures; keep their screenshots local)")
 	seedGallery := flag.Bool("seed-gallery", false, "create the Gallery session-detail scenarios (compositions, videos, print jobs)")
 	guest := flag.String("guest", "", "guest choice mode (guest_selection | guest_flexible) with a few sample looks")
+	scene := flag.Bool("scene", false, "with -webcam: the preview is the sample illustration")
+	liveStyle := flag.String("live", "", "show this colour style on the live preview (e.g. golden-film)")
 	flag.Parse()
 
 	dir, _ := os.MkdirTemp("", "uxharness")
@@ -137,6 +201,10 @@ func main() {
 				{ID: "noir", Name: "Noir night", PresetID: "noir-glam", Intensity: 1, Beauty: "studio"},
 				{ID: "skin", PresetID: "original", Intensity: 1, Beauty: "soft"},
 			}}
+	}
+	if *liveStyle != "" {
+		st.Enhancement.Enabled, st.Enhancement.DefaultPresetID, st.Enhancement.DefaultIntensity = true, *liveStyle, 1
+		st.Enhancement.Live.Enabled = true
 	}
 	if err := sm.Save(st); err != nil {
 		log.Fatal(err)
@@ -195,7 +263,7 @@ func main() {
 		DisableDriver: map[string]bool{"canon-edsdk": true, "uvc": true}, PrintDriver: &fakePrinter{}, PickFolder: func() (string, error) { return filepath.Join(dir, "sample-exports"), nil }}
 	var wd *fakeWebcam
 	if *webcam {
-		wd = &fakeWebcam{mock.NewDriver()}
+		wd = &fakeWebcam{Driver: mock.NewDriver(), scene: *scene}
 		opts.ExtraDrivers = []camera.Driver{wd}
 	}
 	svc, err := app.New(opts)

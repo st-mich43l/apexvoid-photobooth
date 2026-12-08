@@ -74,7 +74,7 @@ function Comparison() {
       {m && <details className="live-diagnostics">
         <summary>{t("liveDiagnostics")}</summary>
         <dl>
-          <dt>{t("liveCameraSize")}</dt><dd>{status?.cameraWidth ? `${status.cameraWidth}×${status.cameraHeight}` : "—"}</dd>
+          <dt>{t("liveCameraSize")}</dt><dd>{m.sourceWidth ? `${m.sourceWidth}×${m.sourceHeight} → ${m.width}×${m.height}` : "—"}</dd>
           <dt>{t("liveFps")}</dt><dd>{round(m.inputFps)} → {round(m.outputFps)}</dd>
           <dt>{t("liveLevel")}</dt><dd>{m.level.maxShort}p · ≤{m.level.maxFps} fps{m.yielding ? ` · ${t("liveYielding")}` : ""}</dd>
           <dt>{t("liveProcessing")}</dt><dd>p50 {round(m.processP50)} ms · p95 {round(m.processP95)} ms</dd>
