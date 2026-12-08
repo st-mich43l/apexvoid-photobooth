@@ -37,7 +37,7 @@ func startBoothSession(t *testing.T, s *Service, look string) capture.Snapshot {
 func TestBoothSessionPrintsTheFinishedPictureWhileThePreviewRuns(t *testing.T) {
 	s, d := liveApp(t)
 	guestPolicyOn(t, s, enhancement.GuestSelection)
-	if _, err := s.PatchSettings(map[string]any{"printerName": "Lab", "printPaper": "4x6 in"}); err != nil {
+	if _, err := s.PatchSettings(map[string]any{"printerName": "Lab", "printPaper": "4x6 in", "printTwoUp": "off"}); err != nil {
 		t.Fatal(err)
 	}
 	s.EnterBooth()
@@ -64,12 +64,10 @@ func TestBoothSessionPrintsTheFinishedPictureWhileThePreviewRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// two-up printing may place the strip on a sheet, so only a plain strip
-	// job is compared byte for byte
 	if fp.n() != 1 {
 		t.Fatal("not printed")
 	}
-	if fp.submits[0].File == path && !bytes.Equal(fp.files[0], stored) {
+	if fp.submits[0].File != path || !bytes.Equal(fp.files[0], stored) {
 		t.Fatal("the printer received something else than the stored picture")
 	}
 	for _, shot := range sn.Taken {
