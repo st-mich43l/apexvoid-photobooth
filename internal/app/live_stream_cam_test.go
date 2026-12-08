@@ -26,8 +26,11 @@ import (
 // a delivered frame is.
 type streamDriver struct {
 	w, h, fps int
-	still     []byte
-	frames    [][]byte
+	// pause stops the stream while a still is being taken, as a Canon body's
+	// EVF does; 0 keeps streaming through a 150 ms capture.
+	pause  time.Duration
+	still  []byte
+	frames [][]byte
 
 	mu        sync.Mutex
 	present   bool
@@ -128,9 +131,10 @@ type streamCam struct {
 	buf    *camera.FrameBuffer
 	events chan camera.Event
 
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	closed bool
+	mu        sync.Mutex
+	cancel    context.CancelFunc
+	closed    bool
+	capturing atomic.Bool
 }
 
 func (c *streamCam) Info() camera.DeviceInfo { return c.d.info() }
@@ -175,6 +179,9 @@ func (c *streamCam) StartLiveView(context.Context) error {
 				return
 			case <-time.After(time.Until(next)):
 			}
+			if c.capturing.Load() {
+				continue
+			}
 			c.buf.Publish(stamped(c.d.frames[n%len(c.d.frames)], uint64(n)))
 			c.d.published.Add(1)
 		}
@@ -195,10 +202,16 @@ func (c *streamCam) WaitFrame(ctx context.Context, after uint64) (camera.Frame, 
 	return c.buf.Wait(ctx, after)
 }
 func (c *streamCam) Capture(ctx context.Context) (camera.Photo, error) {
+	shutter := 150 * time.Millisecond
+	if c.d.pause > 0 {
+		shutter = c.d.pause
+		c.capturing.Store(true)
+		defer c.capturing.Store(false)
+	}
 	select {
 	case <-ctx.Done():
 		return camera.Photo{}, ctx.Err()
-	case <-time.After(150 * time.Millisecond):
+	case <-time.After(shutter):
 	}
 	return camera.Photo{Data: c.d.still, Simulated: true, Source: "SIMULATED still"}, nil
 }
