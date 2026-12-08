@@ -5,7 +5,7 @@ import type { Settings, ShootSnapshot, VideoState } from "../../shared/types";
 // ---- mocks: state, api, window helpers and the heavy flows ----------------
 const h = vi.hoisted(() => ({
   S: {} as { video: VideoState; shoot: ShootSnapshot; settings: Settings; camera: object; toast?: unknown; frameUrl?: unknown },
-  api: { verifyKioskPin: vi.fn(), leaveBooth: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn() },
+  api: { verifyKioskPin: vi.fn(), leaveBooth: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn(), setLiveLook: vi.fn(async () => {}) },
   enter: vi.fn(), leave: vi.fn(),
 }));
 const { S, api, enter, leave } = h;

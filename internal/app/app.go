@@ -83,6 +83,7 @@ type Service struct {
 	guestSources   *sourceCache    // its decoded photos; emptied when it ends
 	thumbs         *thumbWorker    // prepares guest thumbnails in the background
 	studio         *studioState
+	live           *liveState  // the enhanced camera preview (live_api.go)
 	access         accessState // Booth Mode restrictions (access.go)
 
 	mu       sync.Mutex
@@ -134,6 +135,9 @@ func New(o Options) (*Service, error) {
 		if !started {
 			if s.thumbs != nil {
 				s.thumbs.close()
+			}
+			if s.live != nil {
+				s.live.close()
 			}
 			if s.httpd != nil {
 				s.httpd.Close()
@@ -217,6 +221,7 @@ func New(o Options) (*Service, error) {
 		s.emit("camera:status", st)
 	})
 
+	s.live = s.newLive()
 	s.eng = capture.New(capture.Options{
 		Camera: s.mgr, Store: s.store, Tick: o.Tick, CaptureRetries: 1,
 		IsSimulated:       func() bool { st := s.mgr.Status(); return st.Device != nil && st.Device.Simulated },
@@ -250,7 +255,11 @@ func New(o Options) (*Service, error) {
 			// Nothing prepared for a guest outlives its session.
 			if s.guest.follow(sn.State == capture.Countdown || sn.State == capture.Capturing || sn.State == capture.Review || sn.State == capture.Saving) {
 				s.forgetSession()
+				s.live.setPick("") // the next guest starts from the default look
 			}
+			// the shutter and the transfer come before the preview
+			s.live.hold("capture", sn.State == capture.Capturing || sn.State == capture.Saving)
+			s.kickLive()
 			switch sn.State {
 			case capture.Countdown, capture.Capturing, capture.Review:
 				s.thumbs.keep(sn.SessionID)
@@ -397,6 +406,7 @@ func (s *Service) ServiceShutdown() error {
 	s.eng.Shutdown()
 	s.thumbs.close()
 	s.guest.clear()
+	s.live.close() // before the camera and the preview server: viewers are released
 	s.stopRecordingForShutdown()
 	if err := s.mgr.Shutdown(); err != nil {
 		errs = append(errs, err)

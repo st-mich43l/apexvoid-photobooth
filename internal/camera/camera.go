@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 )
 
 // Support is a three-state capability value. "Unverified" exists because an
@@ -94,6 +95,7 @@ const (
 type Frame struct {
 	Seq  uint64
 	JPEG []byte
+	At   time.Time // when it was published to the application
 }
 
 // Photo is a captured still. Data is the camera original (JPEG) exactly as
@@ -220,7 +222,7 @@ func NewFrameBuffer() *FrameBuffer { return &FrameBuffer{cond: make(chan struct{
 // Publish stores jpeg (the slice is retained) as the newest frame.
 func (b *FrameBuffer) Publish(jpeg []byte) {
 	b.mu.Lock()
-	b.latest = Frame{Seq: b.latest.Seq + 1, JPEG: jpeg}
+	b.latest = Frame{Seq: b.latest.Seq + 1, JPEG: jpeg, At: time.Now()}
 	old := b.cond
 	b.cond = make(chan struct{})
 	b.mu.Unlock()

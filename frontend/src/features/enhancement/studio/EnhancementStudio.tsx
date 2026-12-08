@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { LivePreviewPanel } from "../LivePreviewPanel";
 import { useApp, useT } from "../../../app/state";
 import { ErrorNote, Modal } from "../../../shared/ui";
 import { useEnhancementPresets, usePreviewSource } from "../presets";
@@ -113,6 +114,7 @@ export function EnhancementStudio({ leave }: { leave?: LeaveGuard }) {
         <BeautyControls value={draft.draft.beauty} onChange={(beauty) => draft.change({ beauty })} runtime={runtime} drag={drag} />
         <AnalysisInspector open={inspect} onOpen={setInspect} analysis={analysis} layers={layers} onLayers={setLayers} runtime={runtime.state} renderMs={shown?.preview.renderMs} />
         <p className="muted small">{t("esAppliesNote")}</p>
+        <LivePreviewPanel />
       </div>
       <SaveBar draft={draft} guestChoice={guestChoice} onApply={() => { void draft.apply(); }} />
       {pending && <Modal title={t("esLeaveTitle")} onClose={() => setPending(null)}>

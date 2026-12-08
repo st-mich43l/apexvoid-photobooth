@@ -378,6 +378,7 @@ func (s *Service) SetSessionLook(sessionID, lookID string, revision int) (GuestS
 		return GuestSessionView{}, newUserErr("Could not save the look.", "Try again.")
 	}
 	s.guest.clearLocked()
+	s.applyLive()
 	for _, shot := range sn.Taken {
 		s.thumbs.add(sessionID, shot.MediaID)
 	}
@@ -564,6 +565,7 @@ func (s *Service) GenerateCompositionPreview(sessionID string, revision int, slo
 	if err != nil || snap.Guest == nil || snap.Guest.Revision != revision {
 		return none, failed
 	}
+	defer s.live.yield()()
 	t, assets, rc, ref, err := s.sessionFrame(sessionID)
 	if err != nil {
 		return none, failed

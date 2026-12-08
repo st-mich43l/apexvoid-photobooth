@@ -169,6 +169,19 @@ func lookup(t []float64, v float64) float64 {
 
 // pixel transforms one pixel. x, y and the grain cell are in output pixels.
 func (p *pipeline) pixel(r8, g8, b8 uint8, x, y int, cell float64) (uint8, uint8, uint8) {
+	r, g, b := p.grade(r8, g8, b8)
+	if p.grain > 0 {
+		l := Luma(r, g, b)
+		n := p.noise(x, y, cell) * p.grain * (0.15 + 3.4*l*(1-l))
+		r, g, b = r+n, g+n, b+n
+	}
+	d := unit(hash2(p.seed^0x5bd1e995, x, y)) + unit(hash2(p.seed^0x1b873593, x, y)) - 1 // triangular ±1 LSB
+	return quant(r, d), quant(g, d), quant(b, d)
+}
+
+// grade is the colour transform of one pixel (stages 1–8): it depends on the
+// pixel's own value only, never on its position.
+func (p *pipeline) grade(r8, g8, b8 uint8) (float64, float64, float64) {
 	or, og, ob := float64(r8)/255, float64(g8)/255, float64(b8)/255
 	r, g, b := p.t1[0][r8], p.t1[1][g8], p.t1[2][b8]
 	if p.tt != nil {
@@ -218,13 +231,7 @@ func (p *pipeline) pixel(r8, g8, b8 uint8, x, y int, cell float64) (uint8, uint8
 	if p.intensity < 1 {
 		r, g, b = or+(r-or)*p.intensity, og+(g-og)*p.intensity, ob+(b-ob)*p.intensity
 	}
-	if p.grain > 0 {
-		l := Luma(r, g, b)
-		n := p.noise(x, y, cell) * p.grain * (0.15 + 3.4*l*(1-l))
-		r, g, b = r+n, g+n, b+n
-	}
-	d := unit(hash2(p.seed^0x5bd1e995, x, y)) + unit(hash2(p.seed^0x1b873593, x, y)) - 1 // triangular ±1 LSB
-	return quant(r, d), quant(g, d), quant(b, d)
+	return r, g, b
 }
 
 func quant(v, d float64) uint8 {

@@ -34,7 +34,7 @@ afterEach(cleanup);
 
 describe("enhancement helpers", () => {
   it("fills missing settings and resolves the active style against the list", () => {
-    expect(enhancementOf(null)).toEqual({ enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, beauty: { enabled: false, profile: "off", protectSkinColors: false, smoothing: 0, toneBalance: 0, illumination: 0, texturePreservation: 0, rednessCorrection: 0 }, guest: { mode: "operator_locked", looks: [], defaultLookId: "", allowOriginal: true, showEnhancedThumbnails: true, requirePreviews: false } });
+    expect(enhancementOf(null)).toEqual({ enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, beauty: { enabled: false, profile: "off", protectSkinColors: false, smoothing: 0, toneBalance: 0, illumination: 0, texturePreservation: 0, rednessCorrection: 0 }, guest: { mode: "operator_locked", looks: [], defaultLookId: "", allowOriginal: true, showEnhancedThumbnails: true, requirePreviews: false }, live: { enabled: false, mode: "color", quality: "balanced", adaptiveQuality: true } });
     expect(activeStyle(settings({ enabled: true }), presets, true)).toMatchObject({ enabled: true, unavailable: false, grading: true, percent: 80 });
     expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), presets, true)).toMatchObject({ unavailable: true, grading: false });
     expect(activeStyle(settings({ enabled: true, defaultPresetId: "gone" }), [], false).unavailable).toBe(false); // an unloaded list never claims a style is gone

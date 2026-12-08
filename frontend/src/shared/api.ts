@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type {
   BootInfo, CameraMode, CameraSources, CameraStatus, ModeReadiness, SavedMode, LibraryStatus, MigrationReport, DeviceInfo, Diagnostics, Edits, LibrarySummary, Media, PrintJob, PrintersResult, Report,
-  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, GuestOptions, GuestSessionLook, CompositionPreview, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult,
+  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, GuestOptions, GuestSessionLook, CompositionPreview, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult, LiveStatus,
 } from "./types";
 
 // Wails addresses a bound method by "<go package path>.<type>.<method>".
@@ -65,6 +65,8 @@ export const api = {
   startShooting: (frameId: string, variantId: string, caption: string) => wrap(call<void>("StartShooting", frameId, variantId, caption)),
   startShootingWithCount: (frameId: string, variantId: string, caption: string, count: number) => wrap(call<void>("StartShootingWithCount", frameId, variantId, caption, count)),
   guestOptions: () => wrap(call<GuestOptions>("GuestEnhancementOptions")),
+  setLiveLook: (lookId: string) => wrap(call<void>("SetLiveLook", lookId)),
+  liveStatus: () => wrap(call<LiveStatus>("LivePreviewStatus")),
   startGuestShooting: (frameId: string, variantId: string, caption: string, lookId: string) => wrap(call<void>("StartGuestShooting", frameId, variantId, caption, lookId)),
   sessionEnhancement: (sessionId: string) => wrap(call<GuestSessionLook>("SessionEnhancement", sessionId)),
   setSessionLook: (sessionId: string, lookId: string, revision: number) => wrap(call<GuestSessionLook>("SetSessionLook", sessionId, lookId, revision)),

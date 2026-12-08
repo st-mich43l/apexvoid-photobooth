@@ -21,6 +21,8 @@ export interface Ctx {
   /** A frame preview rendered by the Go renderer (sample photos), at the given pixel width. */
   frameUrl: (id: string, variantId: string, width: number, caption?: string) => string;
   previewUrl: string;
+  /** The same camera with the style of the next (or current) session; the backend decides which. */
+  liveUrl: string;
   setSettings: Dispatch<SetStateAction<Settings>>;
   toast: (msg: string, kind?: "ok" | "err", undo?: () => void) => void;
 }
@@ -117,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       bumpLibrary: () => setLib((v) => v + 1),
       mediaUrl, frameUrl,
       previewUrl: `${base}/preview.mjpg?t=${tok}&n=${previewNonce}`,
+      liveUrl: `${base}/live.mjpg?t=${tok}&n=${previewNonce}`,
       setSettings: (next) => setSettingsState(cur => cur ? (typeof next === "function" ? next(cur) : next) : cur),
       toast,
     };

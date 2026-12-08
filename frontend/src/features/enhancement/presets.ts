@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, toAppError, type AppError } from "../../shared/api";
 import { translate, type TranslationKey } from "../../shared/i18n";
-import type { BeautySettings, BootInfo, EnhancementPreset, EnhancementSettings, GuestPolicy, Media, Settings } from "../../shared/types";
+import type { BeautySettings, BootInfo, EnhancementPreset, EnhancementSettings, GuestPolicy, LivePreviewSettings, Media, Settings } from "../../shared/types";
 
 export const beautyDefaults = { enabled: false, profile: "off" as const, protectSkinColors: false, smoothing: 0, toneBalance: 0, illumination: 0, texturePreservation: 0, rednessCorrection: 0 };
 export const beautyProfiles = {
@@ -11,10 +11,11 @@ export const beautyProfiles = {
   studio: { enabled: true, profile: "studio" as const, protectSkinColors: true, smoothing: .15, toneBalance: .25, illumination: .20, texturePreservation: .95, rednessCorrection: .15 },
 } as const;
 export const guestPolicyDefaults: GuestPolicy = { mode: "operator_locked", looks: [], defaultLookId: "", allowOriginal: true, showEnhancedThumbnails: true, requirePreviews: false };
-export const enhancementDefaults: EnhancementSettings = { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, beauty: beautyDefaults, guest: guestPolicyDefaults };
+export const livePreviewDefaults: LivePreviewSettings = { enabled: false, mode: "color", quality: "balanced", adaptiveQuality: true };
+export const enhancementDefaults: EnhancementSettings = { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, beauty: beautyDefaults, guest: guestPolicyDefaults, live: livePreviewDefaults };
 
 /** The saved enhancement settings with any missing field filled (settings saved before PE-1 have none). */
-export const enhancementOf = (s?: Pick<Settings, "enhancement"> | null): EnhancementSettings => ({ ...enhancementDefaults, ...s?.enhancement, beauty: { ...beautyDefaults, ...s?.enhancement?.beauty }, guest: { ...guestPolicyDefaults, ...s?.enhancement?.guest } });
+export const enhancementOf = (s?: Pick<Settings, "enhancement"> | null): EnhancementSettings => ({ ...enhancementDefaults, ...s?.enhancement, beauty: { ...beautyDefaults, ...s?.enhancement?.beauty }, guest: { ...guestPolicyDefaults, ...s?.enhancement?.guest }, live: { ...livePreviewDefaults, ...s?.enhancement?.live } });
 
 /** A style's display name: built-ins are translated, custom names are shown as the operator typed them. */
 export function presetName(p: EnhancementPreset, language?: string): string {

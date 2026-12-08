@@ -4,6 +4,7 @@ import { ErrorNote } from "../../shared/ui";
 import { Fact, PrepCard, StateBlock } from "../studio/operator/parts";
 import { usePatchSettings } from "../studio/operator/usePatchSettings";
 import type { EnhancementPreset, EnhancementSettings } from "../../shared/types";
+import { LivePreviewPanel } from "./LivePreviewPanel";
 import { BeforeAfter } from "./PreviewImage";
 import { StyleGallery } from "./StyleGallery";
 import { activeStyle, beautyIsCustomized, beautyProfiles, enhancementOf, presetName, useEnhancementPresets, usePreviewSource, useVisionStatus, type BeautyProfileId } from "./presets";
@@ -61,6 +62,7 @@ export function EnhancementPanel({ go }: { go: (page: string) => void }) {
         </label>
         {state === "ready" && !active.unavailable && !preview.resolving && <BeforeAfter preset={e.defaultPresetId} name={name} intensity={percent / 100} source={preview.source} width={360} beauty={e.beauty} />}
         <p className="muted small">{t("enhPanelHint")}</p>
+        <LivePreviewPanel />
       </PrepCard>
       {choosing && <StyleGallery presets={presets} state={state} onRetry={() => { void reload(); }} selectedId={e.defaultPresetId} intensity={percent / 100}
         source={preview.source} onSource={preview.setSource} hasPhoto={preview.hasPhoto} beauty={e.beauty} onSelect={choose} onClose={() => setChoosing(false)} />}

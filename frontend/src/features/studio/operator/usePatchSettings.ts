@@ -14,7 +14,8 @@ export function usePatchSettings() {
     setBusy(true); setError(null);
     try {
       const r = await api.patchSettings(p);
-      setSettings(r.settings ?? { ...settings, ...p, enhancement: p.enhancement ? { ...enhancementOf(settings), ...p.enhancement } : settings.enhancement });
+      const now = enhancementOf(settings);
+      setSettings(r.settings ?? { ...settings, ...p, enhancement: p.enhancement ? { ...now, ...p.enhancement, live: { ...now.live, ...p.enhancement.live } } : settings.enhancement });
       toast(message);
       return true;
     } catch (e) { setError(toAppError(e)); return false; } finally { setBusy(false); }

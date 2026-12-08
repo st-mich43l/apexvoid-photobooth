@@ -362,6 +362,15 @@ const galleryVi: Record<keyof typeof galleryEn, string> = {
   sdCopies: "{count} {copyLabel}", sdMediaRange: "Mục {from}–{to}",
 };
 const enhancementEn = {
+  liveTitle: "Live preview", liveEnable: "Show the style on the camera preview",
+  liveHint: "Colour style only. Skin enhancement and film grain are added to the saved photos, not to the preview. The camera's own picture may differ from the photo in exposure and white balance.",
+  liveQuality: "Preview quality", liveQualityPerformance: "Performance (up to 480p)", liveQualityBalanced: "Balanced (up to 720p)", liveQualityBest: "Quality (up to 1080p)",
+  liveAdaptive: "Lower the quality automatically when the computer is busy", liveCompare: "Compare with the camera", liveHide: "Hide comparison", liveStartCamera: "Start the camera preview",
+  liveRaw: "Camera", liveStyled: "With style", liveRunning: "{name} · {fps} frames per second", liveWaiting: "Waiting for the camera…", liveNoStyle: "No colour style is active: the camera is shown as it is.",
+  liveFallbackBusy: "The computer cannot keep up: showing the camera without the style.", liveFallbackError: "The style could not be applied: showing the camera without it.",
+  liveDiagnostics: "Diagnostics", liveCameraSize: "Camera picture", liveFps: "Frames per second in → out", liveLevel: "Processing size", liveYielding: "slowed for capture or saving",
+  liveProcessing: "Time to process a frame", liveAge: "Age of a frame when ready", liveSteps: "Decode / resize / colour / encode", liveCounts: "Skipped / failed / fell back", liveLoad: "This application",
+  liveGuestRaw: "Live look unavailable. Your photos still get it.",
   enhPresetOriginal: "Original", enhPresetOriginalDesc: "No colour grading: photos exactly as captured.",
   enhPresetSeoulSoft: "Seoul Soft", enhPresetSeoulSoftDesc: "Airy Korean photobooth look: soft highlights, gentle shadows, muted colour, natural skin.",
   enhPresetStudioClean: "Studio Clean", enhPresetStudioCleanDesc: "Neutral studio portrait: accurate colour, moderate contrast, clean whites.",
@@ -396,6 +405,15 @@ const enhancementEn = {
   sdStyle: "Style",
 } as const;
 const enhancementVi: Record<keyof typeof enhancementEn, string> = {
+  liveTitle: "Xem trực tiếp", liveEnable: "Hiển thị kiểu màu trên hình xem trước của máy ảnh",
+  liveHint: "Chỉ áp dụng kiểu màu. Làm đẹp da và hạt phim được thêm vào ảnh đã lưu, không có trong hình xem trước. Hình từ máy ảnh có thể khác ảnh chụp về độ sáng và cân bằng trắng.",
+  liveQuality: "Chất lượng xem trước", liveQualityPerformance: "Hiệu năng (tối đa 480p)", liveQualityBalanced: "Cân bằng (tối đa 720p)", liveQualityBest: "Chất lượng cao (tối đa 1080p)",
+  liveAdaptive: "Tự giảm chất lượng khi máy tính bận", liveCompare: "So sánh với máy ảnh", liveHide: "Ẩn so sánh", liveStartCamera: "Bật hình xem trước",
+  liveRaw: "Máy ảnh", liveStyled: "Có kiểu màu", liveRunning: "{name} · {fps} khung hình mỗi giây", liveWaiting: "Đang chờ máy ảnh…", liveNoStyle: "Không có kiểu màu nào đang bật: hiển thị đúng hình của máy ảnh.",
+  liveFallbackBusy: "Máy tính xử lý không kịp: đang hiển thị hình máy ảnh không có kiểu màu.", liveFallbackError: "Không áp dụng được kiểu màu: đang hiển thị hình máy ảnh.",
+  liveDiagnostics: "Chẩn đoán", liveCameraSize: "Hình từ máy ảnh", liveFps: "Khung hình mỗi giây vào → ra", liveLevel: "Kích thước xử lý", liveYielding: "đang chạy chậm để chụp hoặc lưu",
+  liveProcessing: "Thời gian xử lý một khung hình", liveAge: "Độ trễ của khung hình khi sẵn sàng", liveSteps: "Giải mã / thu nhỏ / màu / mã hoá", liveCounts: "Bỏ qua / lỗi / quay về hình gốc", liveLoad: "Ứng dụng này",
+  liveGuestRaw: "Chưa xem trước được kiểu màu. Ảnh của bạn vẫn có kiểu này.",
   enhPresetOriginal: "Nguyên bản", enhPresetOriginalDesc: "Không chỉnh màu: ảnh giữ nguyên như khi chụp.",
   enhPresetSeoulSoft: "Seoul Soft", enhPresetSeoulSoftDesc: "Phong cách photobooth Hàn Quốc nhẹ nhàng: vùng sáng mềm, vùng tối dịu, màu trầm, da tự nhiên.",
   enhPresetStudioClean: "Studio Clean", enhPresetStudioCleanDesc: "Chân dung studio trung tính: màu chính xác, tương phản vừa phải, màu trắng sạch.",

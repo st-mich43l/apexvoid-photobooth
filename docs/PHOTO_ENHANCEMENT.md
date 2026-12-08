@@ -392,7 +392,12 @@ production-supported enhancement path until those gates pass.
 
 ## Future work (PE-3 and later)
 
-- **PE-3.2**: further colour work. The operator workspace itself is the
+- **PE-3.2**: further colour work, not done. The operator workspace itself is the
   [Enhancement Studio](PE3_1_ENHANCEMENT_STUDIO.md).
+- **PE-5.0 and PE-5.1**: the same colour recipes on the camera preview, see
+  [live preview](PE5_LIVE_ENHANCEMENT.md). It uses `NewColorTransform`, the
+  pipeline's own per-pixel colour step, so there is one definition of each style.
+  Grain, dithering and skin enhancement are not applied live. **PE-5.2** (live
+  beauty) is a design only.
 - `Engine.Process` is the single entry point, so GPU or tetrahedral implementations can be added behind it without
   changing callers.

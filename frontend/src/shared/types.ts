@@ -58,7 +58,22 @@ export interface BeautySettings { enabled: boolean; profile: "off" | "natural" |
 /** A fixed preview source: "sample" or one photo's media ID (never "latest"). */
 export interface EnhancementSource { id: string; kind: "sample" | "photo"; sessionId?: string; capturedAt?: string; width?: number; height?: number }
 export interface VisionStatus { state: "disabled" | "initializing" | "ready" | "unavailable" | "error"; version?: string; message?: string }
-export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; beauty: BeautySettings; guest: GuestPolicy }
+export interface EnhancementSettings { enabled: boolean; defaultPresetId: string; defaultIntensity: number; beauty: BeautySettings; guest: GuestPolicy; live: LivePreviewSettings }
+
+export type LiveQuality = "performance" | "balanced" | "quality";
+/** The colour style shown on the camera preview (PE-5.1). Display only: it changes no photograph. */
+export interface LivePreviewSettings { enabled: boolean; mode: "color"; quality: LiveQuality; adaptiveQuality: boolean }
+export interface LiveMetrics {
+  running: boolean; subscribers: number; level: { name: string; maxShort: number; maxFps: number }; yielding: boolean; workers: number; busy: number;
+  inputFps: number; outputFps: number; processP50: number; processP95: number; ageP50: number; ageP95: number;
+  decodeMs: number; scaleMs: number; gradeMs: number; encodeMs: number; dropped: number; errors: number; fallbacks: number;
+  sourceWidth: number; sourceHeight: number; width: number; height: number;
+}
+/** fallback: the camera is shown instead of the style. metrics and the figures after it are absent in Booth Mode. */
+export interface LiveStatus {
+  enabled: boolean; look: string; processing: boolean; fallback: "" | "overload" | "error";
+  metrics?: LiveMetrics; cpuPercent?: number; workingSetMb?: number; peakMb?: number;
+}
 
 export type GuestMode = "operator_locked" | "guest_selection" | "guest_flexible";
 export interface GuestLookSetting { id: string; name: string; presetId: string; intensity: number; beauty: "off" | "natural" | "soft" | "studio" }
@@ -69,7 +84,7 @@ export interface GuestOptions { mode: GuestMode; looks: GuestLook[]; defaultLook
 export interface GuestSessionLook { sessionId: string; mode: GuestMode; lookId: string; revision: number; looks: GuestLook[]; canChange: boolean; processed: boolean; thumbnails: boolean; requirePreviews: boolean; sample: string }
 export interface CompositionPreview { key: string; revision: number; lookId: string; width: number; height: number; status: "applied" | "color_only" | "no_face" | "original" | "unprocessed" }
 /** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */
-export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<EnhancementSettings> };
+export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<Omit<EnhancementSettings, "live">> & { live?: Partial<LivePreviewSettings> } };
 /** Enhancement Studio (operator): the booth's look as edited in the studio; names match the settings object. */
 export type StudioLook = Pick<EnhancementSettings, "enabled" | "defaultPresetId" | "defaultIntensity" | "beauty">;
 /** One rendered comparison. Everything here describes exactly the two images behind beforeKey and afterKey. */

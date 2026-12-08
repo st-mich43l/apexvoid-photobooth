@@ -51,14 +51,18 @@ func (s *Service) operatorOnly() error {
 // so the booth screen can call it again after a reload.
 func (s *Service) EnterBooth() {
 	s.access.mu.Lock()
-	defer s.access.mu.Unlock()
-	if s.access.booth.Load() {
-		return
+	entering := !s.access.booth.Load()
+	if entering {
+		s.access.hidden = s.eng.Snapshot().SessionID
+		s.access.pinOK = time.Time{}
+		s.access.booth.Store(true)
+		s.log.Info("booth mode on")
 	}
-	s.access.hidden = s.eng.Snapshot().SessionID
-	s.access.pinOK = time.Time{}
-	s.access.booth.Store(true)
-	s.log.Info("booth mode on")
+	s.access.mu.Unlock()
+	if entering {
+		s.live.setPick("")
+		s.applyLive()
+	}
 }
 
 // LeaveBooth restores operator access. With a kiosk PIN set it needs the PIN,
@@ -75,6 +79,8 @@ func (s *Service) LeaveBooth(pin string) PinVerification {
 		s.access.pinOK = time.Time{}
 		s.access.mu.Unlock()
 		s.log.Info("booth mode off")
+		s.live.setPick("")
+		s.applyLive()
 		// The screen may hold the redacted copies.
 		s.emit("settings:changed", s.publicSettings())
 		s.emit("library:changed", s.LibraryStatus())

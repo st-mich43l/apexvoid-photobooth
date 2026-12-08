@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { frameDisplayName } from "../../shared/frameInfo";
 import { api } from "../../shared/api";
 import { FrameSelection } from "../frames/FrameSelection";
+import { useLiveStatus } from "../enhancement/useLiveStatus";
 import { GuestShoot, PhotoSteps } from "./guest/GuestShoot";
 import { PhotoSelectGrid } from "./guest/PhotoSelectGrid";
 import { GuestFinalPreview } from "./guest/GuestFinalPreview";
@@ -62,6 +63,11 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
   const previewsReady = shoot.taken.length > 0 && shoot.taken.every((shot) => mediaReady[shot.mediaId] === true);
   const imageStatus = (id: string, isReady: boolean) => setMediaReady((current) => current[id] === isReady ? current : { ...current, [id]: isReady });
   const guest = useGuestReview(booth && !!lookId, shoot, boot);
+  // Before a session exists the preview shows the look the guest picked; the backend forgets it when a session ends.
+  useEffect(() => {
+    if (booth && lookId && shoot.state === "PREVIEW") void api.setLiveLook(lookId).catch(() => {});
+  }, [booth, lookId, shoot.state]);
+  const live = useLiveStatus(booth && !!settings?.enhancement?.live?.enabled && shoot.state === "PREVIEW");
   const [pickingLook, setPickingLook] = useState("");
   useEffect(() => setPickingLook(""), [shoot.sessionId, shoot.state]);
   const confirming = useRef(false);
@@ -178,6 +184,7 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
           mediaUrl={mediaUrl} frameUrl={frameUrl} resultId={resultId} finishing={finishing}
           print={resultId ? <ResultPrint mediaId={resultId} booth /> : null}
           styleNote={resultId ? <AppliedStyle mediaId={resultId} language={language} forGuest={!!lookId} /> : null}
+          liveFallback={!!live?.fallback}
           onStart={() => run(() => lookId ? api.startGuestShooting(frame.id, frame.variantId, frame.caption, lookId) : api.startShooting(frame.id, frame.variantId, frame.caption))}
           approval={approval}
           lookUrl={showLooks ? (id) => guestPhotoUrl(boot, view.sessionId, id, view.revision) : undefined} lookFallback={!view?.requirePreviews}
@@ -220,7 +227,7 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
       {showPreview && (
         <div className="stage-row">
           <div className="stage">
-            <LivePreview className="stage-preview" />
+            <LivePreview styled className="stage-preview" />
             {s.state === "COUNTDOWN" && s.remaining > 0 && <div className="count" key={`${s.slot}-${s.remaining}`} aria-live="assertive"><span>{s.remaining}</span></div>}
             {s.state === "CAPTURING" && <div className="flash" aria-live="polite"><span>{t("smile")}</span></div>}
             {s.state !== "PREVIEW" && <PhotoSteps language={language} total={s.shots} taken={s.taken.length} current={s.slot} />}
