@@ -249,3 +249,40 @@ func TestStatusVersionOnlyGrows(t *testing.T) {
 		last = v
 	}
 }
+
+// Viewers that keep frames between calls rely on this to know a stream ended.
+func TestStreamIdentityChangesWhenTheStreamDoes(t *testing.T) {
+	m, d := connected(t)
+	ctx := context.Background()
+	expect := func(what string, changes bool, f func()) {
+		t.Helper()
+		before, ch := m.Stream()
+		f()
+		after, _ := m.Stream()
+		closed := false
+		select {
+		case <-ch:
+			closed = true
+		default:
+		}
+		if (after != before) != changes || closed != changes {
+			t.Fatalf("%s: generation %d -> %d, signalled %v, expected a change: %v", what, before, after, closed, changes)
+		}
+	}
+	expect("live view starts", true, func() { _ = m.StartLiveView(ctx) })
+	expect("live view is asked for again", false, func() { _ = m.StartLiveView(ctx) })
+	f, err := m.WaitFrame(ctx, 0)
+	if err != nil || f.At.IsZero() || time.Since(f.At) > time.Second {
+		t.Fatalf("frames carry their publication time: %v %v", f.At, err)
+	}
+	expect("a capture", false, func() { _, _ = m.Capture(ctx) })
+	expect("unplugged and back", true, func() {
+		d.SetPresent(false)
+		waitFor(t, "lost", func() bool { return m.Status().Reconnecting })
+		d.SetPresent(true)
+		waitFor(t, "back", func() bool { st := m.Status(); return !st.Reconnecting && st.LiveView })
+	})
+	expect("live view stops", true, func() { _ = m.StopLiveView() })
+	expect("disconnect", true, func() { _ = m.Disconnect() })
+	expect("disconnect again", false, func() { _ = m.Disconnect() })
+}

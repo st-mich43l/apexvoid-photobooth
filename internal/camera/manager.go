@@ -43,9 +43,12 @@ type Manager struct {
 	reconnect bool
 	cancelRec context.CancelFunc
 	onChange  func(Status)
-	shooting  sync.Mutex   // held for the whole duration of a capture
-	ver       uint64       // status snapshot counter
-	seen      []DeviceInfo // the most recent discovery, to know whether the camera had look-alikes
+	shooting  sync.Mutex    // held for the whole duration of a capture
+	ver       uint64        // status snapshot counter
+	seen      []DeviceInfo  // the most recent discovery, to know whether the camera had look-alikes
+	stream    uint64        // identifies the current preview stream
+	streamEnd chan struct{} // closed when that stream is replaced
+	streamAt  time.Time
 
 	// ReconnectInterval is how often a lost camera is looked for again.
 	ReconnectInterval time.Duration
@@ -54,6 +57,36 @@ type Manager struct {
 // NewManager creates a manager over drivers (order = discovery order).
 func NewManager(drivers ...Driver) *Manager {
 	return &Manager{drivers: drivers, ReconnectInterval: 2 * time.Second}
+}
+
+// Stream identifies the current preview stream. changed is closed when another
+// one replaces it: a different or reconnected camera, or live view started or
+// stopped. Frames and sequence numbers of one stream say nothing about the next.
+func (m *Manager) Stream() (generation uint64, changed <-chan struct{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.streamEnd == nil {
+		m.streamEnd = make(chan struct{})
+	}
+	return m.stream, m.streamEnd
+}
+
+// StreamSince is when the current stream began. A frame published before it is a
+// leftover of the previous one, still sitting in the camera's buffer.
+func (m *Manager) StreamSince() time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.streamAt
+}
+
+// newStreamLocked retires the current preview stream; m.mu is held.
+func (m *Manager) newStreamLocked() {
+	m.stream++
+	m.streamAt = time.Now()
+	if m.streamEnd != nil {
+		close(m.streamEnd)
+		m.streamEnd = nil
+	}
 }
 
 // OnChange registers a status listener (called without locks held).
@@ -266,6 +299,7 @@ func (m *Manager) open(ctx context.Context, info DeviceInfo) error {
 	}
 	m.mu.Lock()
 	m.cam, m.info = cam, info
+	m.newStreamLocked()
 	m.mu.Unlock()
 	go m.watch(cam)
 	return nil
@@ -300,6 +334,7 @@ func (m *Manager) handleLost(cam Camera, cause error) {
 	info := m.info
 	wasLive := m.liveWant
 	m.cam = nil
+	m.newStreamLocked()
 	m.reconnect = true
 	m.lastErr = Errf(CodeDisconnected, "Check the USB cable and that the camera is on. The app reconnects automatically.", cause, "camera %s disconnected", info.Name)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -349,6 +384,7 @@ func (m *Manager) reconnectLoop(ctx context.Context, info DeviceInfo, restoreLiv
 		if ctx.Err() != nil { // operator disconnected while we were opening
 			cam := m.cam
 			m.cam = nil
+			m.newStreamLocked()
 			m.mu.Unlock()
 			if cam != nil {
 				_ = cam.Disconnect()
@@ -380,6 +416,9 @@ func (m *Manager) disconnectLocked(notify bool) error {
 	cam := m.cam
 	m.cam = nil
 	m.liveWant = false
+	if cam != nil {
+		m.newStreamLocked()
+	}
 	m.mu.Unlock()
 	var err error
 	if cam != nil {
@@ -436,6 +475,9 @@ func (m *Manager) StartLiveView(ctx context.Context) error {
 		return err
 	}
 	m.mu.Lock()
+	if !m.liveWant {
+		m.newStreamLocked()
+	}
 	m.liveWant, m.lastErr = true, nil
 	m.mu.Unlock()
 	m.notify()
@@ -449,6 +491,9 @@ func (m *Manager) StopLiveView() error {
 		return err
 	}
 	m.mu.Lock()
+	if m.liveWant {
+		m.newStreamLocked()
+	}
 	m.liveWant = false
 	m.mu.Unlock()
 	err = cam.StopLiveView()

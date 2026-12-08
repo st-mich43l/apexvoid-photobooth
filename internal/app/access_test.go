@@ -26,6 +26,8 @@ var boothCalls = []string{
 	"ListFrames", "GuestEnhancementOptions", "EnhancementPresets", "PrepareMode", "StartPreview", "StopLiveView",
 	"StartShooting", "StartGuestShooting", "AcceptSelectedPhotos", "CancelShooting", "ResetShooting", "RecoverShooting",
 	"StopRecording",
+	// the live preview: a look the operator offers; status without diagnostics
+	"SetLiveLook", "LivePreviewStatus",
 	// the session on screen only
 	"SessionEnhancement", "SetSessionLook", "GenerateCompositionPreview", "ConfirmComposition",
 	"SetSessionFrame", "ComposeSession", "GetMedia", "PrintResult",

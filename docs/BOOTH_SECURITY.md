@@ -31,6 +31,7 @@ While Booth Mode is on:
 | The mode and the PIN | `EnterBooth`, `LeaveBooth`, `VerifyKioskPin`, `VerifyKioskPinDetailed` |
 | Screen state, without folder paths | `Bootstrap`, `GetSettings`, `LibraryStatus`, `BoothReadiness`, `CameraStatus`, `ShootState`, `VideoState` |
 | Choosing and shooting | `ListFrames` (switched-on frames only), `GuestEnhancementOptions`, `EnhancementPresets`, `PrepareMode` (photo only), `StartPreview`, `StopLiveView`, `StartShooting`, `StartGuestShooting`, `AcceptSelectedPhotos`, `CancelShooting`, `ResetShooting`, `RecoverShooting`, `StopRecording` |
+| The live preview | `SetLiveLook` (only a look the operator offers, only before a session), `LivePreviewStatus` (no diagnostics) |
 | The session on screen only | `SessionEnhancement`, `SetSessionLook`, `GenerateCompositionPreview`, `ConfirmComposition`, `SetSessionFrame`, `ComposeSession`, `GetMedia` (no paths or hashes), `PrintResult` (the finished picture) |
 
 `access_test.go` enumerates the service by reflection: a new method that is
@@ -51,6 +52,7 @@ application, so the mode is checked as well.
 | `/enhance/*` (Studio previews, results, analysis overlays) | refused |
 | `/guest/*` | as before: the session on screen and its frozen looks |
 | `/frame/*`, `/preview.mjpg`, `/snapshot.jpg` | allowed: sample artwork and the live camera |
+| `/live.mjpg` | allowed: the live camera with the look chosen by the backend. A request cannot name a look, a session or a photo |
 
 **The window.** Shipped executables are built with Wails' `production` tag,
 which turns WebView2 developer tools off, and the browser context menu is

@@ -51,6 +51,26 @@ type Enhancement struct {
 	// Guest is what booth guests may choose (PE-4). It replaces the never-used
 	// allowGuestSelection flag, which is ignored if an old file still has it.
 	Guest GuestPolicy `json:"guest"`
+	// Live shows the session's colour look on the camera preview (PE-5.1). It is
+	// display only: it changes neither photos nor what a session is saved with.
+	Live LivePreview `json:"live"`
+}
+
+// LivePreview configures the enhanced camera preview.
+type LivePreview struct {
+	Enabled         bool   `json:"enabled"`
+	Mode            string `json:"mode"`    // color
+	Quality         string `json:"quality"` // performance | balanced | quality
+	AdaptiveQuality bool   `json:"adaptiveQuality"`
+}
+
+func (l *LivePreview) normalize() {
+	l.Mode = "color" // other modes are reserved; none exists yet
+	switch l.Quality {
+	case "performance", "balanced", "quality":
+	default:
+		l.Quality = "balanced"
+	}
 }
 
 // GuestPolicy controls the booth guest's choice of look. Studio sessions always
@@ -137,6 +157,7 @@ func (e *Enhancement) normalize() {
 		e.Beauty = enhancement.BeautyConfig{}
 	}
 	e.Guest.normalize()
+	e.Live.normalize()
 }
 
 // Settings is the persisted configuration.
@@ -182,6 +203,7 @@ func Default() Settings {
 		PrintOrientation: "auto", PrintFit: "fit", PrintCopies: 1, PrintTwoUp: "auto",
 		Video: Video{Width: 1280, Height: 720, FPS: 30, MaxSeconds: 30},
 		Enhancement: Enhancement{DefaultPresetID: DefaultEnhancementPreset, DefaultIntensity: DefaultEnhancementIntensity,
+			Live:  LivePreview{Mode: "color", Quality: "balanced", AdaptiveQuality: true},
 			Guest: GuestPolicy{Mode: enhancement.GuestLocked, Looks: []GuestLook{}, AllowOriginal: true, ShowEnhancedThumbnails: true}},
 	}
 }

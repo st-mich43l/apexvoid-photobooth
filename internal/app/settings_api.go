@@ -38,6 +38,7 @@ func (s *Service) SaveSettings(n settings.Settings) (SaveResult, error) {
 	s.encoder = "" // re-detect if ffmpeg changed
 	s.mu.Unlock()
 	restart := old.MediaDir != n.MediaDir
+	s.applyLive()
 	s.emit("settings:changed", s.publicSettings())
 	return SaveResult{RestartRequired: restart}, nil
 }

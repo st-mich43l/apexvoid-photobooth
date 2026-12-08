@@ -382,6 +382,7 @@ type sessionsPhoto struct {
 // Photos are enhanced (per the session's snapshot) before composition, so frame
 // artwork, text and overlays are never graded.
 func (s *Service) finalizeStrip(sessionID string) (string, error) {
+	defer s.live.yield()() // the picture that gets printed comes before the preview
 	t, assets, rc, ref, err := s.sessionFrame(sessionID)
 	if err != nil {
 		return "", err

@@ -63,6 +63,7 @@ func (s *Service) setVideo(f func(*VideoState)) {
 	}
 	st := s.rec.st
 	s.mu.Unlock()
+	s.live.hold("recording", st.State == "recording" || st.State == "saving")
 	s.emit("video:state", st)
 }
 

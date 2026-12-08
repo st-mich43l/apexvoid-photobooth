@@ -33,6 +33,9 @@ func newStreamApp(t testing.TB, d *streamDriver) *Service {
 	}
 	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	s.mgr.ReconnectInterval = 100 * time.Millisecond
+	if err := s.tpl.SetEnabled("plain.p57", true); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.ListCameras(); err != nil {
 		t.Fatal(err)
 	}
