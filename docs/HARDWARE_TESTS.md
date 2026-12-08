@@ -252,3 +252,24 @@ Needs the shipped (`production`) executable on the booth machine with a kiosk PI
 | L5 | Exit with a wrong PIN, then the right one | wrong stays in Booth; right opens Studio with Gallery, Settings and Camera working |
 | L6 | Unplug the preferred camera, start in Booth, approve the substitute with the PIN | switches and shoots |
 
+## M. PE-5 live colour preview (real camera and desktop window)
+
+Status of every row: **UNVERIFIED**. The live preview was tested with simulated cameras and a headless browser only. Use
+the portable executable on the booth machine. Setup: [PE5_LIVE_ENHANCEMENT.md](PE5_LIVE_ENHANCEMENT.md).
+
+Record: machine and CPU, Windows version, display size and scaling, camera, firmware and connection, app version, who ran
+it, date.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| M1 | Fresh settings, open Booth | Live preview is off; the booth behaves as before | UNVERIFIED |
+| M2 | Canon R100: switch it on with a strong style, compare in Studio | The styled picture follows the camera without visible lag; note the felt delay | UNVERIFIED |
+| M3 | Same with a webcam at 720p and 1080p | Same | UNVERIFIED |
+| M4 | Open Diagnostics for ten minutes on the booth machine | Record fps, processing p95, level, fallbacks, CPU and memory; target 720p at 24 fps, p95 under 100 ms | UNVERIFIED |
+| M5 | Guest session with guest choice: pick a look and shoot 8 photos | The picked look is on screen through the countdown; capture is as fast as with the preview off | UNVERIFIED |
+| M6 | Compare the live picture, the review picture and the print | Same style; note differences in exposure, white balance, framing and flash | UNVERIFIED |
+| M7 | Unplug and replug the camera during preview and during a countdown | The preview recovers; no old picture appears | UNVERIFIED |
+| M8 | Mirrored preview, capture guide, portrait and landscape touchscreen, English and Vietnamese | Guides and countdown line up with the picture; nothing clipped | UNVERIFIED |
+| M9 | Run the booth for two hours | No growing delay or memory, no stuck picture | UNVERIFIED |
+| M10 | Record a video with the preview on | The file has no style and no dropped frames beyond what it has with the preview off | UNVERIFIED |
+

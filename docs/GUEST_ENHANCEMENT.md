@@ -45,6 +45,15 @@ Frame → **Choose your vibe** → shoot → pick favourites → **Your picture*
 
 Guests see look names and a short description. They never see sliders, intensities or other adjustment values.
 
+## The look on the camera preview
+
+With the [live preview](PE5_LIVE_ENHANCEMENT.md) on, the camera preview shows the colour part of the guest's look from the
+photo screen on: through the countdown, capture and review. Skin enhancement and film grain appear on the photos, not on
+the preview. The pick shown before a session is kept in memory only, changes no setting and is forgotten when the session
+ends.
+
+![Booth countdown with the picked look](img/pe5/guest-countdown-portrait.png)
+
 ## What a session freezes
 
 When shooting starts, every allowed look is written into the session's enhancement snapshot with its complete recipe,
