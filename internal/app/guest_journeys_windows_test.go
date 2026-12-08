@@ -107,7 +107,7 @@ func newJourney(t *testing.T) *journey {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Shutdown() })
+	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	if err := s.ConnectCamera("portraits-0"); err != nil {
 		t.Fatal(err)
 	}

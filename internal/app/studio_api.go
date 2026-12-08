@@ -210,6 +210,9 @@ func (s *Service) validStudioLook(l StudioLook) error {
 // print path's rules: the same effective snapshot and canonical analysis, and
 // the same fallback to colour only when skin enhancement cannot run.
 func (s *Service) RenderStudioPreview(req StudioPreviewRequest) (StudioPreview, error) {
+	if err := s.operatorOnly(); err != nil {
+		return StudioPreview{}, err
+	}
 	out := StudioPreview{Seq: req.Seq, Source: req.Source, Faces: -1, ProcessingVersion: enhancement.ProcessingVersion, AnalysisRecipe: canonicalVersion}
 	if err := s.validStudioLook(req.Look); err != nil {
 		return out, studioError(err)
@@ -352,6 +355,9 @@ func studioError(err error) error {
 // AnalyzeStudioSource runs (or reuses) the analysis of one source for the
 // inspector and for face-detail zooming.
 func (s *Service) AnalyzeStudioSource(source string) (StudioAnalysis, error) {
+	if err := s.operatorOnly(); err != nil {
+		return StudioAnalysis{}, err
+	}
 	out := StudioAnalysis{Source: source, Faces: []StudioFace{}}
 	src, analysis, cached, ms, err := s.studioAnalysis(context.Background(), source)
 	if err != nil {
@@ -453,6 +459,9 @@ func sameLook(a, b StudioLook) bool {
 // Only the four look fields are changed. Sessions already started keep their
 // own snapshot.
 func (s *Service) ApplyStudioLook(base, next StudioLook) (StudioApplyResult, error) {
+	if err := s.operatorOnly(); err != nil {
+		return StudioApplyResult{}, err
+	}
 	if err := s.guardWrite(); err != nil {
 		return StudioApplyResult{}, err
 	}

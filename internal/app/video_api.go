@@ -68,6 +68,9 @@ func (s *Service) setVideo(f func(*VideoState)) {
 
 // VideoDevices lists capture devices and their modes (cameras + microphones).
 func (s *Service) VideoDevices() (video.Devices, error) {
+	if err := s.operatorOnly(); err != nil {
+		return video.Devices{}, err
+	}
 	ff, err := findFFmpeg(s)
 	if err != nil {
 		return video.Devices{Video: []video.Device{}, Audio: []video.Device{}}, newUserErr("FFmpeg was not found.", "Place ffmpeg.exe next to the application or set its path in Settings. See docs/CAMERAS.md.")
@@ -120,6 +123,9 @@ func (s *Service) recordable() (video.Recordable, error) {
 
 // StartRecording begins an MP4 recording on the connected UVC camera.
 func (s *Service) StartRecording() error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}

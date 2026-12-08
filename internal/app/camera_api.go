@@ -19,19 +19,27 @@ type BootInfo struct {
 	Library    LibrarySummary    `json:"library"`
 	Location   LibraryStatus     `json:"location"`
 	OS         string            `json:"os"`
+	Booth      bool              `json:"booth"` // Booth Mode is on: a reload goes back to it
 }
 
 // Bootstrap returns the initial application state.
 func (s *Service) Bootstrap() BootInfo {
-	return BootInfo{
-		Version: s.opts.Version, DataDir: s.db.Layout.Root, MediaBase: s.httpd.base, MediaToken: s.httpd.token,
+	b := BootInfo{
+		Version: s.opts.Version, MediaBase: s.httpd.base, MediaToken: s.httpd.token,
 		Settings: s.publicSettings(), Camera: s.mgr.Status(), Capture: s.eng.Snapshot(), Video: s.VideoState(),
-		Library: s.librarySummary(), Location: s.LibraryStatus(), OS: osName(),
+		Location: s.LibraryStatus(), OS: osName(), Booth: s.inBooth(),
 	}
+	if !b.Booth {
+		b.DataDir, b.Library = s.db.Layout.Root, s.librarySummary()
+	}
+	return b
 }
 
 // ListCameras discovers connected cameras from every available driver.
 func (s *Service) ListCameras() ([]camera.DeviceInfo, error) {
+	if err := s.operatorOnly(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	devs, err := s.mgr.Discover(ctx)
@@ -46,10 +54,18 @@ func (s *Service) CameraStatus() camera.Status { return s.mgr.Status() }
 
 // ConnectCamera connects the discovered source with the given id, using the
 // safe switching sequence (see switchTo).
-func (s *Service) ConnectCamera(id string) error { return s.switchTo(id, false) }
+func (s *Service) ConnectCamera(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
+	return s.switchTo(id, false)
+}
 
 // DisconnectCamera releases the camera.
 func (s *Service) DisconnectCamera() error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	_ = s.eng.Reset()
 	s.stopRecordingForShutdown()
 	return userErr(s.mgr.Disconnect())
@@ -57,6 +73,9 @@ func (s *Service) DisconnectCamera() error {
 
 // StartLiveView starts the preview outside of a shooting session (Studio camera page).
 func (s *Service) StartLiveView() error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	return userErr(s.mgr.StartLiveView(ctx))

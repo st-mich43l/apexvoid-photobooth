@@ -71,6 +71,7 @@ The production-style CI build embeds both dependencies and Windows resources. Ru
 | --- | --- |
 | [Install and recovery](docs/INSTALL.md) | Portable build, prerequisites, backup, restore and troubleshooting |
 | [Cameras](docs/CAMERAS.md) | Canon and webcam setup, supported behavior and limitations |
+| [Booth Mode boundary](docs/BOOTH_SECURITY.md) | What guests can reach, what the backend enforces, and what Windows must |
 | [Printing](docs/PRINTING.md) | Printer setup, calibration, spooler status and reprints |
 | [Frames](docs/FRAMES.md) | Frame layouts, the builder and custom artwork |
 | [Photo enhancement](docs/PHOTO_ENHANCEMENT.md) | Colour-grading pipeline, LUT support, session snapshots, failure handling |

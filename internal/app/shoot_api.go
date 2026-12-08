@@ -24,6 +24,9 @@ func (s *Service) StartShooting(frameID, variantID, caption string) error {
 // StartShootingWithCount lets operator diagnostics request a short capture
 // without changing the configured guest session count.
 func (s *Service) StartShootingWithCount(frameID, variantID, caption string, count int) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	return s.startShooting(frameID, variantID, caption, "", count)
 }
 
@@ -50,10 +53,20 @@ func (s *Service) startShooting(frameID, variantID, caption, lookID string, requ
 }
 
 // RetakePhoto re-shoots one slot (0-based) during review.
-func (s *Service) RetakePhoto(slot int) error { return userErr(s.eng.Retake(slot)) }
+func (s *Service) RetakePhoto(slot int) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
+	return userErr(s.eng.Retake(slot))
+}
 
 // AcceptPhotos: REVIEW -> SAVING -> COMPLETED.
-func (s *Service) AcceptPhotos() error { return userErr(s.eng.Accept()) }
+func (s *Service) AcceptPhotos() error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
+	return userErr(s.eng.Accept())
+}
 
 // AcceptSelectedPhotos orders the selected capture slots first so the frame
 // renderer places the guest's choices into its photo windows.

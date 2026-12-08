@@ -85,7 +85,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	defer svc.Shutdown()
+	defer svc.ServiceShutdown()
 	dist, err := fs.Sub(assets, "frontend_dist")
 	if err != nil {
 		log.Print(err)
@@ -100,7 +100,7 @@ func main() {
 		SingleInstance: &application.SingleInstanceOptions{UniqueID: "net.apexvoid.photobooth"},
 		// release the camera, SDK and database before the process ends
 		OnShutdown: func() {
-			if err := svc.Shutdown(); err != nil {
+			if err := svc.ServiceShutdown(); err != nil {
 				log.Printf("shutdown: %v", err)
 			}
 		},
@@ -116,6 +116,8 @@ func main() {
 		Height:     860,
 		StartState: application.WindowStateMaximised,
 		Windows:    application.WindowsWindow{Theme: application.Dark, CustomTheme: application.ThemeSettings{DarkModeActive: windowTheme, DarkModeInactive: windowTheme}},
+		// no browser menu on right-click or touch long-press at the booth
+		DefaultContextMenuDisabled: true,
 		// Keep the window usable at 200% scaling on compact 1366×768 displays.
 		MinWidth:         640,
 		MinHeight:        360,

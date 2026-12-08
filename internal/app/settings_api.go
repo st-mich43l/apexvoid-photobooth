@@ -13,15 +13,22 @@ func (s *Service) publicSettings() settings.Settings {
 	c := s.settings.Get()
 	c.KioskPinSet = c.KioskPin != ""
 	c.KioskPin = ""
+	if s.inBooth() {
+		c = redactedSettings(c)
+	}
 	return c
 }
 
-// GetSettings returns the current settings (without the PIN record).
+// GetSettings returns the current settings (without the PIN record, and in Booth
+// Mode without folder paths).
 func (s *Service) GetSettings() settings.Settings { return s.publicSettings() }
 
 // SaveSettings validates and persists settings. The PIN is managed only
 // through SetKioskPin, so whatever the UI sends for it is ignored.
 func (s *Service) SaveSettings(n settings.Settings) (SaveResult, error) {
+	if err := s.operatorOnly(); err != nil {
+		return SaveResult{}, err
+	}
 	old := s.settings.Get()
 	n.KioskPin, n.KioskPinSet = old.KioskPin, false
 	if err := s.settings.Save(n); err != nil {
@@ -59,6 +66,9 @@ func mergeObjects(dst, patch map[string]any) {
 // stale copy (for example one that predates a camera chosen on another page) silently
 // overwrote newer values. The PIN is never writable here.
 func (s *Service) PatchSettings(patch map[string]any) (SaveResult, error) {
+	if err := s.operatorOnly(); err != nil {
+		return SaveResult{}, err
+	}
 	s.patchMu.Lock()
 	defer s.patchMu.Unlock()
 	old := s.settings.Get()
@@ -108,6 +118,9 @@ func (s *Service) PatchSettings(patch map[string]any) (SaveResult, error) {
 // protects leaving Booth Mode. Changing or clearing an existing PIN requires
 // the current one.
 func (s *Service) SetKioskPin(current, next string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	cur := s.settings.Get()
 	if cur.KioskPin != "" {
 		if err := s.VerifyKioskPin(current); err != nil {
@@ -163,6 +176,9 @@ func (s *Service) VerifyKioskPinDetailed(pin string) PinVerification {
 // SetKioskPinDetailed preserves the old method while returning machine-readable
 // verification failures across the Wails boundary.
 func (s *Service) SetKioskPinDetailed(current, next string) PinVerification {
+	if s.inBooth() {
+		return PinVerification{Code: "booth"}
+	}
 	err := s.SetKioskPin(current, next)
 	if err == nil {
 		return PinVerification{OK: true}
@@ -192,6 +208,7 @@ func (s *Service) VerifyKioskPin(pin string) error {
 	}
 	if settings.CheckPIN(rec, pin) {
 		s.pinFails = 0
+		s.notePin()
 		return nil
 	}
 	s.pinFails++

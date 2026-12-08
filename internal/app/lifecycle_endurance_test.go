@@ -19,7 +19,7 @@ func TestRepeatedStartupShutdownReleasesLibraryAndPreviewPort(t *testing.T) {
 			t.Fatalf("startup %d: %v", cycle, err)
 		}
 		addr := strings.TrimPrefix(s.httpd.base, "http://")
-		if err := s.Shutdown(); err != nil {
+		if err := s.ServiceShutdown(); err != nil {
 			t.Fatalf("shutdown %d: %v", cycle, err)
 		}
 		conn, err := net.DialTimeout("tcp", addr, 100*time.Millisecond)

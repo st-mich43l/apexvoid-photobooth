@@ -50,7 +50,7 @@ func SelfTest(version string, args []string) int {
 	if err != nil {
 		return fail("start", err)
 	}
-	defer svc.Shutdown()
+	defer svc.ServiceShutdown()
 	devs, err := svc.ListCameras()
 	var sim string
 	for _, d := range devs {
@@ -107,7 +107,7 @@ func SelfTest(version string, args []string) int {
 	if err != nil {
 		return fail("frame flow at 600 dpi", err)
 	}
-	if err := svc.Shutdown(); err != nil {
+	if err := svc.ServiceShutdown(); err != nil {
 		return fail("shutdown", err)
 	}
 	report["ok"] = true

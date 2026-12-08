@@ -70,7 +70,7 @@ func PrintSelfTest(version string, args []string) int {
 		rep.Error = "start: " + err.Error()
 		return write(2)
 	}
-	defer svc.Shutdown()
+	defer svc.ServiceShutdown()
 
 	ctx := context.Background()
 	rep.Driver = svc.printerDriverName()

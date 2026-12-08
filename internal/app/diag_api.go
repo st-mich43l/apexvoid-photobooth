@@ -44,6 +44,9 @@ type Diagnostics struct {
 // a Canon SDK problem is only a problem when a Canon camera is the photo camera; for a webcam set-up
 // it is informational, and a missing FFmpeg only matters when a webcam (or video) is in use.
 func (s *Service) RunDiagnostics() Diagnostics {
+	if s.inBooth() {
+		return Diagnostics{}
+	}
 	d := Diagnostics{Platform: runtime.GOOS + "/" + runtime.GOARCH, Drivers: s.mgr.Drivers(), Library: s.librarySummary(), LogDir: s.db.Layout.LogsDir(),
 		Network: "not used: the application makes no network connections (the preview server listens on loopback only)", Conflicts: []string{}}
 	add := func(scope, code, name, state, detail, action string, blocks bool) {

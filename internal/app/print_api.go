@@ -42,6 +42,9 @@ func (s *Service) printerDriverName() string { return s.prn.Driver().Name() }
 
 // ListPrinters returns the installed printers with availability.
 func (s *Service) ListPrinters() (PrintersResult, error) {
+	if err := s.operatorOnly(); err != nil {
+		return PrintersResult{}, err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	ps, err := s.prn.Driver().List(ctx)
@@ -59,6 +62,9 @@ func (s *Service) ListPrinters() (PrintersResult, error) {
 
 // PrinterCapabilities reports the paper sizes, orientations and copies a printer supports.
 func (s *Service) PrinterCapabilities(printer string) (printing.Caps, error) {
+	if err := s.operatorOnly(); err != nil {
+		return printing.Caps{}, err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	c, err := s.prn.Driver().Capabilities(ctx, printer)
@@ -320,6 +326,9 @@ func (s *Service) plan(ctx context.Context, o PrintOptions, pr *printable) (prin
 
 // PrintPreview renders the real placement for the chosen printer/paper/fit.
 func (s *Service) PrintPreview(o PrintOptions) (PreviewResult, error) {
+	if err := s.operatorOnly(); err != nil {
+		return PreviewResult{}, err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	pr, err := s.printSource(o.MediaID, o.TemplateID, o.Paper, o.TwoUp, false)
@@ -348,6 +357,13 @@ func (s *Service) PrintPreview(o PrintOptions) (PreviewResult, error) {
 
 // PrintMedia renders the final layout and submits one print job.
 func (s *Service) PrintMedia(o PrintOptions) (printing.Job, error) {
+	if err := s.operatorOnly(); err != nil {
+		return printing.Job{}, err
+	}
+	return s.printMedia(o)
+}
+
+func (s *Service) printMedia(o PrintOptions) (printing.Job, error) {
 	if err := s.guardWrite(); err != nil { // a print may render and store a new image
 		return printing.Job{}, err
 	}
@@ -412,6 +428,9 @@ func (s *Service) PrintMedia(o PrintOptions) (printing.Job, error) {
 // TestPrint prints a labelled calibration page (grid, edge marks, paper size)
 // so margins and scale can be checked on the real printer without using a photo.
 func (s *Service) TestPrint(printer, paperName, orientation string) (printing.Job, error) {
+	if err := s.operatorOnly(); err != nil {
+		return printing.Job{}, err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	paper, _, err := s.resolvePaper(ctx, printer, paperName)
@@ -495,6 +514,9 @@ func testPage(p printing.Paper, o printing.Orientation) image.Image {
 
 // PrintJobs lists the persisted job history (newest first).
 func (s *Service) PrintJobs() []printing.Job {
+	if s.inBooth() {
+		return nil
+	}
 	js, _ := s.prn.Jobs(100)
 	if js == nil {
 		js = []printing.Job{}
@@ -504,6 +526,9 @@ func (s *Service) PrintJobs() []printing.Job {
 
 // Reprint repeats a finished job. confirmed must be true (the UI asks first).
 func (s *Service) Reprint(id string, confirmed bool) (printing.Job, error) {
+	if err := s.operatorOnly(); err != nil {
+		return printing.Job{}, err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	j, err := s.prn.Reprint(ctx, id, confirmed)
@@ -561,6 +586,11 @@ func (s *Service) twoUpOffer(ctx context.Context, o PrintOptions) bool {
 // strip is printed two-up when the paper fits two. Requests are idempotent per
 // requestID, and the duplicate guard stops accidental double prints.
 func (s *Service) PrintResult(mediaID, requestID string) (printing.Job, error) {
+	if s.inBooth() { // only the finished picture of the session on screen
+		if m, err := s.guestMedia(mediaID); err != nil || m.Kind != "strip" {
+			return printing.Job{}, ErrBoothRestricted
+		}
+	}
 	cfg := s.settings.Get()
 	if cfg.PrinterName == "" {
 		return printing.Job{}, newUserErr("Printing is not set up.", "Ask the host to choose a printer in Studio → Printer.")
@@ -571,7 +601,7 @@ func (s *Service) PrintResult(mediaID, requestID string) (printing.Job, error) {
 	if _, ok, err := s.prnStore.ByRequest(requestID); err != nil {
 		return printing.Job{}, userErr(err)
 	} else if ok {
-		return s.PrintMedia(PrintOptions{RequestID: requestID})
+		return s.printMedia(PrintOptions{RequestID: requestID})
 	}
 	if printed, err := s.prnStore.HasPrint(mediaID); err != nil {
 		return printing.Job{}, userErr(err)
@@ -614,7 +644,7 @@ func (s *Service) PrintResult(mediaID, requestID string) (printing.Job, error) {
 			o.Paper = paper
 		}
 	}
-	return s.PrintMedia(o)
+	return s.printMedia(o)
 }
 
 // boothPaper keeps the saved size when it can hold the finished frame. If it

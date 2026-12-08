@@ -83,6 +83,7 @@ type Service struct {
 	guestSources   *sourceCache    // its decoded photos; emptied when it ends
 	thumbs         *thumbWorker    // prepares guest thumbnails in the background
 	studio         *studioState
+	access         accessState // Booth Mode restrictions (access.go)
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -306,7 +307,7 @@ func New(o Options) (*Service, error) {
 	}
 	s.restoreDone = make(chan struct{})
 	if !o.SkipRestore {
-		go func() { defer close(s.restoreDone); s.RestorePreferred() }()
+		go func() { defer close(s.restoreDone); s.restorePreferred() }()
 	} else {
 		close(s.restoreDone)
 	}
@@ -378,9 +379,10 @@ func (s *Service) initLogger(l storage.Layout) {
 	slog.SetDefault(s.log) // device-open diagnostics from the camera/video packages land in the library log
 }
 
-// Shutdown releases everything: shooting engine, recording, the camera (so it
-// is not left busy), the Canon SDK, the preview server and the database.
-func (s *Service) Shutdown() error {
+// ServiceShutdown releases everything: shooting engine, recording, the camera (so it
+// is not left busy), the Canon SDK, the preview server and the database. Wails calls
+// a method of this name when the application ends and never exposes it to the UI.
+func (s *Service) ServiceShutdown() error {
 	s.mu.Lock()
 	if s.shutdown {
 		s.mu.Unlock()

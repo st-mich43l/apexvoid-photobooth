@@ -30,9 +30,13 @@ type LibraryStatus struct {
 // LibraryStatus reports where media is stored and whether a migration is offered.
 func (s *Service) LibraryStatus() LibraryStatus {
 	r := s.libRes
-	return LibraryStatus{Path: s.db.Layout.Root, Source: r.Source, DefaultPath: r.DefaultPath, LegacyPath: r.LegacyPath,
-		MigrationPending: r.MigrationPending && !s.restartRequired.Load(), RestartRequired: s.restartRequired.Load(), Warning: r.Warning,
-		ConfigPath: s.settings.Path, FreeBytes: freeBytes(s.db.Layout.Root)}
+	st := LibraryStatus{Source: r.Source, MigrationPending: r.MigrationPending && !s.restartRequired.Load(), RestartRequired: s.restartRequired.Load()}
+	if s.inBooth() {
+		return st
+	}
+	st.Path, st.DefaultPath, st.LegacyPath, st.Warning = s.db.Layout.Root, r.DefaultPath, r.LegacyPath, r.Warning
+	st.ConfigPath, st.FreeBytes = s.settings.Path, freeBytes(s.db.Layout.Root)
+	return st
 }
 
 // MigrationReport is returned to the UI after a successful migration.
@@ -46,6 +50,9 @@ type MigrationReport struct {
 // is never modified or deleted; the app must be restarted to switch over, and
 // until then writes are blocked so nothing lands in the old copy only.
 func (s *Service) MigrateLibrary() (MigrationReport, error) {
+	if err := s.operatorOnly(); err != nil {
+		return MigrationReport{}, err
+	}
 	if !s.libRes.MigrationPending || s.restartRequired.Load() {
 		return MigrationReport{}, newUserErr("There is nothing to migrate.", "")
 	}
@@ -99,6 +106,9 @@ func (s *Service) MigrateLibrary() (MigrationReport, error) {
 // KeepLegacyLibrary makes the old folder an explicit custom library, so the
 // migration prompt is not shown again.
 func (s *Service) KeepLegacyLibrary() error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if !s.libRes.MigrationPending {
 		return nil
 	}
@@ -114,6 +124,9 @@ func (s *Service) KeepLegacyLibrary() error {
 
 // OpenLibraryFolder opens the media library in the OS file manager.
 func (s *Service) OpenLibraryFolder() error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	return userErr(openFolder(s.db.Layout.Root))
 }
 

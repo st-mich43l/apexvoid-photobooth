@@ -55,6 +55,9 @@ func viewOf(t templates.Template, dpi int) FrameView {
 // manager, every frame including disabled ones). Legacy layouts are never listed.
 func (s *Service) ListFrames(includeDisabled bool) FramesResult {
 	res := FramesResult{Frames: []FrameView{}, Categories: []string{}, Errors: s.tpl.Errs, Dir: s.db.Layout.TemplatesDir()}
+	if s.inBooth() { // guests see what is switched on, and no folder or file errors
+		includeDisabled, res.Errors, res.Dir = false, nil, ""
+	}
 	if res.Errors == nil {
 		res.Errors = []string{}
 	}
@@ -88,6 +91,9 @@ func (s *Service) ListFrames(includeDisabled bool) FramesResult {
 
 // SetFrameCatalogue saves ordering and favorites without changing designs.
 func (s *Service) SetFrameCatalogue(order []string, favorites map[string]bool) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -96,6 +102,9 @@ func (s *Service) SetFrameCatalogue(order []string, favorites map[string]bool) e
 
 // SetFrameEnabled offers or withdraws a frame in Booth Mode (Studio).
 func (s *Service) SetFrameEnabled(id string, enabled bool) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -182,6 +191,9 @@ func (s *Service) frameJPEG(id, variant, caption string, width int) ([]byte, err
 
 // PreviewFrame returns a preview as a data URL (width in pixels).
 func (s *Service) PreviewFrame(id, variant, caption string, width int) (string, error) {
+	if err := s.operatorOnly(); err != nil {
+		return "", err
+	}
 	b, err := s.frameJPEG(id, variant, caption, width)
 	if err != nil {
 		return "", newUserErr(err.Error(), "")
@@ -190,7 +202,12 @@ func (s *Service) PreviewFrame(id, variant, caption string, width int) (string, 
 }
 
 // PreviewTemplate is kept for older callers: a small preview of frame id.
-func (s *Service) PreviewTemplate(id string) (string, error) { return s.PreviewFrame(id, "", "", 240) }
+func (s *Service) PreviewTemplate(id string) (string, error) {
+	if err := s.operatorOnly(); err != nil {
+		return "", err
+	}
+	return s.PreviewFrame(id, "", "", 240)
+}
 
 func atoi(s string, def int) int {
 	if n, err := strconv.Atoi(s); err == nil {
@@ -392,6 +409,9 @@ func (s *Service) finalizeStrip(sessionID string) (string, error) {
 // that were taken; a frame that needs fewer is only used when useFirst is true
 // (the extra photos stay in the library). It never substitutes another frame.
 func (s *Service) SetSessionFrame(sessionID, frameID, variantID, caption string, useFirst bool) error {
+	if err := s.guestSessionOnly(sessionID); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -449,5 +469,8 @@ func (s *Service) ComposeSession(sessionID, frameID, variantID, caption string, 
 		return sessions.Media{}, newUserErr("Could not compose the photos: "+err.Error(), "Your original photos are safe. Try again.")
 	}
 	m, err := s.store.Media(id)
+	if s.inBooth() {
+		m = redactedMedia(m)
+	}
 	return m, userErr(err)
 }

@@ -100,6 +100,9 @@ func (s *Service) skinAnalyzer() (vision.Analyzer, error) {
 // network service. Loading happens only through the same pinned bundled assets
 // used when a session requests skin enhancement.
 func (s *Service) SkinEnhancementStatus() vision.Status {
+	if s.inBooth() {
+		return vision.Status{}
+	}
 	if s.visionOverride == nil {
 		if !s.visionMu.TryLock() {
 			return vision.Status{State: vision.StateInitializing, Version: enhancement.ProcessingVersion}
@@ -120,6 +123,9 @@ func (s *Service) SkinEnhancementStatus() vision.Status {
 // RecheckSkinEnhancement tries to load the runtime again after a failure, then
 // reports the status.
 func (s *Service) RecheckSkinEnhancement() vision.Status {
+	if s.inBooth() {
+		return vision.Status{}
+	}
 	if s.visionMu.TryLock() {
 		if s.visionErr != nil {
 			s.visionTried = false
@@ -464,6 +470,9 @@ func (s *Service) EnhancementPresets() []presets.Preset { return s.presets.List(
 // ImportEnhancementLUT adds a custom style from a 3D .cube LUT (base64 file content).
 // The file is validated and stored once in the library; the source file is not needed afterwards.
 func (s *Service) ImportEnhancementLUT(name, dataBase64 string) (presets.Preset, error) {
+	if err := s.operatorOnly(); err != nil {
+		return presets.Preset{}, err
+	}
 	if err := s.guardWrite(); err != nil {
 		return presets.Preset{}, err
 	}
@@ -491,6 +500,9 @@ func (s *Service) ImportEnhancementLUT(name, dataBase64 string) (presets.Preset,
 // RemoveEnhancementPreset removes a custom style. Sessions that used it keep their look:
 // its LUT stays in the library.
 func (s *Service) RemoveEnhancementPreset(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}

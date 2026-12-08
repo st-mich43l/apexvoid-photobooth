@@ -24,6 +24,9 @@ type LibrarySummary struct {
 }
 
 func (s *Service) ListSessionPrintJobs(id string, limit, offset int) ([]printing.Job, error) {
+	if err := s.operatorOnly(); err != nil {
+		return nil, err
+	}
 	jobs, err := printing.NewSQLStore(s.db).ListSession(id, limit, offset)
 	if jobs == nil {
 		jobs = []printing.Job{}
@@ -47,10 +50,18 @@ func (s *Service) librarySummary() LibrarySummary {
 }
 
 // LibrarySummary returns counts and free disk space.
-func (s *Service) LibrarySummary() LibrarySummary { return s.librarySummary() }
+func (s *Service) LibrarySummary() LibrarySummary {
+	if s.inBooth() {
+		return LibrarySummary{}
+	}
+	return s.librarySummary()
+}
 
 // ListSessions lists sessions, newest first.
 func (s *Service) ListSessions(limit, offset int) ([]sessions.Session, error) {
+	if err := s.operatorOnly(); err != nil {
+		return nil, err
+	}
 	l, err := s.store.List(limit, offset)
 	if l == nil {
 		l = []sessions.Session{}
@@ -60,12 +71,18 @@ func (s *Service) ListSessions(limit, offset int) ([]sessions.Session, error) {
 
 // QuerySessions returns a cursor-paginated, server-filtered session catalogue.
 func (s *Service) QuerySessions(q sessions.SessionQuery) (sessions.SessionPage, error) {
+	if err := s.operatorOnly(); err != nil {
+		return sessions.SessionPage{}, err
+	}
 	page, err := s.store.QuerySessions(q)
 	return page, userErr(err)
 }
 
 // ListMedia lists media of a session ("" = whole library), newest first.
 func (s *Service) ListMedia(sessionID string, limit, offset int) ([]sessions.Media, error) {
+	if err := s.operatorOnly(); err != nil {
+		return nil, err
+	}
 	l, err := s.store.ListMedia(sessionID, limit, offset)
 	if l == nil {
 		l = []sessions.Media{}
@@ -75,12 +92,19 @@ func (s *Service) ListMedia(sessionID string, limit, offset int) ([]sessions.Med
 
 // QuerySessionMedia lists a bounded page in capture order.
 func (s *Service) QuerySessionMedia(id string, limit, offset int) (sessions.MediaPage, error) {
+	if err := s.operatorOnly(); err != nil {
+		return sessions.MediaPage{}, err
+	}
 	page, err := s.store.QuerySessionMedia(id, limit, offset)
 	return page, userErr(err)
 }
 
 // GetMedia returns one media record.
 func (s *Service) GetMedia(id string) (sessions.Media, error) {
+	if s.inBooth() {
+		m, err := s.guestMedia(id)
+		return redactedMedia(m), err
+	}
 	m, err := s.store.Media(id)
 	return m, userErr(err)
 }
@@ -88,6 +112,9 @@ func (s *Service) GetMedia(id string) (sessions.Media, error) {
 // SaveEdits stores a non-destructive edit recipe (rotate/crop/brightness/
 // contrast/saturation). The original file is never modified.
 func (s *Service) SaveEdits(mediaID string, e media.Edits) (sessions.Media, error) {
+	if err := s.operatorOnly(); err != nil {
+		return sessions.Media{}, err
+	}
 	if err := s.guardWrite(); err != nil {
 		return sessions.Media{}, err
 	}
@@ -98,6 +125,9 @@ func (s *Service) SaveEdits(mediaID string, e media.Edits) (sessions.Media, erro
 // ExportMedia copies the original (or edited render) to destDir ("" = the
 // session's exports folder) and returns the new path. Never overwrites.
 func (s *Service) ExportMedia(mediaID, destDir string, edited bool) (string, error) {
+	if err := s.operatorOnly(); err != nil {
+		return "", err
+	}
 	p, err := s.store.Export(mediaID, destDir, edited)
 	if err != nil {
 		return "", userErr(err)
@@ -109,6 +139,9 @@ func (s *Service) ExportMedia(mediaID, destDir string, edited bool) (string, err
 // TrashMedia moves a media item to the recoverable trash. The UI must have
 // asked the operator for confirmation.
 func (s *Service) TrashMedia(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -128,6 +161,9 @@ func (s *Service) TrashMedia(id string) error {
 
 // RestoreMedia brings a trashed item back.
 func (s *Service) RestoreMedia(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -136,6 +172,9 @@ func (s *Service) RestoreMedia(id string) error {
 
 // TrashSession trashes every item of a session.
 func (s *Service) TrashSession(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -144,6 +183,9 @@ func (s *Service) TrashSession(id string) error {
 
 // RestoreSession resumes a session moved to recoverable trash.
 func (s *Service) RestoreSession(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -152,6 +194,9 @@ func (s *Service) RestoreSession(id string) error {
 
 // ExportSession streams a local ZIP without overwriting an existing export.
 func (s *Service) ExportSession(id, dest string, edited bool) (string, error) {
+	if err := s.operatorOnly(); err != nil {
+		return "", err
+	}
 	if err := s.guardWrite(); err != nil {
 		return "", err
 	}
@@ -161,6 +206,9 @@ func (s *Service) ExportSession(id, dest string, edited bool) (string, error) {
 
 // EmptyTrash permanently deletes trashed items and returns how many.
 func (s *Service) EmptyTrash() (int, error) {
+	if err := s.operatorOnly(); err != nil {
+		return 0, err
+	}
 	if err := s.guardWrite(); err != nil {
 		return 0, err
 	}
@@ -170,6 +218,9 @@ func (s *Service) EmptyTrash() (int, error) {
 
 // VerifyLibrary runs the integrity check (deep = verify checksums).
 func (s *Service) VerifyLibrary(deep bool) (sessions.Report, error) {
+	if err := s.operatorOnly(); err != nil {
+		return sessions.Report{}, err
+	}
 	r, err := s.store.Verify(deep)
 	if err == nil {
 		s.library = r
@@ -179,6 +230,9 @@ func (s *Service) VerifyLibrary(deep bool) (sessions.Report, error) {
 
 // RevealMedia shows the media file in the OS file manager.
 func (s *Service) RevealMedia(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	p, err := s.store.FilePath(id, "original")
 	if err != nil {
 		return userErr(err)
@@ -197,6 +251,9 @@ func (s *Service) RevealMedia(id string) error {
 
 // PickFolder opens the native folder chooser.
 func (s *Service) PickFolder() (string, error) {
+	if err := s.operatorOnly(); err != nil {
+		return "", err
+	}
 	if s.opts.PickFolder == nil {
 		return "", newUserErr("Folder selection is not available.", "Type the folder path instead.")
 	}

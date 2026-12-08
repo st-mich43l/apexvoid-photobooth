@@ -22,18 +22,18 @@ func TestLibraryOwnershipBeforeDatabaseOpen(t *testing.T) {
 	}
 	if second, err := New(opts); !errors.Is(err, storage.ErrLibraryOwned) {
 		if second != nil {
-			_ = second.Shutdown()
+			_ = second.ServiceShutdown()
 		}
 		t.Fatalf("expected exclusive ownership error: %v", err)
 	}
-	if err := first.Shutdown(); err != nil {
+	if err := first.ServiceShutdown(); err != nil {
 		t.Fatal(err)
 	}
 	second, err := New(opts)
 	if err != nil {
 		t.Fatalf("ownership not released: %v", err)
 	}
-	_ = second.Shutdown()
+	_ = second.ServiceShutdown()
 }
 
 func TestResolvedDocumentsLibraryFallsBackOnlyWhenUnavailable(t *testing.T) {
@@ -118,7 +118,7 @@ func TestLargeLibraryStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer svc.Shutdown()
+	defer svc.ServiceShutdown()
 	if svc.library.Checked != 10005 {
 		t.Fatalf("checked %d media", svc.library.Checked)
 	}
@@ -135,11 +135,11 @@ func TestStartupStopsOnUnrecoverableTrashJournal(t *testing.T) {
 	if _, err = svc.db.Exec(`INSERT INTO sessions(id,created_at,updated_at,status,mode) VALUES('missing','2026-01-01','2026-01-01','trashing','photo'); INSERT INTO media(id,session_id,kind,rel_path,captured_at,created_at,status) VALUES('m','missing','photo','sessions/missing/originals/a.jpg','2026-01-01','2026-01-01','active'); INSERT INTO session_trash_ops(session_id,previous_status,state) VALUES('missing','completed','trashing')`); err != nil {
 		t.Fatal(err)
 	}
-	if err = svc.Shutdown(); err != nil {
+	if err = svc.ServiceShutdown(); err != nil {
 		t.Fatal(err)
 	}
 	if second, err := New(opts); err == nil {
-		_ = second.Shutdown()
+		_ = second.ServiceShutdown()
 		t.Fatal("startup must not expose an unrecovered library")
 	}
 	// The failed startup must release ownership so an operator can repair it.

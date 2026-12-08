@@ -143,7 +143,16 @@ func (s *Service) printersCached() ([]printing.Printer, error) {
 var freeSpace = freeBytes
 
 // BoothReadiness evaluates every prerequisite. It changes nothing.
-func (s *Service) BoothReadiness() BoothReadiness { return s.readiness(false) }
+func (s *Service) BoothReadiness() BoothReadiness {
+	r := s.readiness(false)
+	if s.inBooth() { // the guest screen uses the verdict and the keys; the text names folders and devices
+		r.Detail = ""
+		for i := range r.Items {
+			r.Items[i].Detail, r.Items[i].Action = "", ""
+		}
+	}
+	return r
+}
 
 // readiness evaluates the checks; forStart limits it to what a session needs at
 // the moment it begins (no printer, no frame list, the session itself is the one starting).

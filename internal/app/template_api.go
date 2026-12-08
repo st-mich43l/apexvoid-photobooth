@@ -11,6 +11,9 @@ type TemplatesResult struct {
 
 // ListTemplates returns every frame definition including disabled and legacy ones.
 func (s *Service) ListTemplates() TemplatesResult {
+	if s.inBooth() {
+		return TemplatesResult{}
+	}
 	errs := s.tpl.Errs
 	if errs == nil {
 		errs = []string{}
