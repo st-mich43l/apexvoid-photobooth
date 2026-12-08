@@ -680,3 +680,17 @@ label.inline { display: flex; align-items: center; gap: 10px; cursor: pointer; f
   .guest-look-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guest-look-row > button { grid-column: 1 / -1; justify-self: end; width: 44px; }
 }
+
+/* Live preview (PE-5.1) */
+.live-panel { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-soft); display: grid; gap: 10px; justify-items: start; min-width: 0; }
+.live-panel h3 { margin: 0; font-size: 16px; }
+.live-panel > p { margin: 0; }
+.live-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
+.live-compare { width: 100%; max-width: 820px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.live-compare figure { margin: 0; min-width: 0; }
+.live-compare figcaption { margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.live-compare .preview { width: 100%; aspect-ratio: 3 / 2; max-height: none; }
+.live-diagnostics { width: 100%; font-size: 12.5px; }
+.live-diagnostics dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.live-diagnostics dt { color: var(--muted); }
+.live-diagnostics dd { margin: 0; overflow-wrap: anywhere; }

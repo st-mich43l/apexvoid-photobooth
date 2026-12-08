@@ -5,7 +5,7 @@ import type { FrameChoice, GuestLook, GuestSessionLook, ShootSnapshot } from "..
 // The guest's choice of look, from the cards to the approved picture, against a mocked backend.
 const h = vi.hoisted(() => ({
   api: {
-    startPreview: vi.fn(), startShooting: vi.fn(), startGuestShooting: vi.fn(), recoverShooting: vi.fn(), resetShooting: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), prepareMode: vi.fn(),
+    startPreview: vi.fn(), startShooting: vi.fn(), startGuestShooting: vi.fn(), recoverShooting: vi.fn(), resetShooting: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), prepareMode: vi.fn(), setLiveLook: vi.fn(async () => {}),
     guestOptions: vi.fn(), sessionEnhancement: vi.fn(), setSessionLook: vi.fn(), compositionPreview: vi.fn(), confirmComposition: vi.fn(), getMedia: vi.fn(), enhancementPresets: vi.fn(),
   },
   S: {} as Record<string, unknown>,
@@ -94,12 +94,15 @@ describe("choosing a vibe", () => {
     await waitFor(() => expect(cards()).toHaveLength(3));
     fireEvent.click(cards()[2]);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // the live preview shows the pick before any photo is taken
+    await waitFor(() => expect(h.api.setLiveLook).toHaveBeenCalledWith("glow"));
     fireEvent.click(await screen.findByRole("button", { name: /Start shooting/ }));
     await waitFor(() => expect(h.api.startGuestShooting).toHaveBeenCalledWith("three", "", "", "glow"));
     expect(h.api.startShooting).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Home" }));
     await screen.findByRole("button", { name: /Take photos/ });
+    expect(h.api.setLiveLook).toHaveBeenLastCalledWith("");
     await toFrames();
     await waitFor(() => expect(cards()).toHaveLength(3));
     expect(cards()[1].getAttribute("aria-checked")).toBe("true");

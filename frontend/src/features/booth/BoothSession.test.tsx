@@ -6,7 +6,7 @@ import type { BoothReadiness, Settings, ShootSnapshot, VideoState } from "../../
 // engine state can be dictated and every unsafe transition (timer, Home, Exit, Finish, a new session) checked.
 const h = vi.hoisted(() => ({
   S: {} as Record<string, unknown>,
-  api: { verifyKioskPin: vi.fn(), leaveBooth: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn() },
+  api: { verifyKioskPin: vi.fn(), leaveBooth: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn(), setLiveLook: vi.fn(async () => {}) },
   enter: vi.fn(), leave: vi.fn(),
 }));
 const { S, api } = h;

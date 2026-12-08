@@ -33,6 +33,8 @@ export interface GuestShootProps {
   onChangeDesign: () => void; onFinish: () => void; onRetryPreview: () => void; onReset: () => void;
   /** Stops the live view and starts it again (the booth operator's recovery when the preview is frozen or black). */
   onRestartPreview: () => void;
+  /** The live style is on but the camera is being shown without it. */
+  liveFallback?: boolean;
   /** Optional note on the result screen (the style actually applied to this image). */
   styleNote?: ReactNode;
   /** Guest choice (PE-4). All absent for operator-locked sessions, which look exactly as before. */
@@ -89,9 +91,10 @@ export function GuestShoot(p: GuestShootProps) {
             <div className="g-stage">
               {guide && guideCss ? (
                 <div className="g-shot-target" style={guideCss.box} aria-label={t("framingGuide")} data-guide={guide.mode}>
-                  <LivePreview className="g-live" mediaStyle={guideCss.media} onAspect={(a) => { if (s.state === "PREVIEW") setLiveAr(a); }} />
+                  <LivePreview styled className="g-live" mediaStyle={guideCss.media} onAspect={(a) => { if (s.state === "PREVIEW") setLiveAr(a); }} />
                 </div>
-              ) : <LivePreview className="g-live" onAspect={(a) => { if (s.state === "PREVIEW") setLiveAr(a); }} />}
+              ) : <LivePreview styled className="g-live" onAspect={(a) => { if (s.state === "PREVIEW") setLiveAr(a); }} />}
+              {p.liveFallback && s.state === "PREVIEW" && <p className="g-live-note" role="status">{t("liveGuestRaw")}</p>}
               {s.state !== "PREVIEW" && <PhotoSteps language={p.language} total={s.shots} taken={s.taken.length} current={s.slot} />}
               {s.state === "COUNTDOWN" && s.remaining > 0 && (
                 <div className="g-count" key={`${s.slot}-${s.remaining}`} aria-live="assertive"><span>{s.remaining}</span><small>{t("getReady")}</small></div>

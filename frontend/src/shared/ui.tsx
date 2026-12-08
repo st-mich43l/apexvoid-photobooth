@@ -61,18 +61,21 @@ export function SimulatedRibbon() {
 /** Live view: an <img> on the loopback MJPEG stream, re-opened after drops.
  *  `mediaStyle` replaces the default fit so a caller can show only part of the picture (the capture guide);
  *  `onAspect` reports the picture's real width/height once the stream has delivered a frame. */
-export function LivePreview({ className = "", fit = "contain", objectPosition = "50% 50%", mediaStyle, onAspect }:
-  { className?: string; fit?: "contain" | "cover"; objectPosition?: string; mediaStyle?: React.CSSProperties; onAspect?: (aspect: number) => void }) {
-  const { camera, previewUrl, settings } = useApp();
+export function LivePreview({ className = "", fit = "contain", objectPosition = "50% 50%", mediaStyle, onAspect, styled = false }:
+  { className?: string; fit?: "contain" | "cover"; objectPosition?: string; mediaStyle?: React.CSSProperties; onAspect?: (aspect: number) => void; /** show the session's colour style when the operator has switched the live style on */ styled?: boolean }) {
+  const { camera, previewUrl: rawUrl, liveUrl, settings } = useApp();
   const language = useLocale(settings?.language);
   const [failed, setFailed] = useState(0);
   const timer = useRef<number | undefined>(undefined);
   const img = useRef<HTMLImageElement>(null);
+  // a styled stream that will not open must not leave the guest without a picture
+  const wantsStyle = styled && !!settings?.enhancement?.live?.enabled;
+  const previewUrl = wantsStyle && failed < 2 ? liveUrl : rawUrl;
   const report = useRef(onAspect);
   report.current = onAspect;
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const on = camera.liveView && camera.state !== "disconnected" && camera.state !== "error";
-  useEffect(() => setFailed(0), [previewUrl]);
+  useEffect(() => setFailed(0), [rawUrl, liveUrl, wantsStyle]);
   // an MJPEG <img> may never fire "load": look for its first frame's size until it has one
   useEffect(() => {
     if (!on || !report.current) return;

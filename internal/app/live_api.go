@@ -202,11 +202,14 @@ func (s *Service) liveRecipe(snap enhancement.Snapshot) live.Recipe {
 // SetLiveLook shows the booth guest's choice on the preview before the session
 // starts. It changes no setting. "" returns to the default look.
 func (s *Service) SetLiveLook(lookID string) error {
-	if lookID != "" {
-		mode, looks, _ := s.guestPolicy()
-		if mode == enhancement.GuestLocked || !slices.ContainsFunc(looks, func(l enhancement.SessionLook) bool { return l.ID == lookID }) {
-			return errLookUnavailable()
-		}
+	if lookID == "" { // forgetting a choice is always allowed
+		s.live.setPick("")
+		s.applyLive()
+		return nil
+	}
+	mode, looks, _ := s.guestPolicy()
+	if mode == enhancement.GuestLocked || !slices.ContainsFunc(looks, func(l enhancement.SessionLook) bool { return l.ID == lookID }) {
+		return errLookUnavailable()
 	}
 	switch s.eng.Snapshot().State {
 	case capture.Countdown, capture.Capturing, capture.Review, capture.Saving:

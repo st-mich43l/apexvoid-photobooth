@@ -79,7 +79,7 @@ export function Booth({ onExited }: { onExited: () => void }) {
     void loadOptions().then((o) => o?.looks.forEach((l) => { const url = lookCardUrl(boot, l.id, o.sample); if (url) new Image().src = url; }));
   }, [screen, settings, boot, loadOptions]);
 
-  const goWelcome = useCallback(() => { setFrame(null); setLookId(""); setScreen("welcome"); setGuestLanguage(settings.guestLanguage === "vi" ? "vi" : "en"); }, [settings.guestLanguage]);
+  const goWelcome = useCallback(() => { void api.setLiveLook("").catch(() => {}); setFrame(null); setLookId(""); setScreen("welcome"); setGuestLanguage(settings.guestLanguage === "vi" ? "vi" : "en"); }, [settings.guestLanguage]);
 
   /** Waits until no photo is being taken or saved (a shutter in flight must reach disk), then resets once. */
   const closeSession = useCallback(async (): Promise<boolean> => {

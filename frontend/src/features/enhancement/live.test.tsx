@@ -1,0 +1,103 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { LiveStatus } from "../../shared/types";
+
+const h = vi.hoisted(() => ({
+  settings: {} as Record<string, unknown>,
+  camera: { liveView: true, state: "liveview", reconnecting: false, device: { name: "c" } } as Record<string, unknown>,
+  setSettings: vi.fn(),
+  api: { patchSettings: vi.fn(), liveStatus: vi.fn(), startLiveView: vi.fn(), enhancementPresets: vi.fn() },
+}));
+vi.mock("../../app/state", async () => {
+  const { translate } = await import("../../shared/i18n");
+  const useApp = () => ({ settings: h.settings, camera: h.camera, previewUrl: "http://x/preview.mjpg", liveUrl: "http://x/live.mjpg", setSettings: h.setSettings, toast: vi.fn() });
+  return { useApp, useT: () => ({ t: (k: Parameters<typeof translate>[1]) => translate((h.settings as { language?: string }).language, k) }) };
+});
+vi.mock("../../shared/api", () => ({ api: h.api, toAppError: (e: unknown) => e }));
+
+import { LivePreview } from "../../shared/ui";
+import { LivePreviewPanel } from "./LivePreviewPanel";
+
+const live = (over: Record<string, unknown> = {}, language = "en") => ({ language, previewMirror: false, enhancement: { enabled: true, defaultPresetId: "noir-glam", live: { enabled: true, mode: "color", quality: "balanced", adaptiveQuality: true, ...over } } });
+const status = (over: Partial<LiveStatus> = {}): LiveStatus => ({
+  enabled: true, look: "noir-glam", processing: true, fallback: "", cameraWidth: 1280, cameraHeight: 720, cpuPercent: 62, workingSetMb: 210, peakMb: 260,
+  metrics: { running: true, subscribers: 1, level: { name: "balanced", maxShort: 720, maxFps: 24 }, yielding: false, workers: 2, busy: 1, inputFps: 29.9, outputFps: 23.6, processP50: 31, processP95: 44, ageP50: 33, ageP95: 51, decodeMs: 6, scaleMs: 0, gradeMs: 11, encodeMs: 9, dropped: 12, errors: 0, fallbacks: 0 },
+  ...over,
+});
+const src = () => Array.from(document.querySelectorAll("img")).map((i) => i.getAttribute("src"));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.settings = live();
+  h.api.patchSettings.mockResolvedValue({ restartRequired: false });
+  h.api.liveStatus.mockResolvedValue(status());
+  h.api.enhancementPresets.mockResolvedValue([{ id: "noir-glam", name: "Noir Glam", nameKey: "enhPresetNoirGlam" }]);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe("styled live preview", () => {
+  it("uses the styled stream only where asked for and only when the operator switched it on", () => {
+    render(<><LivePreview /><LivePreview styled /></>);
+    expect(src()).toEqual(["http://x/preview.mjpg", "http://x/live.mjpg"]);
+    cleanup();
+    h.settings = live({ enabled: false });
+    render(<LivePreview styled />);
+    expect(src()).toEqual(["http://x/preview.mjpg"]);
+  });
+  it("shows the camera when the styled stream will not open", () => {
+    vi.useFakeTimers();
+    render(<LivePreview styled />);
+    for (let i = 0; i < 2; i++) {
+      fireEvent.error(document.querySelector("img")!);
+      act(() => { vi.advanceTimersByTime(1000); });
+    }
+    expect(src()).toEqual(["http://x/preview.mjpg"]);
+  });
+  it("keeps the mirror setting on the styled stream", () => {
+    h.settings = { ...live(), previewMirror: true };
+    const { container } = render(<LivePreview styled />);
+    expect(container.querySelector(".preview.mirrored img")?.getAttribute("src")).toBe("http://x/live.mjpg");
+  });
+});
+
+describe("Live preview panel", () => {
+  it("is one switch while off, and saves only what changed", async () => {
+    h.settings = live({ enabled: false });
+    render(<LivePreviewPanel />);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Compare with the camera" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show the style on the camera preview" }));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ enhancement: { live: { enabled: true } } }));
+    // nothing is asked of the backend or the camera until the comparison is opened
+    expect(h.api.liveStatus).not.toHaveBeenCalled();
+    expect(h.api.enhancementPresets).not.toHaveBeenCalled();
+  });
+  it("keeps the other live settings when the answer carries none", async () => {
+    render(<LivePreviewPanel />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "performance" } });
+    await waitFor(() => expect(h.setSettings).toHaveBeenCalled());
+    expect(h.setSettings.mock.calls[0][0].enhancement.live).toEqual({ enabled: true, mode: "color", quality: "performance", adaptiveQuality: true });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lower the quality automatically/ }));
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenLastCalledWith({ enhancement: { live: { adaptiveQuality: false } } }));
+  });
+  it("compares the camera with the styled preview and reports the delivered frame rate", async () => {
+    render(<LivePreviewPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "Compare with the camera" }));
+    expect(src()).toEqual(["http://x/preview.mjpg", "http://x/live.mjpg"]);
+    expect(await screen.findByText("Noir Glam · 24 frames per second")).toBeTruthy();
+    const diagnostics = document.querySelector("details.live-diagnostics") as HTMLDetailsElement;
+    expect(diagnostics.open).toBe(false);
+    expect(diagnostics.textContent).toContain("1280×720");
+    expect(diagnostics.textContent).toContain("30 → 24");
+  });
+  it("says plainly when the camera is shown instead of the style, in both languages", async () => {
+    for (const [language, fallback, text] of [["en", "overload", /cannot keep up/], ["en", "error", /could not be applied/], ["vi", "overload", /xử lý không kịp/]] as const) {
+      h.settings = live({}, language);
+      h.api.liveStatus.mockResolvedValue(status({ fallback, processing: false }));
+      render(<LivePreviewPanel />);
+      fireEvent.click(screen.getByRole("button", { expanded: false }));
+      expect(await screen.findByText(text)).toBeTruthy();
+      cleanup();
+    }
+  });
+});
