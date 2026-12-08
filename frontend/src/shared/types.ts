@@ -105,6 +105,8 @@ export interface MigrationReport {
 export interface BootInfo {
   version: string; dataDir: string; mediaBase: string; mediaToken: string; settings: Settings; camera: CameraStatus;
   capture: ShootSnapshot; video: VideoState; library: LibrarySummary; location: LibraryStatus; os: string;
+  /** Booth Mode is on in the backend: operator calls are refused until it is left. */
+  booth?: boolean;
 }
 
 export interface Session {

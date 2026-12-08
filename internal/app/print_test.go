@@ -445,11 +445,11 @@ func TestPrintHistorySurvivesRestartAndInterruptedJobsAreUnknown(t *testing.T) {
 	}
 	// a second job that was caught mid-submission when the app died
 	_ = s1.prnStore.Insert(printing.Job{ID: "Pcrash", Kind: "print", Printer: "Lab", PaperName: "4x6 in", Copies: 1, Status: printing.StatusSubmitting, Attempt: 1, CreatedAt: time.Now(), UpdatedAt: time.Now()})
-	_ = s1.Shutdown()
+	_ = s1.ServiceShutdown()
 
 	fp.setState(printing.JobState{Status: printing.StatusPrinting, Detail: "Printing."})
 	s2 := mk()
-	defer s2.Shutdown()
+	defer s2.ServiceShutdown()
 	byID := map[string]printing.Job{}
 	for _, x := range s2.PrintJobs() {
 		byID[x.ID] = x

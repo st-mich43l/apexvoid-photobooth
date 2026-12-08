@@ -17,6 +17,9 @@ import (
 
 // GetFrame returns the full definition of a frame for editing.
 func (s *Service) GetFrame(id string) (templates.Template, error) {
+	if err := s.operatorOnly(); err != nil {
+		return templates.Template{}, err
+	}
 	t := s.tpl.Get(id)
 	if t == nil {
 		return templates.Template{}, newUserErr("That frame no longer exists.", "")
@@ -27,6 +30,9 @@ func (s *Service) GetFrame(id string) (templates.Template, error) {
 // NewFrameDraft returns an unsaved editable copy of a frame (any built-in
 // layout/design or custom frame) with a fresh id. Nothing is written yet.
 func (s *Service) NewFrameDraft(sourceID, name string) (templates.Template, error) {
+	if err := s.operatorOnly(); err != nil {
+		return templates.Template{}, err
+	}
 	d, err := s.tpl.NewDraft(sourceID, strings.TrimSpace(name))
 	if err != nil {
 		return templates.Template{}, newUserErr(err.Error(), "")
@@ -38,6 +44,9 @@ func (s *Service) NewFrameDraft(sourceID, name string) (templates.Template, erro
 // or without a data: prefix) and stores a private copy. The returned name is
 // what the frame refers to; the original path is never kept.
 func (s *Service) ImportFrameImage(b64 string) (templates.AssetInfo, error) {
+	if err := s.operatorOnly(); err != nil {
+		return templates.AssetInfo{}, err
+	}
 	if err := s.guardWrite(); err != nil {
 		return templates.AssetInfo{}, err
 	}
@@ -71,6 +80,9 @@ func (s *Service) draftAssets(id string) templates.Layered {
 // PreviewDraft renders an unsaved frame with sample photos (same renderer as
 // the final output) as a JPEG data URL.
 func (s *Service) PreviewDraft(t templates.Template, variantID, caption string, width int) (string, error) {
+	if err := s.operatorOnly(); err != nil {
+		return "", err
+	}
 	width = min(max(width, 80), 1400)
 	r, err := t.WithVariant(variantID)
 	if err != nil {
@@ -93,6 +105,9 @@ func (s *Service) PreviewDraft(t templates.Template, variantID, caption string, 
 // SaveFrame validates and stores a custom frame (new or edited). Sessions that
 // already used an earlier version are unaffected: they hold their own snapshot.
 func (s *Service) SaveFrame(t templates.Template) (FrameView, error) {
+	if err := s.operatorOnly(); err != nil {
+		return FrameView{}, err
+	}
 	if err := s.guardWrite(); err != nil {
 		return FrameView{}, err
 	}
@@ -108,6 +123,9 @@ func (s *Service) SaveFrame(t templates.Template) (FrameView, error) {
 // DeleteFrame removes a custom frame. Existing sessions keep rendering, and no
 // photo is touched.
 func (s *Service) DeleteFrame(id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}

@@ -469,11 +469,19 @@ func (s *Service) guestSampleIdentity() string {
 }
 
 // GuestSampleStatus is "illustration" (built in) or "portrait-<revision>".
-func (s *Service) GuestSampleStatus() string { return s.guestSampleIdentity() }
+func (s *Service) GuestSampleStatus() string {
+	if s.inBooth() {
+		return ""
+	}
+	return s.guestSampleIdentity()
+}
 
 // ImportGuestSample stores the operator's sample portrait for the look cards.
 // It is reduced and re-encoded, which drops camera metadata such as location.
 func (s *Service) ImportGuestSample(dataBase64 string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -505,6 +513,9 @@ func (s *Service) ImportGuestSample(dataBase64 string) error {
 
 // RemoveGuestSample goes back to the built-in illustration.
 func (s *Service) RemoveGuestSample() error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}

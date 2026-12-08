@@ -202,7 +202,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer svc.Shutdown()
+	defer svc.ServiceShutdown()
 	// every built-in design on, so the gallery shows the full catalogue
 	if r := svc.ListFrames(true); !*fewFrames {
 		for _, f := range r.Frames {

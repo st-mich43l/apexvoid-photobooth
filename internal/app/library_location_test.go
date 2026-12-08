@@ -18,7 +18,7 @@ func startAt(t *testing.T, cfg string, res func(*settings.Manager) settings.Reso
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Shutdown() })
+	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	return s
 }
 
@@ -40,7 +40,7 @@ func TestWindowsStyleMigrationEndToEnd(t *testing.T) {
 	waitShoot(t, s1, capture.Review)
 	_ = s1.AcceptPhotos()
 	waitShoot(t, s1, capture.Completed)
-	_ = s1.Shutdown()
+	_ = s1.ServiceShutdown()
 
 	// 2. new version starts: default points to Documents, legacy data exists → keeps legacy and offers migration
 	st.MediaDir = ""
@@ -80,7 +80,7 @@ func TestWindowsStyleMigrationEndToEnd(t *testing.T) {
 			t.Fatalf("%s should be blocked with a restart instruction, got %v", name, err)
 		}
 	}
-	_ = s2.Shutdown()
+	_ = s2.ServiceShutdown()
 
 	// 3. after restart the real resolution picks the new library, which has the media
 	done := func(*settings.Manager) settings.Resolution {

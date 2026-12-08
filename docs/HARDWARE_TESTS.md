@@ -238,3 +238,17 @@ Record: machine, Windows version, display size and scaling, app version, who ran
 | K7 | Change something, then press another page and **Open Booth Mode** | Asked to stay, discard or apply | UNVERIFIED |
 | K8 | Landscape and portrait, 100 %, 125 % and 150 % scaling, English and Vietnamese | Nothing clipped, no horizontal scroll, Apply always reachable | UNVERIFIED |
 | K9 | Live view or Booth running while the studio renders at full resolution | The camera preview does not stall | UNVERIFIED |
+
+## L. Booth Mode boundary (real desktop window)
+
+Needs the shipped (`production`) executable on the booth machine with a kiosk PIN set. None of this has been run.
+
+| # | Check | Pass when |
+|---|---|---|
+| L1 | Right-click, and long-press on the touchscreen, anywhere in Booth and Studio | no browser menu appears |
+| L2 | F12, Ctrl+Shift+I, Ctrl+R, F5, Ctrl+O in Booth | nothing happens |
+| L3 | Copy and paste in a Studio text field (Ctrl+C, Ctrl+V) | still works |
+| L4 | Enter Booth, take a session, print, finish, start another | no refusal message appears; the second guest sees nothing of the first |
+| L5 | Exit with a wrong PIN, then the right one | wrong stays in Booth; right opens Studio with Gallery, Settings and Camera working |
+| L6 | Unplug the preferred camera, start in Booth, approve the substitute with the PIN | switches and shoots |
+

@@ -133,7 +133,7 @@ func startSources(t *testing.T, cfg string, drv *fakeSources, restore bool) *src
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Shutdown() })
+	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	return &srcEnv{s: s, drv: drv, cfg: cfg}
 }
 
@@ -165,7 +165,7 @@ func TestCameraSourcesListsEveryDeviceWithDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s2.Shutdown()
+	defer s2.ServiceShutdown()
 	src2, _ := s2.ListCameraSources()
 	var dupID string
 	for _, d := range src2.Devices {
@@ -216,7 +216,7 @@ func TestSwitchRefusedDuringCountdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Shutdown()
+	defer s.ServiceShutdown()
 	drv.set(webcam("uvc:a", "A", "1:1"), webcam("uvc:b", "B", "2:2"))
 	if err := s.ConnectCamera("uvc:a"); err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestPreferredCameraSurvivesRestartAndIsRestored(t *testing.T) {
 		t.Fatal("preference not saved")
 	}
 	cfg, drv := e.cfg, e.drv
-	_ = e.s.Shutdown()
+	_ = e.s.ServiceShutdown()
 
 	e2 := startSources(t, cfg, drv, true) // restart with auto-restore
 	deadline := time.Now().Add(5 * time.Second)
@@ -337,7 +337,7 @@ func TestVideoModeRejectsSourcesThatCannotRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Shutdown()
+	defer s.ServiceShutdown()
 	drv.set(webcam("uvc:a", "A", "1:1"))
 	err = s.SetPreferredCamera(ModeVideo, "mock-0")
 	if ue, ok := err.(*UserError); !ok || ue.Action == "" {

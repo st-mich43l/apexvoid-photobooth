@@ -29,6 +29,9 @@ type PNGFrameImport struct {
 //
 // Nothing is saved: the draft opens in the Frame Builder, ready to name and Save.
 func (s *Service) ImportPNGFrame(dataURL, name string) (PNGFrameImport, error) {
+	if err := s.operatorOnly(); err != nil {
+		return PNGFrameImport{}, err
+	}
 	if err := s.guardWrite(); err != nil {
 		return PNGFrameImport{}, err
 	}

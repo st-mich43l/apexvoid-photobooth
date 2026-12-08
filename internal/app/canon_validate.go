@@ -98,7 +98,7 @@ func CanonValidate(version string, args []string) int {
 	v := &canonValidator{svc: svc, out: outDir, interactive: interactive, in: bufio.NewReader(os.Stdin), needSDK: true, minLong: 1920,
 		discover: svc.edsdk.Discover}
 	rep := v.run(version, sessionsN)
-	_ = svc.Shutdown()
+	_ = svc.ServiceShutdown()
 	b, _ := json.MarshalIndent(rep, "", "  ")
 	if err := os.WriteFile(reportPath, b, 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, err)

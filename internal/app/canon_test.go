@@ -13,7 +13,7 @@ func TestCanonStatusNeverClaimsWhatWasNotObserved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Shutdown()
+	defer s.ServiceShutdown()
 	st := s.CanonStatus()
 	if len(st.Guide) < 5 || !strings.Contains(strings.Join(st.Guide, " "), "Photo Import / Remote Control") {
 		t.Fatalf("setup guide missing: %v", st.Guide)

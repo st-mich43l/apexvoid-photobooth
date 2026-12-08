@@ -72,6 +72,9 @@ type EnhancementSource struct {
 // ResolveEnhancementSource turns "sample", "latest" or a media ID into a fixed
 // source. It is the one place "latest" is interpreted.
 func (s *Service) ResolveEnhancementSource(source string) (EnhancementSource, error) {
+	if err := s.operatorOnly(); err != nil {
+		return EnhancementSource{}, err
+	}
 	switch source {
 	case "", sampleSourceID:
 		return EnhancementSource{ID: sampleSourceID, Kind: "sample", Width: sampleCanonicalW, Height: sampleCanonicalH}, nil
@@ -86,6 +89,9 @@ func (s *Service) ResolveEnhancementSource(source string) (EnhancementSource, er
 // ListEnhancementSources lists recent photos a studio can pick from, newest
 // first, as fixed sources (the PE-3.1 photo selector consumes this).
 func (s *Service) ListEnhancementSources(limit int) ([]EnhancementSource, error) {
+	if err := s.operatorOnly(); err != nil {
+		return nil, err
+	}
 	limit = max(1, min(limit, 60))
 	rows, err := s.store.RecentPhotos(limit)
 	if err != nil {

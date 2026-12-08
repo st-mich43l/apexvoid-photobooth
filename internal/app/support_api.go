@@ -15,6 +15,9 @@ const testNote = "Operator camera test"
 // LabelTestSession marks a finished (or open) session as an operator camera test. It only adds the note:
 // nothing is deleted, moved or hidden, and the originals stay in the library like any other session.
 func (s *Service) LabelTestSession(sessionID string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardWrite(); err != nil {
 		return err
 	}
@@ -67,6 +70,9 @@ func (s *Service) redactor() func(string) string {
 // and counts only: no PIN, no secrets, no photos or file names, no printer name, no user or computer names
 // and no folder paths.
 func (s *Service) DiagnosticSummary() string {
+	if s.inBooth() {
+		return ""
+	}
 	red := s.redactor()
 	r := s.BoothReadiness()
 	d := s.RunDiagnostics()

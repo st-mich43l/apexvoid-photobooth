@@ -47,12 +47,12 @@ func startMediaServer(s *Service) (*mediaServer, error) {
 	mux.HandleFunc("/snapshot.jpg", m.auth(m.snapshot))
 	mux.HandleFunc("/media/", m.auth(m.file))
 	mux.HandleFunc("/frame/", m.auth(m.frame))
-	mux.HandleFunc("/enhance/preview", m.auth(m.enhancePreview))
+	mux.HandleFunc("/enhance/preview", m.auth(m.operator(m.enhancePreview)))
 	mux.HandleFunc("/guest/card", m.auth(m.guestCard))
 	mux.HandleFunc("/guest/photo", m.auth(m.guestPhoto))
 	mux.HandleFunc("/guest/composition", m.auth(m.guestComposition))
-	mux.HandleFunc("/enhance/result", m.auth(m.studioResult))
-	mux.HandleFunc("/enhance/overlay", m.auth(m.studioOverlay))
+	mux.HandleFunc("/enhance/result", m.auth(m.operator(m.studioResult)))
+	mux.HandleFunc("/enhance/overlay", m.auth(m.operator(m.studioOverlay)))
 	m.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = m.srv.Serve(ln) }()
 	return m, nil
@@ -79,6 +79,18 @@ func (m *mediaServer) auth(h http.HandlerFunc) http.HandlerFunc {
 		sw.Header().Set("Cache-Control", "no-store")
 		h(sw, r)
 		m.logRequest(r, sw.status, started, "")
+	}
+}
+
+// operator refuses a route while Booth Mode is on. The token only says the
+// request comes from this application, not that the operator is using it.
+func (m *mediaServer) operator(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if m.s.inBooth() {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		h(w, r)
 	}
 }
 
@@ -177,6 +189,14 @@ func (m *mediaServer) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := parts[1]
+	booth := m.s.inBooth()
+	if booth {
+		// Guests see the session on screen, in screen-sized renditions only.
+		if _, err := m.s.guestMedia(parts[0]); err != nil || (kind != "preview" && kind != "thumb") {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+	}
 	p, err := m.s.store.FilePath(parts[0], kind)
 	var info os.FileInfo
 	if err == nil {
@@ -216,7 +236,9 @@ func (m *mediaServer) file(w http.ResponseWriter, r *http.Request) {
 	if ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(p))); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
-	w.Header().Set("Cache-Control", "private, max-age=60")
+	if !booth { // a guest's picture is never kept by the web view
+		w.Header().Set("Cache-Control", "private, max-age=60")
+	}
 	http.ServeFile(w, r, p) // handles Range for <video>
 }
 

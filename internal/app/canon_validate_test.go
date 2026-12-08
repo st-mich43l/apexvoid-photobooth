@@ -95,7 +95,7 @@ func TestValidationScriptLogicAgainstTheSimulatedCamera(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer svc.Shutdown()
+	defer svc.ServiceShutdown()
 	v := &canonValidator{svc: svc, out: t.TempDir(), in: bufio.NewReader(strings.NewReader("")), minLong: 0,
 		discover: func(ctx context.Context) ([]camera.DeviceInfo, error) {
 			devs, err := svc.mgr.Discover(ctx)

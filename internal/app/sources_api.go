@@ -70,6 +70,9 @@ func (s *Service) pref(mode string) camera.Preferred {
 
 // ListCameraSources discovers every source (refreshable at any time, no restart).
 func (s *Service) ListCameraSources() (CameraSources, error) {
+	if err := s.operatorOnly(); err != nil {
+		return CameraSources{}, err
+	}
 	devs, err := s.ListCameras()
 	out := CameraSources{Devices: devs, PhotoPreferred: s.pref(ModePhoto), VideoPreferred: s.pref(ModeVideo), RestoreNote: s.restoreNote()}
 	if st := s.mgr.Status(); st.Device != nil && !st.Reconnecting {
@@ -106,6 +109,9 @@ func (s *Service) discoverFresh() ([]camera.DeviceInfo, error) {
 
 // SetPreferredCamera remembers a source for Photo or Video mode.
 func (s *Service) SetPreferredCamera(mode, id string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if mode != ModePhoto && mode != ModeVideo {
 		return newUserErr("Unknown mode.", "")
 	}
@@ -141,6 +147,9 @@ func (s *Service) SetPreferredCamera(mode, id string) error {
 
 // ClearPreferredCamera forgets the preference for a mode.
 func (s *Service) ClearPreferredCamera(mode string) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	cur := s.settings.Get()
 	switch mode {
 	case ModePhoto:
@@ -170,6 +179,9 @@ func (s *Service) cameraPrefs(deviceID string) (w, h, fps int) {
 // SetCameraMode remembers the resolution/frame rate for a source. If that
 // source is the connected one, it is reconnected so the new mode applies.
 func (s *Service) SetCameraMode(id string, m settings.CameraMode) error {
+	if err := s.operatorOnly(); err != nil {
+		return err
+	}
 	if err := s.guardOperation(); err != nil {
 		return err
 	}
@@ -271,6 +283,12 @@ func (s *Service) PrepareMode(mode, acceptID string) (ModeReadiness, error) {
 	if mode != ModePhoto && mode != ModeVideo {
 		return ModeReadiness{}, newUserErr("Unknown mode.", "")
 	}
+	if s.inBooth() {
+		// Booth Mode is photo only, and a substitute camera needs the PIN when one is set.
+		if mode != ModePhoto || (acceptID != "" && s.settings.Get().KioskPin != "" && !s.takeApproval()) {
+			return ModeReadiness{}, ErrBoothRestricted
+		}
+	}
 	r := ModeReadiness{Mode: mode, Preferred: s.pref(mode)}
 	devs, err := s.discoverFresh()
 	if err != nil && len(devs) == 0 {
@@ -353,6 +371,13 @@ func (s *Service) PrepareMode(mode, acceptID string) (ModeReadiness, error) {
 // substitutes another camera: when the preferred one is missing the reason is
 // kept in RestoreNote so the UI can ask the operator.
 func (s *Service) RestorePreferred() {
+	if s.inBooth() {
+		return
+	}
+	s.restorePreferred()
+}
+
+func (s *Service) restorePreferred() {
 	p := s.pref(ModePhoto)
 	if p.ID == "" && p.Name == "" {
 		return

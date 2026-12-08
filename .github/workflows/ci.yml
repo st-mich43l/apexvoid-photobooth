@@ -206,7 +206,7 @@ jobs:
         run: |
           mkdir -p dist
           app_version=$(node -p "require('./frontend/package.json').version")
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags embedffmpeg,embedvision \
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags production,embedffmpeg,embedvision \
             -ldflags "-H windowsgui -s -w -X main.version=${app_version}+${GITHUB_SHA::7}" \
             -o dist/ApexVoidPhotobooth.exe ./cmd/photobooth
           ls -l dist

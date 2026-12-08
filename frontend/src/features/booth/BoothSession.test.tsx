@@ -6,7 +6,7 @@ import type { BoothReadiness, Settings, ShootSnapshot, VideoState } from "../../
 // engine state can be dictated and every unsafe transition (timer, Home, Exit, Finish, a new session) checked.
 const h = vi.hoisted(() => ({
   S: {} as Record<string, unknown>,
-  api: { verifyKioskPin: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn() },
+  api: { verifyKioskPin: vi.fn(), leaveBooth: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn() },
   enter: vi.fn(), leave: vi.fn(),
 }));
 const { S, api } = h;
@@ -53,7 +53,7 @@ beforeEach(() => {
   api.listFrames.mockResolvedValue({ frames: [frame("a", 4), frame("b", 3)], categories: ["Classic"], errors: [], dir: "", default: "a" });
   api.prepareMode.mockResolvedValue({ mode: "photo", ready: true, switched: false, needsFallback: false, preferred: {}, message: "" });
   api.recoverShooting.mockReset().mockResolvedValue(undefined);
-  api.stopRecording.mockResolvedValue(undefined); api.verifyKioskPin.mockResolvedValue(undefined);
+  api.stopRecording.mockResolvedValue(undefined); api.verifyKioskPin.mockResolvedValue(undefined); api.leaveBooth.mockResolvedValue(undefined);
   h.enter.mockResolvedValue(undefined); h.leave.mockResolvedValue(undefined);
   window.location.hash = "";
 });

@@ -5,7 +5,7 @@ import type { Settings, ShootSnapshot, VideoState } from "../../shared/types";
 // ---- mocks: state, api, window helpers and the heavy flows ----------------
 const h = vi.hoisted(() => ({
   S: {} as { video: VideoState; shoot: ShootSnapshot; settings: Settings; camera: object; toast?: unknown; frameUrl?: unknown },
-  api: { verifyKioskPin: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn() },
+  api: { verifyKioskPin: vi.fn(), leaveBooth: vi.fn(), stopRecording: vi.fn(), cancelShooting: vi.fn(), recoverShooting: vi.fn(), prepareMode: vi.fn(), listFrames: vi.fn() },
   enter: vi.fn(), leave: vi.fn(),
 }));
 const { S, api, enter, leave } = h;
@@ -36,7 +36,7 @@ beforeEach(() => {
   S.camera = { device: { id: "c", name: "Cam", driver: "uvc", simulated: false }, state: "connected", reconnecting: false, liveView: true };
   enter.mockResolvedValue(undefined); leave.mockResolvedValue(undefined);
   api.prepareMode.mockResolvedValue({ mode: "photo", ready: true, switched: false, needsFallback: false, preferred: {}, message: "" });
-  api.verifyKioskPin.mockResolvedValue(undefined); api.stopRecording.mockResolvedValue(undefined); api.cancelShooting.mockResolvedValue(undefined); api.recoverShooting.mockResolvedValue(undefined);
+  api.verifyKioskPin.mockResolvedValue(undefined); api.leaveBooth.mockResolvedValue(undefined); api.stopRecording.mockResolvedValue(undefined); api.cancelShooting.mockResolvedValue(undefined); api.recoverShooting.mockResolvedValue(undefined);
   window.location.hash = "";
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); enter.mockReset(); leave.mockReset(); });
@@ -180,7 +180,8 @@ describe("Booth exit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Exit Booth" }));
     await waitFor(() => screen.getByRole("button", { name: "Continue to Studio anyway" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to Studio anyway" }));
-    expect(onExited).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onExited).toHaveBeenCalledTimes(1)); // after the backend gave operator access back
+    expect(api.leaveBooth).toHaveBeenCalled();
   });
 
   it("shows a visible message when entering fullscreen fails", async () => {
@@ -220,6 +221,18 @@ describe("Booth exit with kiosk PIN", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(onExited).toHaveBeenCalled());
     expect(api.verifyKioskPin).toHaveBeenCalledWith("2468");
+    expect(api.leaveBooth).toHaveBeenCalledWith("2468");
+  });
+
+  it("stays in Booth when the backend does not give operator access back", async () => {
+    api.leaveBooth.mockRejectedValueOnce(new Error("PIN verification unavailable or locked."));
+    const onExited = vi.fn();
+    render(<Booth onExited={onExited} />);
+    fireEvent.click(exitButton());
+    fireEvent.change(screen.getByLabelText("Operator PIN"), { target: { value: "2468" } });
+    fireEvent.click(screen.getByRole("button", { name: "Exit Booth" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/locked/));
+    expect(onExited).not.toHaveBeenCalled();
   });
 
   it("only accepts digits in the PIN field", () => {

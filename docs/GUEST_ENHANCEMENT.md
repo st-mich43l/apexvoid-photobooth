@@ -82,10 +82,9 @@ no face found, original, or unprocessed. The final screen says so.
   background rendering is cancelled.
 - No face landmarks, masks or identity information are persisted. Nothing is uploaded.
 
-**Limit of this boundary.** The guest endpoints enforce the policy, but the application has no operator/guest
-authorization at API level: Booth and Studio run in the same web view, so operator methods (including
-`/enhance/preview` of a library photo) remain callable by code running in that view. Guests are kept away from them by
-Booth Mode's UI and kiosk PIN, not by the backend.
+While Booth Mode is on, the backend also refuses operator methods and routes: guests cannot change this policy, open
+the library or call Studio previews. What that covers, and what it does not, is in
+[BOOTH_SECURITY.md](BOOTH_SECURITY.md).
 
 ## Performance
 

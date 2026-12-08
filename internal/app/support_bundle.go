@@ -102,6 +102,9 @@ func safeLogCategories(dir string) map[string]int {
 // ExportSupportBundle writes a deliberately requested offline, sanitized ZIP.
 // It refuses to replace an existing file and removes an incomplete archive.
 func (s *Service) ExportSupportBundle(folder string) (path string, err error) {
+	if err := s.operatorOnly(); err != nil {
+		return "", err
+	}
 	if folder == "" {
 		return "", newUserErr("Choose a folder for the support bundle.", "")
 	}

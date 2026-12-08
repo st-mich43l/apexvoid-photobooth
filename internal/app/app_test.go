@@ -33,6 +33,12 @@ func (e *events) emit(name string, _ any) {
 	e.n[name]++
 }
 
+func (e *events) count(name string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.n[name]
+}
+
 // newTestApp starts the application exactly as production does, against a
 // temp media folder, with the simulated camera enabled and no network access
 // required (the test never dials out).
@@ -52,7 +58,7 @@ func newTestApp(t testing.TB) (*Service, string, *events) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Shutdown() })
+	t.Cleanup(func() { _ = s.ServiceShutdown() })
 	// decorated designs are off by default; many tests exercise them, so switch the ones they use on
 	for _, id := range []string{"rose-pink.strip4", "film-strip.strip4", "rose-pink.strip3", "plain.twoup4", "plain.sheet4", "plain.sheet2", "plain.p57"} {
 		if err := s.tpl.SetEnabled(id, true); err != nil {
@@ -114,7 +120,7 @@ func TestSimulatedCameraIsHiddenUntilEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Shutdown()
+	defer s.ServiceShutdown()
 	devs, _ := s.ListCameras()
 	if len(devs) != 0 {
 		t.Fatalf("mock camera visible by default: %v", devs)
@@ -274,13 +280,13 @@ func TestShutdownReleasesCameraAndIsIdempotent(t *testing.T) {
 	s, _, _ := newTestApp(t)
 	connectMock(t, s)
 	_ = s.StartPreview()
-	if err := s.Shutdown(); err != nil {
+	if err := s.ServiceShutdown(); err != nil {
 		t.Fatal(err)
 	}
 	if st := s.CameraStatus(); st.State != camera.StateDisconnected || st.Device != nil {
 		t.Fatalf("camera still held: %+v", st)
 	}
-	if err := s.Shutdown(); err != nil {
+	if err := s.ServiceShutdown(); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -314,7 +320,7 @@ func TestInterruptedSessionIsRecoveredOnNextStart(t *testing.T) {
 	_ = s1.owner.Close()   // simulate OS release after process exit
 
 	s2 := mk()
-	defer s2.Shutdown()
+	defer s2.ServiceShutdown()
 	ls := s2.LibrarySummary()
 	if len(ls.Interrupted) != 1 || ls.Photos != 3 {
 		t.Fatalf("crash recovery: %+v", ls)

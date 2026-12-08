@@ -52,12 +52,12 @@ func TestEnhancementChoiceSurvivesRestartAndReachesTheNextSession(t *testing.T) 
 	if err != nil || res.Settings == nil || !res.Settings.Enhancement.Enabled {
 		t.Fatalf("patch: %v %+v", err, res)
 	}
-	if err := s.Shutdown(); err != nil {
+	if err := s.ServiceShutdown(); err != nil {
 		t.Fatal(err)
 	}
 
 	s2 := openAt(t, cfg, root)
-	t.Cleanup(func() { _ = s2.Shutdown() })
+	t.Cleanup(func() { _ = s2.ServiceShutdown() })
 	if e := s2.GetSettings().Enhancement; !e.Enabled || e.DefaultPresetID != "tokyo-cool" || e.DefaultIntensity != 0.65 {
 		t.Fatalf("settings after restart: %+v", e)
 	}

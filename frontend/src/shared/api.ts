@@ -113,6 +113,12 @@ export const api = {
     const result = await wrap(call<{ ok: boolean; code?: string; retrySeconds?: number }>("VerifyKioskPinDetailed", pin));
     if (!result.ok) throw new AppError(result.code === "pin_wrong" ? "Wrong PIN." : "PIN verification unavailable or locked.", "", result.code, { seconds: result.retrySeconds ?? 0 });
   },
+  /** Restricts the backend to what a guest may do. Only leaveBooth lifts it. */
+  enterBooth: () => wrap(call<void>("EnterBooth")),
+  leaveBooth: async (pin: string) => {
+    const result = await wrap(call<{ ok: boolean; code?: string; retrySeconds?: number }>("LeaveBooth", pin));
+    if (!result.ok) throw new AppError(result.code === "pin_wrong" ? "Wrong PIN." : "PIN verification unavailable or locked.", "", result.code, { seconds: result.retrySeconds ?? 0 });
+  },
   librarySummary: () => wrap(call<LibrarySummary>("LibrarySummary")),
 
   listFrames: (includeDisabled = false) => wrap(call<FramesResult>("ListFrames", includeDisabled)),

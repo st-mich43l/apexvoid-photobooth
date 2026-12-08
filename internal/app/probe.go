@@ -98,7 +98,7 @@ func ProbeCameras(version string, args []string) int {
 		fmt.Fprintln(os.Stderr, "start:", err)
 		return 2
 	}
-	defer svc.Shutdown()
+	defer svc.ServiceShutdown()
 
 	rep := ProbeReport{Version: version, OS: runtime.GOOS + "/" + runtime.GOARCH, When: time.Now().Format(time.RFC3339), OutputDir: outDir,
 		Drivers: svc.mgr.Drivers(), Conflicts: edsdk.Conflicts()}

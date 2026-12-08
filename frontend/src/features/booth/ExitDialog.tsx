@@ -28,6 +28,9 @@ export function ExitDialog({ onClose, onExited, leave = leaveFullscreen }: { onC
   const stay = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!needPin) stay.current?.focus(); }, [needPin]);
 
+  // operator access comes back only here, after everything is saved, and the backend checks the PIN again
+  const restore = async () => { await api.leaveBooth(pin); onExited(); };
+
   const go = async () => {
     setError(""); setBusy(true);
     try {
@@ -41,7 +44,7 @@ export function ExitDialog({ onClose, onExited, leave = leaveFullscreen }: { onC
         cancelShooting: async () => { if (!(await sessionGate.reset())) throw new Error("The photo session could not be closed. Try again in a moment."); },
         leaveFullscreen: leave, onProgress: setStep,
       });
-      onExited();
+      await restore();
     } catch (e) {
       const err = toAppError(e);
       if (err.code === "pin_wrong") setError(t("pinWrong"));
@@ -73,7 +76,7 @@ export function ExitDialog({ onClose, onExited, leave = leaveFullscreen }: { onC
       </div>
       <footer>
         <button ref={stay} onClick={onClose} disabled={busy}>{t("stayBooth")}</button>
-        {windowStuck && <button onClick={() => onExited()} disabled={busy}>{t("continueStudio")}</button>}
+        {windowStuck && <button onClick={() => { void restore().catch((e) => setError(toAppError(e).message)); }} disabled={busy}>{t("continueStudio")}</button>}
         <button className="primary" onClick={go} disabled={busy || (needPin && pin.length < 4)}>{busy ? t("working") : windowStuck ? t("tryAgain") : label}</button>
       </footer>
     </Modal>
