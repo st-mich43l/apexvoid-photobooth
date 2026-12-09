@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -580,3 +581,46 @@ func TestAnnotateDrawsOnTheUprightFrame(t *testing.T) {
 }
 
 func abs(v int) int { return max(v, -v) }
+
+// BenchmarkFollow is the per-frame cost of keeping faces: reducing a 960×540
+// frame and following several faces that move 6 px a frame into it.
+func BenchmarkFollow(b *testing.B) {
+	for _, n := range []int{1, 3, 6} {
+		b.Run(fmt.Sprint(n, "faces"), func(b *testing.B) {
+			faces := func(i int) []disc {
+				var d []disc
+				for k := 0; k < n; k++ {
+					d = append(d, disc{x: 130 + float64(k)*140 + 6*math.Sin(float64(i)/4)*4, y: 270 + float64(k%2)*30, r: 55, tex: k})
+				}
+				return d
+			}
+			planes := make([]plane, 24)
+			for i := range planes {
+				planes[i], _, _, _ = planesOf(yuv(synth(960, 540, Point{float64(i) * 2, 0}, faces(i)...)))
+			}
+			s := &sequence{}
+			first := newTrackedFrame(1, epoch, planes[0], 1)
+			s.tr.advance(first)
+			w, _ := first.size()
+			k := w / 960 // the tracker works on a reduced picture
+			var d []detection
+			for _, f := range faces(0) {
+				d = append(d, detectionOf(disc{x: f.x * k, y: f.y * k, r: f.r * k}))
+			}
+			s.tr.apply(first, d)
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				fr := newTrackedFrame(uint64(i+2), epoch.Add(time.Duration(i+1)*33*time.Millisecond), planes[(i+1)%len(planes)], 1)
+				s.tr.advance(fr)
+				if i%4 == 0 { // a search result about every 130 ms
+					var d []detection
+					for _, f := range faces((i + 1) % len(planes)) {
+						d = append(d, detectionOf(disc{x: f.x * k, y: f.y * k, r: f.r * k}))
+					}
+					s.tr.apply(fr, d)
+				}
+			}
+			b.ReportMetric(float64(len(s.tr.tracks)), "tracks")
+		})
+	}
+}

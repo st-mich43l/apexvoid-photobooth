@@ -108,25 +108,56 @@ func (g gray) at(x, y float32) float32 {
 	return top + (bottom-top)*fy
 }
 
+// patch fills dst with the side×side samples of g whose first sample is at
+// (x, y), one pixel apart. Every sample has the same fraction, so inside the
+// picture the weights are computed once.
+func (g gray) patch(x, y float32, side int, dst []float32) {
+	x0f, y0f := float32(math.Floor(float64(x))), float32(math.Floor(float64(y)))
+	x0, y0 := int(x0f), int(y0f)
+	if x0 < 0 || y0 < 0 || x0+side >= g.w || y0+side >= g.h {
+		for j := 0; j < side; j++ {
+			for i := 0; i < side; i++ {
+				dst[j*side+i] = g.at(x+float32(i), y+float32(j))
+			}
+		}
+		return
+	}
+	fx, fy := x-x0f, y-y0f
+	w00, w01, w10, w11 := (1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy
+	for j := 0; j < side; j++ {
+		r0 := g.pix[(y0+j)*g.w+x0:]
+		r1 := g.pix[(y0+j+1)*g.w+x0:]
+		out := dst[j*side : j*side+side]
+		for i := range out {
+			out[i] = w00*float32(r0[i]) + w01*float32(r0[i+1]) + w10*float32(r1[i]) + w11*float32(r1[i+1])
+		}
+	}
+}
+
 // follow finds where the point of from is in to. ok is false when the
 // neighbourhood has no texture to match or the point leaves the picture.
 func follow(from, to *pyramid, p Point) (Point, bool) {
-	const n = (2*flowRadius + 1) * (2*flowRadius + 1)
+	const side = 2*flowRadius + 1
+	const n = side * side
+	const wide = side + 2 // one more pixel all round, for the gradients
 	var tmpl, ix, iy [n]float32
+	var around [wide * wide]float32
+	var cur [n]float32
 	var gx, gy float32 // displacement carried down the pyramid
 	textured := false
 	for l := flowLevels - 1; l >= 0; l-- {
 		a, b := from[l], to[l]
 		scale := float32(int(1) << l)
 		px, py := (float32(p.X)+0.5)/scale-0.5, (float32(p.Y)+0.5)/scale-0.5
+		a.patch(px-flowRadius-1, py-flowRadius-1, wide, around[:])
 		var xx, xy, yy float32
 		i := 0
-		for dy := -flowRadius; dy <= flowRadius; dy++ {
-			for dx := -flowRadius; dx <= flowRadius; dx++ {
-				x, y := px+float32(dx), py+float32(dy)
-				tmpl[i] = a.at(x, y)
-				ix[i] = (a.at(x+1, y) - a.at(x-1, y)) / 2
-				iy[i] = (a.at(x, y+1) - a.at(x, y-1)) / 2
+		for j := 1; j <= side; j++ {
+			for k := 1; k <= side; k++ {
+				c := j*wide + k
+				tmpl[i] = around[c]
+				ix[i] = (around[c+1] - around[c-1]) / 2
+				iy[i] = (around[c+wide] - around[c-wide]) / 2
 				xx += ix[i] * ix[i]
 				xy += ix[i] * iy[i]
 				yy += iy[i] * iy[i]
@@ -140,15 +171,12 @@ func follow(from, to *pyramid, p Point) (Point, bool) {
 		if det > 1e-3 && minEig > 1 {
 			textured = true
 			for it := 0; it < flowIter; it++ {
+				b.patch(px+gx+dxl-flowRadius, py+gy+dyl-flowRadius, side, cur[:])
 				var bx, by float32
-				i := 0
-				for dy := -flowRadius; dy <= flowRadius; dy++ {
-					for dx := -flowRadius; dx <= flowRadius; dx++ {
-						diff := tmpl[i] - b.at(px+gx+dxl+float32(dx), py+gy+dyl+float32(dy))
-						bx += diff * ix[i]
-						by += diff * iy[i]
-						i++
-					}
+				for i := range cur {
+					diff := tmpl[i] - cur[i]
+					bx += diff * ix[i]
+					by += diff * iy[i]
 				}
 				sx, sy := (yy*bx-xy*by)/det, (xx*by-xy*bx)/det
 				dxl, dyl = dxl+sx, dyl+sy
