@@ -33,8 +33,8 @@ func noiseAt(x, y float64, seed int) float64 {
 	return top + (bottom-top)*fy
 }
 
-// draw makes a w×h scene. shift moves the background (a camera moving).
-func draw(w, h int, shift Point, faces ...disc) *image.NRGBA {
+// synth makes a w×h scene. shift moves the background (a camera moving).
+func synth(w, h int, shift Point, faces ...disc) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	unit := float64(max(w, h)) / 320
 	for y := 0; y < h; y++ {
@@ -78,7 +78,7 @@ type sequence struct {
 
 func (s *sequence) frame(shift Point, faces ...disc) *trackedFrame {
 	s.seq++
-	y, _, _, _ := planesOf(yuv(draw(320, 180, shift, faces...)))
+	y, _, _, _ := planesOf(yuv(synth(320, 180, shift, faces...)))
 	s.last = newTrackedFrame(s.seq, epoch.Add(time.Duration(s.seq)*33*time.Millisecond), y, 1)
 	s.tr.advance(s.last)
 	return s.last

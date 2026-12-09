@@ -164,7 +164,7 @@ func newMovingDisc(t *testing.T, src *fakeSource) *movingDisc {
 	for i := 0; i < 60; i++ {
 		d := disc{x: 320 + 70*math.Sin(2*math.Pi*float64(i)/60), y: 180, r: 60}
 		var b bytes.Buffer
-		if err := jpeg.Encode(&b, yuv420(draw(640, 360, Point{}, d)), &jpeg.Options{Quality: 90}); err != nil {
+		if err := jpeg.Encode(&b, yuv420(synth(640, 360, Point{}, d)), &jpeg.Options{Quality: 90}); err != nil {
 			t.Fatal(err)
 		}
 		c.frames, c.at = append(c.frames, b.Bytes()), append(c.at, d)

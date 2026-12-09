@@ -146,6 +146,14 @@ jobs:
           set -o pipefail
           go test -count=1 -v -tags embedvision ./internal/app -run '^TestLicensedPortraitStudio$' | tee pe31-studio.log
           grep -E 'studio [a-z]' pe31-studio.log >> "$GITHUB_STEP_SUMMARY" || true
+      - name: PE-5.2 live facial analysis follows a moving portrait with the bundled models
+        shell: bash
+        env:
+          PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+        run: |
+          set -o pipefail
+          go test -count=1 -v -tags embedvision ./internal/enhancement/live -run '^TestBundledModels' | tee pe52-faces.log
+          grep -E 'frames shown' pe52-faces.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Attribute public CC fixtures and publish short-lived visual review evidence
         shell: pwsh
         run: |
