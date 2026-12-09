@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"image/jpeg"
 	"sync"
 	"sync/atomic"
@@ -19,7 +20,8 @@ type look struct {
 	revision uint64
 	recipe   Recipe
 	key      string
-	bypass   bool
+	bypass   bool // nothing to do to a frame
+	colour   bool // frames are graded
 
 	once   sync.Once
 	cube   *cube
@@ -50,6 +52,8 @@ type Engine struct {
 
 	look   *look
 	yield  int
+	faces  *analysis                  // nil without Options.Faces
+	watch  map[*Subscription]struct{} // viewers that asked for facial analysis
 	ctl    controller
 	box    *mailbox
 	pace   pacer
@@ -74,10 +78,14 @@ type Engine struct {
 func New(src Source, o Options) *Engine {
 	o.defaults()
 	now := o.now()
-	return &Engine{
-		src: src, opts: o, box: newMailbox(), published: make(chan struct{}),
+	e := &Engine{
+		src: src, opts: o, box: newMailbox(), published: make(chan struct{}), watch: map[*Subscription]struct{}{},
 		look: &look{key: "raw", bypass: true}, ctl: newController(Balanced, true, now), changedAt: now,
 	}
+	if o.Faces != nil {
+		e.faces = newAnalysis(o.Faces, o.now)
+	}
+	return e
 }
 
 // SetRecipe changes the look. Frames made with the previous one are never shown
@@ -90,7 +98,7 @@ func (e *Engine) SetRecipe(r Recipe) {
 		e.look.recipe.Name = r.Name
 		return
 	}
-	e.look = &look{revision: e.look.revision + 1, recipe: r, key: key, bypass: r.bypass()}
+	e.look = &look{revision: e.look.revision + 1, recipe: r, key: key, bypass: r.bypass(), colour: r.colour()}
 	e.failed = 0
 	e.ctl.rawUntil = time.Time{}
 	e.restartMeasurements()
@@ -114,9 +122,15 @@ func (e *Engine) Yield() (resume func()) {
 	e.mu.Lock()
 	e.yield++
 	e.mu.Unlock()
+	if e.faces != nil {
+		e.faces.pause(true) // the models wait; faces already found are still followed
+	}
 	var once sync.Once
 	return func() {
 		once.Do(func() {
+			if e.faces != nil {
+				e.faces.pause(false)
+			}
 			e.mu.Lock()
 			e.yield--
 			if e.yield == 0 {
@@ -150,6 +164,48 @@ type Subscription struct {
 	once   sync.Once
 }
 
+// ErrNoFaces is returned by an engine made without facial analysis.
+var ErrNoFaces = errors.New("live: facial analysis is not available")
+
+// SubscribeFaces adds a viewer that wants facial analysis. While at least one is
+// there, frames are analysed and each Output carries what is known about its
+// faces; when the last one leaves, all of it is forgotten.
+func (e *Engine) SubscribeFaces() (*Subscription, error) {
+	if e.faces == nil {
+		return nil, ErrNoFaces
+	}
+	s, err := e.Subscribe()
+	if err != nil {
+		return nil, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.watch[s] = struct{}{}
+	e.faces.setActive(true)
+	return s, nil
+}
+
+// DropFaceViewers closes every facial analysis viewer, at once.
+func (e *Engine) DropFaceViewers() {
+	e.mu.Lock()
+	var all []*Subscription
+	for s := range e.watch {
+		all = append(all, s)
+	}
+	e.mu.Unlock()
+	for _, s := range all {
+		s.Close()
+	}
+}
+
+// FaceStatus reports the facial analysis.
+func (e *Engine) FaceStatus() FaceStatus {
+	if e.faces == nil {
+		return FaceStatus{State: FacesUnavailable, Tracks: []TrackStatus{}}
+	}
+	return e.faces.status()
+}
+
 // Subscribe adds a viewer and starts processing if it is the first.
 func (e *Engine) Subscribe() (*Subscription, error) {
 	e.mu.Lock()
@@ -171,6 +227,13 @@ func (s *Subscription) Close() {
 		e := s.e
 		e.mu.Lock()
 		defer e.mu.Unlock()
+		if _, ok := e.watch[s]; ok {
+			delete(e.watch, s)
+			if len(e.watch) == 0 {
+				e.faces.setActive(false)
+				e.clearLatest() // it carries the faces
+			}
+		}
 		e.subs--
 		if e.subs == 0 {
 			e.stop()
@@ -243,6 +306,9 @@ func (e *Engine) Close() {
 	e.clearLatest()
 	e.mu.Unlock()
 	e.wg.Wait()
+	if e.faces != nil {
+		e.faces.close()
+	}
 }
 
 // dispatch follows the camera: it moves frames to the mailbox, or straight out
@@ -259,6 +325,9 @@ func (e *Engine) dispatch(ctx context.Context, box *mailbox) {
 			e.failed = 0
 			e.restartMeasurements()
 			e.clearLatest()
+			if e.faces != nil {
+				e.faces.reset()
+			}
 		}
 		e.mu.Unlock()
 		sctx, cancel := context.WithCancel(ctx)
@@ -300,8 +369,8 @@ func (e *Engine) offer(box *mailbox, j job) {
 	}
 	e.received++
 	e.in.add(now)
-	if e.look.bypass || now.Before(e.ctl.rawUntil) {
-		e.publish(j, e.look.revision, j.frame.JPEG, true, now)
+	if len(e.watch) == 0 && (e.look.bypass || now.Before(e.ctl.rawUntil)) {
+		e.publish(j, e.look.revision, j.frame.JPEG, true, now, nil)
 		return
 	}
 	fps := ladder[e.ctl.level].MaxFPS
@@ -319,7 +388,7 @@ func (e *Engine) offer(box *mailbox, j job) {
 
 // publish makes a frame the current one unless something newer already is, or
 // it belongs to an old camera or look. The caller holds the lock.
-func (e *Engine) publish(j job, revision uint64, jpg []byte, raw bool, now time.Time) bool {
+func (e *Engine) publish(j job, revision uint64, jpg []byte, raw bool, now time.Time, faces *Faces) bool {
 	gen, _ := e.src.Generation()
 	if j.generation != gen || revision != e.look.revision || (j.generation == e.lastGen && j.frame.Seq <= e.lastSeq && e.latest != nil) {
 		return false
@@ -327,7 +396,7 @@ func (e *Engine) publish(j job, revision uint64, jpg []byte, raw bool, now time.
 	e.outID++
 	e.lastGen, e.lastSeq = j.generation, j.frame.Seq
 	e.latest = &Output{ID: e.outID, Generation: j.generation, Revision: revision, Source: j.frame.Seq,
-		CapturedAt: j.frame.At, ProcessedAt: now, JPEG: jpg, Raw: raw}
+		CapturedAt: j.frame.At, ProcessedAt: now, JPEG: jpg, Raw: raw, Faces: faces}
 	e.out.add(now)
 	close(e.published)
 	e.published = make(chan struct{})
@@ -366,16 +435,63 @@ func (e *Engine) work(ctx context.Context, box *mailbox, id int) {
 			continue
 		}
 		current, level := e.look, ladder[e.ctl.level]
+		watched := len(e.watch) > 0
+		plain := !current.colour || e.opts.now().Before(e.ctl.rawUntil)
 		e.busy++
 		e.mu.Unlock()
-		e.process(j, current, level, render)
+		if plain {
+			e.pass(j, current, watched)
+		} else {
+			e.process(j, current, level, render, watched)
+		}
 	}
 }
 
-func (e *Engine) process(j job, l *look, level Level, render renderFunc) {
+// pass shows the camera's own frame, after looking at its faces if asked to.
+func (e *Engine) pass(j job, l *look, watched bool) {
+	var faces *Faces
+	var err error
+	if watched {
+		err = func() (err error) {
+			defer func() {
+				if p := recover(); p != nil {
+					err = fmt.Errorf("live: %v", p)
+				}
+			}()
+			img, err := decodeFrame(j.frame.JPEG)
+			if err != nil {
+				return err
+			}
+			faces = e.faces.observe(j.generation, j.frame.Seq, j.frame.At, img, orientationOf(j.frame.JPEG))
+			return nil
+		}()
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.busy--
+	if err != nil {
+		e.errs++
+	}
+	e.publish(j, l.revision, j.frame.JPEG, true, e.opts.now(), faces)
+}
+
+func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched bool) {
 	start := e.opts.now()
 	var jpg []byte
 	var tm timings
+	var faces *Faces
+	var tap func(image.Image)
+	if watched {
+		tap = func(img image.Image) {
+			// analysis failing must leave the colour preview as it is
+			defer func() {
+				if p := recover(); p != nil {
+					faces = nil
+				}
+			}()
+			faces = e.faces.observe(j.generation, j.frame.Seq, j.frame.At, img, orientationOf(j.frame.JPEG))
+		}
+	}
 	err := func() (err error) {
 		defer func() {
 			if p := recover(); p != nil { // a broken frame must not take the application down
@@ -386,7 +502,7 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc) {
 		if err != nil {
 			return err
 		}
-		jpg, tm, err = render(j.frame.JPEG, c, level.MaxShort)
+		jpg, tm, err = render(j.frame.JPEG, c, level.MaxShort, tap)
 		return err
 	}()
 	e.mu.Lock()
@@ -402,12 +518,12 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc) {
 			if e.failed == 3 {
 				e.fallbacks++
 			}
-			e.publish(j, l.revision, j.frame.JPEG, true, now)
+			e.publish(j, l.revision, j.frame.JPEG, true, now, faces)
 		}
 		return
 	}
 	e.failed = 0
-	if !e.publish(j, l.revision, jpg, false, now) {
+	if !e.publish(j, l.revision, jpg, false, now, faces) {
 		e.late++
 		return
 	}
@@ -451,6 +567,12 @@ func (e *Engine) adapt() {
 		return
 	}
 	o := observation{samples: len(totals), p95: percentile(totals, .95), in: e.in.rate(now, e.changedAt), out: e.out.rate(now, e.changedAt)}
+	// the first thing given up when the preview falls behind is the analysis
+	if len(e.watch) > 0 && !e.faces.shedding() && o.samples >= minSamples && o.p95 > budgetP95 {
+		e.faces.shed()
+		e.restartMeasurements()
+		return
+	}
 	wasRaw := !e.ctl.rawUntil.IsZero()
 	if e.ctl.decide(o, now) {
 		if !wasRaw && now.Before(e.ctl.rawUntil) {

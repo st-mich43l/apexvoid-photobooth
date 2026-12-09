@@ -44,4 +44,6 @@ type Output struct {
 	ProcessedAt time.Time
 	JPEG        []byte // read only
 	Raw         bool   // the camera's own frame, unprocessed
+	// Faces describes this very frame; nil unless facial analysis was asked for.
+	Faces *Faces
 }

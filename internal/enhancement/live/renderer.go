@@ -102,7 +102,20 @@ type timings struct {
 	srcW, srcH, outW, outH       int
 }
 
-type renderFunc func(src []byte, c *cube, maxShort int) ([]byte, timings, error)
+// renderFunc grades a frame. tap, if not nil, is shown the decoded frame.
+type renderFunc func(src []byte, c *cube, maxShort int, tap func(image.Image)) ([]byte, timings, error)
+
+// decodeFrame decodes a camera frame of a plausible size.
+func decodeFrame(src []byte) (image.Image, error) {
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(src))
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width*cfg.Height > maxPixels {
+		return nil, errTooLarge
+	}
+	return jpeg.Decode(bytes.NewReader(src))
+}
 
 // renderer holds one worker's buffers, reused between frames.
 type renderer struct {
@@ -119,40 +132,26 @@ var errTooLarge = errors.New("live: the frame is too large")
 var errFormat = errors.New("live: unsupported JPEG colour format")
 
 // render grades one frame. The result is a new slice; src is only read.
-func (r *renderer) render(src []byte, c *cube, maxShort int) ([]byte, timings, error) {
+func (r *renderer) render(src []byte, c *cube, maxShort int, tap func(image.Image)) ([]byte, timings, error) {
 	var tm timings
 	mark := time.Now()
 	lap := func(d *time.Duration) {
 		now := time.Now()
 		*d, mark = now.Sub(mark), now
 	}
-	cfg, err := jpeg.DecodeConfig(bytes.NewReader(src))
+	img, err := decodeFrame(src)
 	if err != nil {
 		return nil, tm, err
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width*cfg.Height > maxPixels {
-		return nil, tm, errTooLarge
-	}
-	img, err := jpeg.Decode(bytes.NewReader(src))
+	yp, cbp, crp, err := planesOf(img)
 	if err != nil {
 		return nil, tm, err
-	}
-	var yp, cbp, crp plane
-	switch s := img.(type) {
-	case *image.YCbCr:
-		w, h := s.Rect.Dx(), s.Rect.Dy()
-		cw, ch := chromaSize(w, h, s.SubsampleRatio)
-		yp = plane{s.Y, s.YStride, w, h}
-		cbp, crp = plane{s.Cb, s.CStride, cw, ch}, plane{s.Cr, s.CStride, cw, ch}
-	case *image.Gray:
-		w, h := s.Rect.Dx(), s.Rect.Dy()
-		yp = plane{s.Pix, s.Stride, w, h}
-		grey := []byte{128}
-		cbp, crp = plane{grey, 1, 1, 1}, plane{grey, 1, 1, 1}
-	default:
-		return nil, tm, errFormat
 	}
 	lap(&tm.decode)
+	if tap != nil {
+		tap(img)
+		mark = time.Now() // following faces is measured on its own
+	}
 
 	tm.srcW, tm.srcH = yp.w, yp.h
 	w, h := fit(yp.w, yp.h, maxShort)

@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"image"
 	"runtime"
 	"sync"
 	"testing"
@@ -88,7 +89,7 @@ func (r *fakeRender) hold(id byte) (release func()) {
 	return func() { close(ch) }
 }
 
-func (r *fakeRender) render(src []byte, _ *cube, _ int) ([]byte, timings, error) {
+func (r *fakeRender) render(src []byte, _ *cube, _ int, _ func(image.Image)) ([]byte, timings, error) {
 	r.mu.Lock()
 	r.seen = append(r.seen, src[0])
 	gate, fail := r.gates[src[0]], r.fail
@@ -354,7 +355,7 @@ func TestCorruptFramesAreSkipped(t *testing.T) {
 
 func TestAPanicWhileProcessingIsContained(t *testing.T) {
 	src := newFakeSource()
-	e := New(src, Options{Workers: 1, render: func([]byte, *cube, int) ([]byte, timings, error) { panic("decoder bug") }})
+	e := New(src, Options{Workers: 1, render: func([]byte, *cube, int, func(image.Image)) ([]byte, timings, error) { panic("decoder bug") }})
 	defer e.Close()
 	e.SetRecipe(warm(1))
 	watch(t, e)
