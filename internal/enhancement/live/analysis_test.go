@@ -1,8 +1,10 @@
 package live
 
 import (
+	"bytes"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"math"
 	"testing"
 	"time"
@@ -529,3 +531,52 @@ func TestARetouchOnlyRecipeIsNotABypass(t *testing.T) {
 		t.Error("Config.Beauty changed what the live preview does")
 	}
 }
+
+func TestAnnotateDrawsOnTheUprightFrame(t *testing.T) {
+	var b bytes.Buffer
+	src := image.NewGray(image.Rect(0, 0, 640, 360))
+	for i := range src.Pix {
+		src.Pix[i] = 100
+	}
+	if err := jpeg.Encode(&b, src, &jpeg.Options{Quality: 95}); err != nil {
+		t.Fatal(err)
+	}
+	alpha := image.NewGray(image.Rect(0, 0, 8, 8))
+	for i := range alpha.Pix {
+		alpha.Pix[i] = 255
+	}
+	face := Face{Track: 2, State: TrackTracked, Box: Box{0.25, 0.25, 0.25, 0.5}, Skin: &Skin{Alpha: alpha, Place: Box{0.6, 0.4, 0.1, 0.2}}}
+	for i := range face.Landmarks {
+		face.Landmarks[i] = Point{0.375, 0.5}
+	}
+	out, err := Annotate(b.Bytes(), &Faces{Orientation: 1, List: []Face{face}}, Layers{true, true, true, true, true}, 640)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(x, y int) (int, int, int) {
+		r, g, bl, _ := img.At(x, y).RGBA()
+		return int(r >> 8), int(g >> 8), int(bl >> 8)
+	}
+	if r, g, bl := at(160, 200); !(r < 80 && g > 180 && bl > 200) {
+		t.Errorf("box edge is %d,%d,%d, want the second track colour", r, g, bl)
+	}
+	if r, g, _ := at(416, 180); !(g > r+60) {
+		t.Errorf("skin region is not tinted: %d,%d", r, g)
+	}
+	if r, g, bl := at(600, 330); abs(r-100) > 6 || abs(g-100) > 6 || abs(bl-100) > 6 {
+		t.Errorf("elsewhere changed to %d,%d,%d", r, g, bl)
+	}
+	// without analysis it is just the frame, and rubbish is an error
+	if _, err := Annotate(b.Bytes(), nil, Layers{}, 320); err != nil {
+		t.Error(err)
+	}
+	if _, err := Annotate([]byte("not a jpeg"), nil, Layers{}, 320); err == nil {
+		t.Error("annotated rubbish")
+	}
+}
+
+func abs(v int) int { return max(v, -v) }

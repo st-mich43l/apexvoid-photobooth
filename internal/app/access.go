@@ -60,6 +60,7 @@ func (s *Service) EnterBooth() {
 	}
 	s.access.mu.Unlock()
 	if entering {
+		s.live.engine.DropFaceViewers() // facial diagnostics are the operator's
 		s.live.setPick("")
 		s.applyLive()
 	}

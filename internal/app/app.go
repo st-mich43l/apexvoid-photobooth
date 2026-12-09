@@ -24,6 +24,7 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/capture"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/cache"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/live"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/printing"
@@ -76,12 +77,13 @@ type Service struct {
 	visionTried    bool
 	visionAnalyzer *vision.RuntimeAnalyzer
 	visionErr      error
-	visionOverride vision.Analyzer // tests only: replaces the bundled runtime
-	previewSources *sourceCache    // decoded canonical photos for previews (bounded)
-	guest          guestState      // the pending composition of the guest on screen
-	guestCache     *cache.Cache    // thumbnails of the session on screen; emptied when it ends
-	guestSources   *sourceCache    // its decoded photos; emptied when it ends
-	thumbs         *thumbWorker    // prepares guest thumbnails in the background
+	visionOverride vision.Analyzer                // tests only: replaces the bundled runtime
+	faceOverride   func() (live.FaceModel, error) // tests only: replaces the live models
+	previewSources *sourceCache                   // decoded canonical photos for previews (bounded)
+	guest          guestState                     // the pending composition of the guest on screen
+	guestCache     *cache.Cache                   // thumbnails of the session on screen; emptied when it ends
+	guestSources   *sourceCache                   // its decoded photos; emptied when it ends
+	thumbs         *thumbWorker                   // prepares guest thumbnails in the background
 	studio         *studioState
 	live           *liveState  // the enhanced camera preview (live_api.go)
 	access         accessState // Booth Mode restrictions (access.go)

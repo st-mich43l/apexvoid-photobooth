@@ -130,21 +130,27 @@ func softEllipse(dx, dy float64) float64 {
 	return ramp(d, 0.75, 1.25)
 }
 
+// ProtectedRadii is the ellipse kept out of the skin mask around landmark i, as
+// fractions of the face box. Landmark order: left eye, right eye, nose, mouth,
+// left tragion, right tragion.
+func ProtectedRadii(i int) (rx, ry float64) {
+	switch i {
+	case 2:
+		return 0.07, 0.06 // the nose is skin; only its tip and nostrils are shadowed
+	case 3:
+		return 0.18, 0.10
+	case 4, 5:
+		return 0.06, 0.075
+	}
+	return 0.095, 0.085
+}
+
 func softProtectedFeature(x, y float64, face Face) float64 {
 	w, h := float64(face.Bounds.Dx()), float64(face.Bounds.Dy())
 	keep := 1.0
-	// Landmark order: left eye, right eye, nose, mouth, left tragion, right tragion.
 	for i, p := range face.Landmarks {
-		rx, ry := w*0.095, h*0.085
-		switch i {
-		case 2:
-			rx, ry = w*0.07, h*0.06 // the nose is skin; only its tip and nostrils are shadowed
-		case 3:
-			rx, ry = w*0.18, h*0.10
-		case 4, 5:
-			rx, ry = w*0.06, h*0.075
-		}
-		keep = math.Min(keep, softEllipse((x-float64(p.X))/rx, (y-float64(p.Y))/ry))
+		rx, ry := ProtectedRadii(i)
+		keep = math.Min(keep, softEllipse((x-float64(p.X))/(w*rx), (y-float64(p.Y))/(h*ry)))
 	}
 	return keep
 }

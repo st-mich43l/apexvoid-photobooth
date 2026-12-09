@@ -5,6 +5,7 @@ import { formatTranslation } from "../../shared/i18n";
 import type { LivePreviewSettings, LiveQuality } from "../../shared/types";
 import { ErrorNote, LivePreview } from "../../shared/ui";
 import { usePatchSettings } from "../studio/operator/usePatchSettings";
+import { FacialAnalysis } from "./FacialAnalysis";
 import { enhancementOf, presetName, useEnhancementPresets } from "./presets";
 import { useLiveStatus } from "./useLiveStatus";
 
@@ -40,6 +41,7 @@ export function LivePreviewPanel() {
         <button type="button" aria-expanded={watching} onClick={() => setWatching((v) => !v)}>{watching ? t("liveHide") : t("liveCompare")}</button>
         {watching && <Comparison />}
       </>}
+      <FacialAnalysis />
     </section>
   );
 }

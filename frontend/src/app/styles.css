@@ -691,6 +691,16 @@ label.inline { display: flex; align-items: center; gap: 10px; cursor: pointer; f
 .live-compare figcaption { margin-top: 4px; color: var(--muted); font-size: 12.5px; }
 .live-compare .preview { width: 100%; aspect-ratio: 3 / 2; max-height: none; }
 .live-diagnostics { width: 100%; font-size: 12.5px; }
+.faces-panel { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; min-width: 0; }
+.faces-panel > p { margin: 0; }
+.faces-layers { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: 8px; min-width: 0; }
+.faces-layers legend { color: var(--muted); font-size: 12.5px; padding: 0 4px; }
+.faces-view { margin: 0; width: 100%; max-width: 640px; }
+.faces-view img { display: block; width: 100%; height: auto; min-height: 120px; background: #000; border-radius: 8px; }
+.faces-view figcaption { margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.faces-tracks { margin-top: 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.faces-tracks th, .faces-tracks td { text-align: left; padding: 3px 14px 3px 0; }
+.faces-tracks th { color: var(--muted); font-weight: 500; }
 .live-diagnostics dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
 .live-diagnostics dt { color: var(--muted); }
 .live-diagnostics dd { margin: 0; overflow-wrap: anywhere; }

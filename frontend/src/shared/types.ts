@@ -70,6 +70,13 @@ export interface LiveMetrics {
   sourceWidth: number; sourceHeight: number; width: number; height: number;
 }
 /** fallback: the camera is shown instead of the style. metrics and the figures after it are absent in Booth Mode. */
+export interface FaceTrack { track: number; state: string; confidence: number; maskAgeMs: number; hold?: string }
+/** Counts and timings of the experimental facial analysis: no positions, landmarks or masks. */
+export interface FaceStatus {
+  state: string; problem?: string; detected: number; tracked: number; masked: number;
+  detectHz: number; segmentHz: number; detectP50: number; detectP95: number; segmentP50: number; segmentP95: number; followP50: number; followP95: number;
+  lost: number; recovered: number; cuts: number; stale: number; errors: number; tracks: FaceTrack[];
+}
 export interface LiveStatus {
   enabled: boolean; look: string; processing: boolean; fallback: "" | "overload" | "error";
   metrics?: LiveMetrics; cpuPercent?: number; workingSetMb?: number; peakMb?: number;
