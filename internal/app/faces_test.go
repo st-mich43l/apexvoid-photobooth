@@ -131,7 +131,17 @@ func TestFacialAnalysisRunsOnlyWhileTheOperatorWatches(t *testing.T) {
 
 	view.close()
 	until(t, "analysis stops with the view", func() bool { return faceStatus(t, s).State == live.FacesOff })
+	// a call already running when the view closed may finish (the models cannot be
+	// interrupted mid-inference); once it has, nothing new may start
 	calls := m.calls.Load()
+	for settled := 0; settled < 3; {
+		time.Sleep(100 * time.Millisecond)
+		if now := m.calls.Load(); now != calls {
+			calls, settled = now, 0
+		} else {
+			settled++
+		}
+	}
 	time.Sleep(400 * time.Millisecond)
 	if got := faceStatus(t, s); m.calls.Load() != calls || len(got.Tracks) != 0 || got.Detected != 0 {
 		t.Errorf("after closing: %d more model calls, %+v", m.calls.Load()-calls, got)

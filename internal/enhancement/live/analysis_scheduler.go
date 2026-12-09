@@ -441,6 +441,9 @@ func (a *analysis) search(ctx context.Context, req *analysisRequest, work *image
 		if side >= min(work.Rect.Dx(), work.Rect.Dy()) {
 			continue // the whole-frame pass already saw it at that size
 		}
+		if err := ctx.Err(); err != nil {
+			return nil, err // cancelled: the next model call is not worth starting
+		}
 		c := image.Pt((k.Min.X+k.Max.X)/2, (k.Min.Y+k.Max.Y)/2)
 		more, err := a.model.Faces(ctx, work, image.Rect(c.X-side/2, c.Y-side/2, c.X+side/2, c.Y+side/2))
 		if err != nil {
@@ -448,6 +451,9 @@ func (a *analysis) search(ctx context.Context, req *analysisRequest, work *image
 		}
 		add(more, 0)
 		extra++
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if pass%2 == 0 {
 		tiles := discoveryTiles(work.Rect)
