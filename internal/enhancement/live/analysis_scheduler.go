@@ -192,8 +192,13 @@ func (a *analysis) observe(generation, seq uint64, at time.Time, img image.Image
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.active || a.revision != revision {
+	if !a.active {
 		return nil
+	}
+	if a.revision != revision {
+		// reset while this frame was being prepared: it says nothing about faces
+		out.Revision, out.State = a.revision, a.stateLocked()
+		return out
 	}
 	if a.gen != generation {
 		a.gen = generation

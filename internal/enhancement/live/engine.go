@@ -568,7 +568,7 @@ func (e *Engine) adapt() {
 	}
 	o := observation{samples: len(totals), p95: percentile(totals, .95), in: e.in.rate(now, e.changedAt), out: e.out.rate(now, e.changedAt)}
 	// the first thing given up when the preview falls behind is the analysis
-	if len(e.watch) > 0 && !e.faces.shedding() && o.samples >= minSamples && o.p95 > budgetP95 {
+	if len(e.watch) > 0 && !e.opts.keepFaces && !e.faces.shedding() && o.samples >= minSamples && o.p95 > budgetP95 {
 		e.faces.shed()
 		e.restartMeasurements()
 		return

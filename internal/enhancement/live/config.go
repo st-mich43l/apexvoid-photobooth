@@ -87,9 +87,10 @@ type Options struct {
 	// for it. nil: there is no facial analysis.
 	Faces func() (FaceModel, error)
 
-	// tests replace the pixel work and the clock
-	render renderFunc
-	now    func() time.Time
+	// tests replace the pixel work and the clock, and keep analysis on a slow machine
+	render    renderFunc
+	now       func() time.Time
+	keepFaces bool
 }
 
 func (o *Options) defaults() {

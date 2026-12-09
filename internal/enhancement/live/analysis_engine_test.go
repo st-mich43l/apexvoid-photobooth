@@ -218,7 +218,7 @@ func faceEngine(t *testing.T, m *colourModel) (*Engine, *fakeSource, *int) {
 	t.Helper()
 	src := newFakeSource()
 	opened := new(int)
-	e := New(src, Options{Faces: func() (FaceModel, error) { *opened++; return m, nil }})
+	e := New(src, Options{keepFaces: true, Faces: func() (FaceModel, error) { *opened++; return m, nil }})
 	t.Cleanup(e.Close)
 	return e, src, opened
 }
@@ -415,6 +415,30 @@ func TestBrokenModelsLeaveThePreviewRunning(t *testing.T) {
 				t.Error("the colour preview stopped")
 			}
 		})
+	}
+}
+
+func TestOverloadGivesUpTheAnalysisBeforeTheColour(t *testing.T) {
+	src, r := newFakeSource(), &fakeRender{}
+	e := New(src, Options{Workers: 1, Faces: func() (FaceModel, error) { return &colourModel{}, nil }, render: r.render})
+	t.Cleanup(e.Close)
+	e.SetRecipe(warm(1))
+	watchFaces(t, e)
+	for i := 0; i < minSamples; i++ {
+		e.mu.Lock()
+		e.recent.add(frameSample{total: 2 * budgetP95})
+		e.mu.Unlock()
+	}
+	e.mu.Lock()
+	e.changedAt = time.Now().Add(-time.Minute)
+	level := e.ctl.level
+	e.mu.Unlock()
+	e.adapt()
+	if st := e.FaceStatus(); st.State != FacesOverloaded {
+		t.Errorf("analysis is %s", st.State)
+	}
+	if st := e.Status(); st.Level != ladder[level] || st.Fallback != "" {
+		t.Errorf("the colour preview was reduced first: %+v %s", st.Level, st.Fallback)
 	}
 }
 
