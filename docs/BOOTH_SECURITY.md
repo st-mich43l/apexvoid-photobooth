@@ -8,7 +8,7 @@ One Windows application with one web view. An operator uses Studio; guests use
 Booth Mode on the same screen. There are no user accounts and no network
 service. The things a guest must not reach: other guests' photos, the media
 library, settings (including the kiosk PIN and guest choice), styles and frames,
-printers, cameras, analysis diagnostics, and the file system.
+printers, cameras, analysis diagnostics (still and live), and the file system.
 
 The attacker considered is a person at the booth with the touchscreen and
 possibly a keyboard, plus anything that can make the web view call the backend.
@@ -37,6 +37,9 @@ While Booth Mode is on:
 `access_test.go` enumerates the service by reflection: a new method that is
 neither guarded nor listed fails the build.
 
+`FacialAnalysisStatus` (experimental live facial analysis: counts, timings and
+temporary track numbers) is not listed, so it is refused.
+
 - With a PIN set, switching to a substitute camera from the booth screen needs a
   correct PIN entered in the last minute, used once.
 - A session that was open before Booth Mode started is never shown in it.
@@ -50,9 +53,18 @@ application, so the mode is checked as well.
 | `/media/<id>/preview`, `/thumb` | the session on screen only, `no-store` |
 | `/media/<id>/original`, `/edited`, `/basepreview` | refused |
 | `/enhance/*` (Studio previews, results, analysis overlays) | refused |
+| `/faces.mjpg` (camera frames with face boxes, landmarks and skin regions drawn on them) | refused |
 | `/guest/*` | as before: the session on screen and its frozen looks |
 | `/frame/*`, `/preview.mjpg`, `/snapshot.jpg` | allowed: sample artwork and the live camera |
 | `/live.mjpg` | allowed: the live camera with the look chosen by the backend. A request cannot name a look, a session or a photo |
+
+**Live facial analysis** runs only while the operator is watching
+`/faces.mjpg`. `EnterBooth` ends those streams, so nothing is analysed on behalf
+of a guest. Positions and skin regions exist in memory only: they are not written
+to the database, the log or the media library, are forgotten when the stream
+ends or the camera restarts, and track numbers start again from 1. No one is
+recognised or matched across sessions. See
+[PE5_2_LIVE_FACIAL_ANALYSIS.md](PE5_2_LIVE_FACIAL_ANALYSIS.md).
 
 **The window.** Shipped executables are built with Wails' `production` tag,
 which turns WebView2 developer tools off, and the browser context menu is

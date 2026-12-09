@@ -273,3 +273,25 @@ it, date.
 | M9 | Run the booth for two hours | No growing delay or memory, no stuck picture | UNVERIFIED |
 | M10 | Record a video with the preview on | The file has no style and no dropped frames beyond what it has with the preview off | UNVERIFIED |
 
+
+## N. PE-5.2 experimental facial analysis (real camera and desktop window)
+
+Status of every row: **UNVERIFIED**. The analysis was tested with licensed video clips, animated photographs and
+simulated cameras only. Use the portable executable on the booth machine, in Studio: **Live preview → Experimental facial
+analysis → Analyse faces now**. Setup: [PE5_2_LIVE_FACIAL_ANALYSIS.md](PE5_2_LIVE_FACIAL_ANALYSIS.md). Ask the people
+in front of the camera first, and do not keep screenshots of their faces without their consent.
+
+Record: machine and CPU, camera and connection, lens and distance, lighting, app version, who ran it, date.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| N1 | One person at booth distance, standing still for a minute | One box, one skin region on the face; eyes, brows and lips stay clear when **Protected features** is on; note visible shaking | UNVERIFIED |
+| N2 | The same person moving the head slowly, then quickly | The region stays on the face or disappears; it is never left behind on the background | UNVERIFIED |
+| N3 | Step towards the camera, step back, walk out and back in | The region follows the size; after leaving, nothing remains; it returns within about a second | UNVERIFIED |
+| N4 | Two people, then four to six, changing places in front of each other | Each region stays on one face; while faces overlap there is no region; note any swap | UNVERIFIED |
+| N5 | Hand or prop in front of the face | No region on the hand or prop; note how often one appears | UNVERIFIED |
+| N6 | Glasses, facial hair, and a range of skin tones, with consent | Record who gets no region or a poor one | UNVERIFIED |
+| N7 | Dim light, strong back light, studio flash modelling lamp | Record where faces are missed | UNVERIFIED |
+| N8 | Leave it on for ten minutes on the booth machine | Record the figures shown: searches and skin masks per second, tracking p95, mask age, losses; the preview keeps its frame rate | UNVERIFIED |
+| N9 | With the analysis on, take a session and print | Capture is as fast as without it; the saved photograph and the print are unchanged | UNVERIFIED |
+| N10 | Switch **Analyse faces now** off, then open Booth Mode | No boxes anywhere in Booth; leaving Booth, the analysis is off until switched on again | UNVERIFIED |

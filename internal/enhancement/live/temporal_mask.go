@@ -20,7 +20,7 @@ type MaskLimits struct {
 	Like  float64       // least likeness to the segmented face
 }
 
-var defaultMaskLimits = MaskLimits{Age: 600 * time.Millisecond, Shift: 0.8, Scale: 1.25, Like: 0.6}
+var defaultMaskLimits = MaskLimits{Age: 500 * time.Millisecond, Shift: 0.8, Scale: 1.25, Like: 0.6}
 
 // faceMask is a mask and the frame it came from.
 type faceMask struct {
