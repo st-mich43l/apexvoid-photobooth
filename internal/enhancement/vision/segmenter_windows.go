@@ -47,6 +47,15 @@ type segmenterAPI struct {
 	registerCustomOp  func() uintptr
 }
 
+// xnnpackAPI is the part of the same DLL that provides XNNPACK's CPU kernels.
+type xnnpackAPI struct {
+	// returns a struct, which Windows x64 writes through a first, hidden pointer
+	optionsDefault func(uintptr) uintptr
+	create         func(uintptr) uintptr
+	delete         func(uintptr)
+	addDelegate    func(uintptr, uintptr)
+}
+
 // Segmenter runs the official MediaPipe Selfie Multiclass model on CPU. Its
 // input is interleaved RGB float32 normalized to [-1,1], row-major at 256².
 // Output is the 256²×6 model-score tensor in model label order. Values are
@@ -60,12 +69,25 @@ type Segmenter struct {
 	model       uintptr
 	options     uintptr
 	interpreter uintptr
+	xnnpack     xnnpackAPI
+	delegate    uintptr // 0 unless XNNPACK was asked for; outlives the interpreter
 	closed      bool
 }
 
 // NewSegmenter initializes the pinned LiteRT C API with bounded CPU threads
 // and MediaPipe's Convolution2DTransposeBias custom operation.
 func NewSegmenter(files RuntimeFiles, threads int) (*Segmenter, error) {
+	return newSegmenter(files, threads, false)
+}
+
+// NewAcceleratedSegmenter is NewSegmenter with the XNNPACK delegate of the same
+// pinned runtime. Its scores differ from the plain kernels only in rounding; the
+// still-photo pipeline keeps the plain ones so its results do not move.
+func NewAcceleratedSegmenter(files RuntimeFiles, threads int) (*Segmenter, error) {
+	return newSegmenter(files, threads, true)
+}
+
+func newSegmenter(files RuntimeFiles, threads int, accelerate bool) (*Segmenter, error) {
 	if threads < 1 || threads > 4 {
 		return nil, errors.New("vision: runtime thread count must be 1..4")
 	}
@@ -120,6 +142,11 @@ func NewSegmenter(files RuntimeFiles, threads int) (*Segmenter, error) {
 	customName := append([]byte("Convolution2DTransposeBias"), 0)
 	s.api.addCustomOp(s.options, uintptr(unsafe.Pointer(&customName[0])), registration, 1, 1)
 	runtime.KeepAlive(customName)
+	if accelerate {
+		if err := s.addXNNPACK(int32(threads)); err != nil {
+			return nil, s.fail(err)
+		}
+	}
 	s.interpreter = s.api.interpreterCreate(s.model, s.options)
 	if s.interpreter == 0 {
 		return nil, s.fail(errors.New("LiteRT could not create the segmenter interpreter"))
@@ -131,6 +158,33 @@ func NewSegmenter(files RuntimeFiles, threads int) (*Segmenter, error) {
 		return nil, s.fail(err)
 	}
 	return s, nil
+}
+
+func (s *Segmenter) addXNNPACK(threads int32) error {
+	for _, binding := range []struct {
+		dst  any
+		name string
+	}{
+		{&s.xnnpack.optionsDefault, "TfLiteXNNPackDelegateOptionsDefault"},
+		{&s.xnnpack.create, "TfLiteXNNPackDelegateCreate"},
+		{&s.xnnpack.delete, "TfLiteXNNPackDelegateDelete"},
+		{&s.xnnpack.addDelegate, "TfLiteInterpreterOptionsAddDelegate"},
+	} {
+		if err := bindFunction(binding.dst, s.runtimeDLL, binding.name); err != nil {
+			return err
+		}
+	}
+	// room to spare for TfLiteXNNPackDelegateOptions, whose first member is the thread count
+	var options [64]uint64
+	s.xnnpack.optionsDefault(uintptr(unsafe.Pointer(&options[0])))
+	*(*int32)(unsafe.Pointer(&options[0])) = threads
+	s.delegate = s.xnnpack.create(uintptr(unsafe.Pointer(&options[0])))
+	runtime.KeepAlive(&options)
+	if s.delegate == 0 {
+		return errors.New("LiteRT could not create the XNNPACK delegate")
+	}
+	s.xnnpack.addDelegate(s.options, s.delegate)
+	return nil
 }
 
 func bindRuntimeAPI(api *segmenterAPI, runtimeDLL windows.Handle) error {
@@ -241,6 +295,10 @@ func (s *Segmenter) Close() error {
 	if s.interpreter != 0 {
 		s.api.interpreterDelete(s.interpreter)
 		s.interpreter = 0
+	}
+	if s.delegate != 0 {
+		s.xnnpack.delete(s.delegate)
+		s.delegate = 0
 	}
 	if s.options != 0 {
 		s.api.optionsDelete(s.options)

@@ -354,6 +354,9 @@ func hasSkinMask(mask *image.Gray) bool {
 func (s *Service) analyzeSkin(ctx context.Context, analyzer vision.Analyzer, sourceIdentity string, src image.Image) (vision.Analysis, error) {
 	key := vision.AnalysisCacheKey(sourceIdentity, src.Bounds())
 	return s.visionCache.GetOrAnalyze(ctx, key, func(ctx context.Context) (vision.Analysis, error) {
+		if s.live != nil {
+			defer s.live.yield()() // a photograph comes before the preview
+		}
 		return analyzer.Analyze(ctx, src)
 	})
 }

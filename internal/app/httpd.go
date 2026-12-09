@@ -45,6 +45,7 @@ func startMediaServer(s *Service) (*mediaServer, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/preview.mjpg", m.auth(m.preview))
 	mux.HandleFunc("/live.mjpg", m.auth(m.liveStream))
+	mux.HandleFunc("/faces.mjpg", m.auth(m.operator(m.facesStream)))
 	mux.HandleFunc("/snapshot.jpg", m.auth(m.snapshot))
 	mux.HandleFunc("/media/", m.auth(m.file))
 	mux.HandleFunc("/frame/", m.auth(m.frame))

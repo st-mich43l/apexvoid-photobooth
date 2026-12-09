@@ -161,6 +161,19 @@ describe("Prepare Booth", () => {
     expect(within(card("Storage")).getByText("C:\\Docs\\apexvoid")).toBeTruthy();
   });
 
+  it.each([
+    ["en", "Interrupted sessions", "2 — originals recovered, check the Gallery"],
+    ["vi", "Phiên bị gián đoạn", "2 — ảnh gốc đã khôi phục, hãy kiểm tra Thư viện"],
+  ])("Storage names interrupted sessions and fills in their number (%s)", async (language, label, value) => {
+    (h.S.settings as { language?: string }).language = language;
+    h.api.librarySummary.mockResolvedValue({ photos: 0, videos: 0, sessions: 2, freeBytes: 1024 ** 3, interrupted: ["a", "b"], recovered: 2, missing: 0 });
+    await prepare();
+    const storage = card(translate(language, "storage"));
+    await waitFor(() => expect(within(storage).getByText(value)).toBeTruthy());
+    expect(within(storage).getByText(label)).toBeTruthy();
+    expect(storage.textContent).not.toContain("{count}");
+  });
+
   it("opening Prepare Booth never sends a test print or captures anything", async () => {
     (h.S.settings as Record<string, unknown>).printerName = "Lab";
     await prepare();

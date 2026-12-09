@@ -146,27 +146,25 @@ The preview follows the [Booth Mode boundary](BOOTH_SECURITY.md):
 MJPEG over the existing local server. Measured raw delivery adds about 1 ms at
 the 95th percentile, so there is no measured reason for WebSocket or WebRTC.
 
-## PE-5.2: live beauty (design only, nothing built)
+## PE-5.2: facial analysis (built, experimental) and PE-5.3: live beauty (design only)
 
-Skin enhancement stays **Experimental** and is not shown live.
+**PE-5.2** now exists: an operator-only, off-by-default analysis that finds and tracks faces in the live camera frames and keeps
+temporary skin masks. It changes nothing on screen except a diagnostic picture in Studio. See
+[PE5_2_LIVE_FACIAL_ANALYSIS.md](PE5_2_LIVE_FACIAL_ANALYSIS.md) and
+[LIVE_FACE_TRACKING_BENCHMARKS.md](LIVE_FACE_TRACKING_BENCHMARKS.md).
 
-- **Runtime:** reuse the embedded LiteRT. No new runtime without measurements on
-  the booth computer showing it is needed.
-- **Detection input:** a small downscaled copy of the frame. The multi-scale
-  detector used for stills must not run per frame.
-- **Frequency:** analyse every Nth frame, N adapted to the measured cost; track
-  landmarks cheaply in between.
-- **Identity:** every mask and landmark set carries the camera stream and frame
-  number it came from.
-- **Stability:** temporal smoothing of landmarks and mask edges. A mask is
-  discarded, not stretched, when motion since its frame is too large: showing no
-  retouch is better than retouching the wrong place.
-- **Several faces:** track positions only. No recognition, and nothing about a
-  face is stored.
-- **Sharing:** one inference session at a time between live and still work, with
-  stills first.
-- **Gate:** an extra, separately switched mode above `color`, and a measured
-  budget on the booth computer before it is offered.
+**PE-5.3, live beauty, is not built.** Skin enhancement stays **Experimental** and is not shown live. What PE-5.2 settled for it:
+
+- **Runtime:** the embedded LiteRT, with the XNNPACK delegate for the live segmenter. No new runtime.
+- **Detection input:** a 320 px copy of the frame, searched every 125–333 ms; the multi-scale still detector does not run per frame.
+- **Frequency:** optical-flow tracking on every frame (about 1–2 ms for a few faces); skin masks about every 250 ms per face.
+- **Identity:** every result carries the camera stream, frame, configuration revision and model it came from.
+- **Stability:** masks are carried only while recent (500 ms), the face has not moved or resized much and still looks the same; otherwise
+  no mask. Showing no retouch is better than retouching the wrong place.
+- **Several faces:** positions only; at most four masks, the largest faces first. No recognition, nothing stored.
+- **Sharing:** one thread uses the models; Studio and composition pause it.
+- **Gate:** an extra, separately switched mode above `color`, and a measured budget on the booth computer before it is offered. The contract
+  PE-5.3 would use is in the PE-5.2 document.
 
 ## Roadmap status
 
@@ -179,7 +177,8 @@ Skin enhancement stays **Experimental** and is not shown live.
 | PE-3.2, PE-3.3 | Not done |
 | PE-4 guest choice | Released; booth hardware checks not done |
 | PE-5.0, PE-5.1 live colour | Implemented, tested with simulated cameras |
-| PE-5.2 live beauty | Design above only |
+| PE-5.2 live facial analysis | Implemented as an experimental operator diagnostic; tested with simulated cameras and licensed clips |
+| PE-5.3 live beauty | Design above only |
 
 Also not done: Canon EOS R100 acceptance, DNP print acceptance, WebView2
 touchscreen acceptance, any Intel N100 measurement, and video recording

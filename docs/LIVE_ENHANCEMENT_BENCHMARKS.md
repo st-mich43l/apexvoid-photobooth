@@ -92,6 +92,13 @@ down only below 75 % of the target.
 | Stable memory | no growth in 30 min or 100 sessions | not measured |
 | Automatic raw fallback | tested | not measured |
 
+## With facial analysis on (PE-5.2)
+
+The facial analysis is measured separately, with real models and licensed portraits in front of the simulated camera:
+[LIVE_FACE_TRACKING_BENCHMARKS.md](LIVE_FACE_TRACKING_BENCHMARKS.md). In short, on this laptop the preview keeps 24 fps, the analysis adds
+3–13 ms to the median frame age and about 1.3–1.5 cores, capture is unchanged, and on two CPUs the analysis is the first thing given up.
+The figures on this page are for the colour preview alone and were re-measured from the unmodified PE-5.1 code before PE-5.2 began.
+
 ## Endurance
 
 Same laptop, Windows, simulated 1280×720 camera at 30 fps, balanced quality.

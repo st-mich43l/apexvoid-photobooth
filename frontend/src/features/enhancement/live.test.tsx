@@ -110,7 +110,7 @@ describe("Live preview panel", () => {
       h.settings = live({}, language);
       h.api.liveStatus.mockResolvedValue(status({ fallback, processing: false }));
       render(<LivePreviewPanel />);
-      fireEvent.click(screen.getByRole("button", { expanded: false }));
+      fireEvent.click(screen.getByRole("button", { name: /Compare with the camera|So sánh với máy ảnh/ }));
       expect(await screen.findByText(text)).toBeTruthy();
       cleanup();
     }

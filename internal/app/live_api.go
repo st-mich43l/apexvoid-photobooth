@@ -66,7 +66,7 @@ const metricsEvery = time.Minute
 
 func (s *Service) newLive() *liveState {
 	l := &liveState{
-		engine: live.New(cameraSource{s.mgr}, live.Options{}),
+		engine: live.New(cameraSource{s.mgr}, live.Options{Faces: s.openFaceModel}),
 		holds:  map[string]func(){}, kick: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}),
 	}
 	go func() {

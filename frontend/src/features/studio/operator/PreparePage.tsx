@@ -120,7 +120,7 @@ export function PreparePage({ go, onOpenBooth, opening }: { go: (page: string) =
             <Fact label={t("mediaFolder")}><code className="path">{location.path}</code></Fact>
             <Fact label={t("freeSpace")}>{location.freeBytes >= 0 ? bytes(location.freeBytes, settings.language) : t("unknown")}</Fact>
             <Fact label={t("writable")}>{sto.find((i) => i.key === "storage")?.state === "problem" ? <span className="warn-text">{t("no")}</span> : t("yes")}</Fact>
-            <Fact label={t("interruptedSessions")}>{lib.interrupted.length > 0 ? <span className="warn-text">{tf("interruptedRecovered", { count: lib.interrupted.length })}</span> : t("none")}</Fact>
+            <Fact label={t("interruptedLabel")}>{lib.interrupted.length > 0 ? <span className="warn-text">{tf("interruptedRecovered", { count: lib.interrupted.length })}</span> : t("none")}</Fact>
           </dl>
           <Lines items={sto} />
         </PrepCard>

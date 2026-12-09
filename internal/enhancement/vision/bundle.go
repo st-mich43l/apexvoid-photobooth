@@ -62,28 +62,29 @@ var (
 // the release build. A local development build without PE-2 assets reports
 // unavailable; it never attempts a download.
 func NewBundledSegmenter(threads int) (*Segmenter, error) {
-	assets, ok := embeddedRuntimeAssets()
-	if !ok {
-		return nil, ErrUnavailable
+	files, err := bundledFiles()
+	if err != nil {
+		return nil, err
 	}
-	extractOnce.Do(func() { extracted, extractErr = extractRuntimeAssets(assets) })
-	if extractErr != nil {
-		return nil, extractErr
-	}
-	return NewSegmenter(extracted, threads)
+	return NewSegmenter(files, threads)
 }
 
 // NewBundledDetector opens the version-pinned local BlazeFace CPU model.
 func NewBundledDetector(threads int) (*Detector, error) {
+	files, err := bundledFiles()
+	if err != nil {
+		return nil, err
+	}
+	return NewDetector(files, threads)
+}
+
+func bundledFiles() (RuntimeFiles, error) {
 	assets, ok := embeddedRuntimeAssets()
 	if !ok {
-		return nil, ErrUnavailable
+		return RuntimeFiles{}, ErrUnavailable
 	}
 	extractOnce.Do(func() { extracted, extractErr = extractRuntimeAssets(assets) })
-	if extractErr != nil {
-		return nil, extractErr
-	}
-	return NewDetector(extracted, threads)
+	return extracted, extractErr
 }
 
 func extractRuntimeAssets(assets runtimeAssetBytes) (RuntimeFiles, error) {

@@ -33,3 +33,5 @@ func (*Detector) Run(context.Context, []float32) ([]float32, []float32, error) {
 }
 
 func (*Detector) Close() error { return nil }
+
+func NewAcceleratedSegmenter(RuntimeFiles, int) (*Segmenter, error) { return nil, ErrUnavailable }

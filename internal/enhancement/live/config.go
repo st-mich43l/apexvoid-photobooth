@@ -43,16 +43,26 @@ func levelIndex(quality string) int {
 // Recipe is the look to show.
 type Recipe struct {
 	Enabled bool               // false: show the camera's frames as they are
-	Config  enhancement.Config // colour only; Beauty and grain are not applied live
-	Name    string             // for status, e.g. a style id
+	Config  enhancement.Config // colour only; its Beauty and grain are not applied live
+	// Beauty is the live retouch asked for. It is reserved for PE-5.3: nothing
+	// sets it and no stage applies it yet. It is separate from Config so that a
+	// retouch with the Original colour is not mistaken for nothing to do.
+	Beauty enhancement.BeautyConfig
+	Name   string // for status, e.g. a style id
 }
 
-// bypass reports a recipe that leaves frames untouched.
-func (r Recipe) bypass() bool {
+// colour reports that frames are to be graded.
+func (r Recipe) colour() bool {
 	c := r.Config
 	c.Beauty = enhancement.BeautyConfig{}
-	return !r.Enabled || c.IsIdentity()
+	return r.Enabled && !c.IsIdentity()
 }
+
+// retouch reports that skin is to be retouched.
+func (r Recipe) retouch() bool { return r.Enabled && !r.Beauty.IsIdentity() }
+
+// bypass reports a recipe that leaves frames untouched.
+func (r Recipe) bypass() bool { return !r.colour() && !r.retouch() }
 
 func (r Recipe) key() string {
 	if r.bypass() {
@@ -60,6 +70,9 @@ func (r Recipe) key() string {
 	}
 	c := r.Config
 	c.Beauty = enhancement.BeautyConfig{}
+	if r.retouch() {
+		c.Beauty = r.Beauty
+	}
 	return c.Hash()
 }
 
@@ -70,10 +83,14 @@ type Options struct {
 	Workers int
 	// YieldFPS is the processing rate while something more important runs.
 	YieldFPS float64
+	// Faces opens the models for facial analysis, the first time someone asks
+	// for it. nil: there is no facial analysis.
+	Faces func() (FaceModel, error)
 
-	// tests replace the pixel work and the clock
-	render renderFunc
-	now    func() time.Time
+	// tests replace the pixel work and the clock, and keep analysis on a slow machine
+	render    renderFunc
+	now       func() time.Time
+	keepFaces bool
 }
 
 func (o *Options) defaults() {
