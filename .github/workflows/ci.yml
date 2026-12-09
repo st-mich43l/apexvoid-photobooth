@@ -150,6 +150,7 @@ jobs:
         shell: bash
         env:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+          PE52_EVIDENCE_DIR: ${{ runner.temp }}\pe2-portrait-evidence\pe52-live-faces
         run: |
           set -o pipefail
           go test -count=1 -v -tags embedvision ./internal/enhancement/live -run '^TestBundledModels' | tee pe52-faces.log
@@ -170,6 +171,8 @@ jobs:
           - Portrait with beard: Jlesly, “Bearded Man.jpg”, CC BY-SA 4.0. Source: https://commons.wikimedia.org/wiki/File:Bearded_Man.jpg . License: https://creativecommons.org/licenses/by-sa/4.0/ . Derivatives of this fixture are shared under CC BY-SA 4.0.
 
           The images in pe4-guest-compositions are booth print compositions of the same four fixtures, processed with the guest looks of the PE-4 tests; compositions using a CC BY-SA 4.0 fixture are shared under CC BY-SA 4.0.
+
+          The images in pe52-live-faces are frames of an animation of the Mark Sherman portrait (the first fixture above) moving across a picture, with the PE-5.2 live facial analysis drawn on them: face box, landmarks, track number and skin region (green) with the protected eyes, brows and lips left clear. They are an operator diagnostic from a hosted runner, not evidence about people or hardware.
 
           The four-panel comparison is arranged as Original (top-left), Natural (top-right), Soft (bottom-left), and Studio (bottom-right); face-detail crops use the same order. Each profile is processed independently against the same source, face regions, and inferred mask. The mask overlay uses magenta to show inferred skin coverage. A separate detector overlay marks each face box and sparse landmark, with matching confidence and normalized geometry in a text manifest. These public fixtures are narrow technical examples and do not establish demographic coverage or professional photo quality.
           '@ | Set-Content (Join-Path $evidence 'ATTRIBUTION.md') -Encoding utf8

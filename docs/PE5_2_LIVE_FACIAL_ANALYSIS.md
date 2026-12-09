@@ -6,6 +6,13 @@ wrong pixels. Measurements: [LIVE_FACE_TRACKING_BENCHMARKS.md](LIVE_FACE_TRACKIN
 [HARDWARE_TESTS.md section N](HARDWARE_TESTS.md#n-pe-52-experimental-facial-analysis-real-camera-and-desktop-window)
 (none run).
 
+![Operator diagnostics on the harness's synthetic illustration](img/pe52/faces-synthetic-scene.png)
+
+*Studio → Live preview → Experimental facial analysis, from a headless browser driving the real service with a simulated camera that shows the
+harness's drawn illustration (not a photograph, not the desktop window). The detector finds the three drawn faces and follows them; the skin
+model finds no skin in a drawing, so no face has a mask and the table says "No skin found". Pictures with real people are not committed: the
+live-portrait evidence below is attached to CI runs for a few days.*
+
 ## What it does
 
 For the camera frames that an operator is watching, it keeps a list of the faces in the picture:

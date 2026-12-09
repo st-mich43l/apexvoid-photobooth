@@ -385,6 +385,26 @@ func measure(t *testing.T, o oracle, model *vision.LiveModel, s sequenceData, ou
 			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%04d.jpg", p.frame+1)), picture, 0o644); err != nil {
 				t.Fatal(err)
 			}
+			if s.truth != nil && p.faces != nil { // the same frame with every mask left where it was first shown
+				still := *p.faces
+				still.List = slices.Clone(p.faces.List)
+				for i := range still.List {
+					if sk := still.List[i].Skin; sk != nil {
+						if place, ok := held[[2]uint64{uint64(still.List[i].Track), sk.Source}]; ok {
+							kept := *sk
+							kept.Place = place
+							still.List[i].Skin = &kept
+						}
+					}
+				}
+				picture, err := Annotate(jpgs[p.frame], &still, Layers{Boxes: true, Tracks: true, Skin: true}, 640)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("held-%04d.jpg", p.frame+1)), picture, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
 		if s.truth == nil && k%3 != 0 { // the reference is slow: every third output of a real clip
 			continue

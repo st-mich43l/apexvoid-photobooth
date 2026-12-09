@@ -115,7 +115,10 @@ Reading the animations:
   fast movement they leave 19–36 % of the mask's weight on the background and 15–61 masks per sequence (of 63–120) are misplaced. Lag is
   3–9 pixels at peak speeds of 13 pixels a frame (sway) and 35 (fast) in a 960-pixel picture.
 - **Fast movement is mostly refused, not followed**: in *fast* only 63 of 103 tracked frames carried a mask, because the face moved
-  more than the carried mask may be moved. This is intended: no mask beats a misplaced one.
+  more than the carried mask may be moved. This is intended: no mask beats a misplaced one. It is also the least repeatable row: the
+  face peaks at 35 pixels a frame, at the edge of what the tracker can follow, and frames are played in real time, so five repeat
+  runs of the held-out *fast* sequence tracked 76–106 of 120 face-frames and masked 36–63 (track changes 1–7), the tuning one 120 of 120
+  and 65–71. No mask was misplaced in any run.
 - A hand or another face crossing in front removes the mask while it covers the face; the mask is back 270–470 ms after the face is
   clear. While the hand passes, a box sometimes spans face and hand (the *hand* row, 9 false-track frames) but carries no mask.
 - **Large head tilts lower IoU (0.63)**: the carried mask is moved and scaled but not rotated until the next skin pass, so tilt is

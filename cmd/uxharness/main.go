@@ -29,6 +29,7 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/app"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera/mock"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/livescene"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/sample"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/printing"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/sessions"
@@ -70,7 +71,8 @@ func (f *fakePrinter) Status(_ context.Context, _ string, nativeID string) (prin
 // about real webcams, and the screenshots say so.
 type fakeWebcam struct {
 	*mock.Driver
-	scene bool // the preview is the app's sample illustration at 1280×720, 30 fps
+	scene bool     // the preview is the app's sample illustration at 1280×720, 30 fps
+	loop  [][]byte // or this loop of frames (licensed portraits swaying; -people)
 }
 
 func (fakeWebcam) Name() string { return "uvc" }
@@ -84,7 +86,7 @@ func (d fakeWebcam) Open(i camera.DeviceInfo) (camera.Camera, error) {
 		return nil, err
 	}
 	if d.scene {
-		return newSceneCam(webcamCam{c, i}), nil
+		return newSceneCam(webcamCam{c, i}, d.loop), nil
 	}
 	return webcamCam{c, i}, nil
 }
@@ -94,15 +96,16 @@ type sceneCam struct {
 	webcamCam
 	frames *camera.FrameBuffer
 	jpg    []byte
+	loop   [][]byte
 
 	mu   sync.Mutex
 	stop chan struct{}
 }
 
-func newSceneCam(c webcamCam) *sceneCam {
+func newSceneCam(c webcamCam, loop [][]byte) *sceneCam {
 	var b bytes.Buffer
 	_ = jpeg.Encode(&b, sample.Scene(1280, 720), &jpeg.Options{Quality: 88})
-	return &sceneCam{webcamCam: c, frames: camera.NewFrameBuffer(), jpg: b.Bytes()}
+	return &sceneCam{webcamCam: c, frames: camera.NewFrameBuffer(), jpg: b.Bytes(), loop: loop}
 }
 
 func (c *sceneCam) StartLiveView(ctx context.Context) error {
@@ -117,12 +120,16 @@ func (c *sceneCam) StartLiveView(ctx context.Context) error {
 		go func() {
 			t := time.NewTicker(time.Second / 30)
 			defer t.Stop()
-			for {
+			for n := 0; ; n++ {
 				select {
 				case <-stop:
 					return
 				case <-t.C:
-					c.frames.Publish(c.jpg)
+					if len(c.loop) > 0 {
+						c.frames.Publish(c.loop[n%len(c.loop)])
+					} else {
+						c.frames.Publish(c.jpg)
+					}
 				}
 			}
 		}()
@@ -182,6 +189,8 @@ func main() {
 	seedGallery := flag.Bool("seed-gallery", false, "create the Gallery session-detail scenarios (compositions, videos, print jobs)")
 	guest := flag.String("guest", "", "guest choice mode (guest_selection | guest_flexible) with a few sample looks")
 	scene := flag.Bool("scene", false, "with -webcam: the preview is the sample illustration")
+	people := flag.String("people", "", "with -webcam: the preview is licensed portraits swaying (the folder holding the PE-2 fixtures); needs the vision models; keep screenshots local")
+	peopleN := flag.Int("people-n", 1, "how many people with -people (1 to 3)")
 	liveStyle := flag.String("live", "", "show this colour style on the live preview (e.g. golden-film)")
 	flag.Parse()
 
@@ -263,7 +272,14 @@ func main() {
 		DisableDriver: map[string]bool{"canon-edsdk": true, "uvc": true}, PrintDriver: &fakePrinter{}, PickFolder: func() (string, error) { return filepath.Join(dir, "sample-exports"), nil }}
 	var wd *fakeWebcam
 	if *webcam {
-		wd = &fakeWebcam{Driver: mock.NewDriver(), scene: *scene}
+		wd = &fakeWebcam{Driver: mock.NewDriver(), scene: *scene || *people != ""}
+		if *people != "" {
+			frames, err := livescene.PeopleFrames(*people, 1280, 720, max(1, min(3, *peopleN)))
+			if err != nil {
+				log.Fatal(err)
+			}
+			wd.loop = frames
+		}
 		opts.ExtraDrivers = []camera.Driver{wd}
 	}
 	svc, err := app.New(opts)

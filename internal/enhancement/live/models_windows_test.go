@@ -5,6 +5,7 @@ package live
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/draw"
 	"image/jpeg"
@@ -171,7 +172,25 @@ func TestBundledModelsFollowAMovingPortrait(t *testing.T) {
 		frames = append(frames, img)
 		truth = append(truth, centred(to, face.W*scale, face.H*scale))
 	}
-	out, st := play(t, model, encodeAll(t, frames), fps)
+	jpgs := encodeAll(t, frames)
+	out, st := play(t, model, jpgs, fps)
+	if dir := os.Getenv("PE52_EVIDENCE_DIR"); dir != "" { // frames for review, with everything drawn on
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for k, p := range out {
+			if k%12 != 0 {
+				continue
+			}
+			picture, err := Annotate(jpgs[p.frame], p.faces, Layers{Boxes: true, Landmarks: true, Tracks: true, Skin: true, Protected: true}, 640)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("moving-portrait-%04d.jpg", p.frame+1)), picture, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	var errs []float64
 	tracked, masked := 0, 0
 	for _, p := range out {
