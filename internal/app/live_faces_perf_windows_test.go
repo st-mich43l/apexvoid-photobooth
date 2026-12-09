@@ -279,7 +279,7 @@ func TestLiveFacesEnduranceStream(t *testing.T) {
 	time.Sleep(5 * time.Second)
 
 	begin := time.Now()
-	start := sampleResources()
+	start, startHandles := sampleResources(), processHandles()
 	last, lastAt, lastCount, lastFaces := start, begin, u.count(), fv.count()
 	every := min(time.Minute, total/3)
 	nextSample, nextReplug, nextStudio, nextViewers := begin.Add(every), begin.Add(5*time.Minute), begin.Add(3*time.Minute), begin.Add(2*time.Minute)
@@ -328,10 +328,10 @@ func TestLiveFacesEnduranceStream(t *testing.T) {
 		if now.After(nextSample) {
 			r, n, nf, st := sampleResources(), u.count(), fv.count(), s.live.engine.Status()
 			el := now.Sub(lastAt).Seconds()
-			t.Logf("%5.1f min | out %.2f fps, diagnostic %.1f fps | process p95 %.0f ms age p95 %.0f ms level %s errors %d fallbacks %d | faces: tracked %d masked %d, searches %.1f/s skin %.1f/s, following p95 %.1f ms, search p95 %.0f skin p95 %.0f ms, lost %d stale %d errors %d | goroutines %d heap %.1f MB working set %.0f MB (peak %.0f) CPU %.0f%% of one core",
+			t.Logf("%5.1f min | out %.2f fps, diagnostic %.1f fps | process p95 %.0f ms age p95 %.0f ms level %s errors %d fallbacks %d | faces: tracked %d masked %d, searches %.1f/s skin %.1f/s, following p95 %.1f ms, search p95 %.0f skin p95 %.0f ms, lost %d stale %d errors %d | goroutines %d handles %d heap %.1f MB working set %.0f MB (peak %.0f) CPU %.0f%% of one core",
 				now.Sub(begin).Minutes(), float64(n-lastCount)/el, float64(nf-lastFaces)/el, st.ProcessP95, st.AgeP95, st.Level.Name, st.Errors, st.Fallbacks,
 				f.Tracked, f.Masked, f.DetectHz, f.SegmentHz, f.FollowP95, f.DetectP95, f.SegmentP95, f.Lost, f.Stale, f.Errors,
-				r.goroutines, r.heapMB, r.wsMB, r.peakMB, 100*(r.cpu-last.cpu).Seconds()/el)
+				r.goroutines, processHandles(), r.heapMB, r.wsMB, r.peakMB, 100*(r.cpu-last.cpu).Seconds()/el)
 			last, lastAt, lastCount, lastFaces, nextSample = r, now, n, nf, now.Add(every)
 		}
 	}
@@ -349,7 +349,7 @@ func TestLiveFacesEnduranceStream(t *testing.T) {
 	time.Sleep(3 * time.Second)
 	end := sampleResources()
 	f := faceStatus(t, s)
-	t.Logf("end, no viewer: analysis %s, tracks %d, goroutines %d (start %d), heap %.1f MB, working set %.0f MB", f.State, len(f.Tracks), end.goroutines, start.goroutines, end.heapMB, end.wsMB)
+	t.Logf("end, no viewer: analysis %s, tracks %d, goroutines %d (start %d), handles %d (start %d), heap %.1f MB, working set %.0f MB", f.State, len(f.Tracks), end.goroutines, start.goroutines, processHandles(), startHandles, end.heapMB, end.wsMB)
 	if f.State != live.FacesOff || len(f.Tracks) != 0 {
 		t.Errorf("analysis left state behind: %s, %d tracks", f.State, len(f.Tracks))
 	}
@@ -373,7 +373,8 @@ func TestLiveFacesEnduranceSessions(t *testing.T) {
 	time.Sleep(2 * time.Second)
 	start := sampleResources()
 	t.Logf("%s/%s, %d logical CPUs, %d sessions, three people, analysis on whenever the operator is out of Booth", runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), sessionsN)
-	t.Logf("start: goroutines %d, heap %.1f MB, working set %.0f MB", start.goroutines, start.heapMB, start.wsMB)
+	startHandles := processHandles()
+	t.Logf("start: goroutines %d, handles %d, heap %.1f MB, working set %.0f MB", start.goroutines, startHandles, start.heapMB, start.wsMB)
 
 	begin, replugs, boothAnalysed, reopened, studio := time.Now(), 0, 0, 0, 0
 	for i := 1; i <= sessionsN; i++ {
@@ -417,7 +418,7 @@ func TestLiveFacesEnduranceSessions(t *testing.T) {
 			n := fv.count()
 			until(t, "diagnostic frames after replug", func() bool { return fv.count() > n })
 		}
-		if i%25 == 0 {
+		if i%25 == 0 && os.Getenv("LIVE_ENDURANCE_NOSTUDIO") == "" {
 			studio++
 			for _, id := range studioPhotos(t, s)[:1] {
 				if a, err := s.AnalyzeStudioSource(id); err != nil || len(a.Faces) == 0 {
@@ -428,8 +429,8 @@ func TestLiveFacesEnduranceSessions(t *testing.T) {
 		if i%20 == 0 || i == sessionsN {
 			r, st := sampleResources(), s.live.engine.Status()
 			f := faceStatus(t, s)
-			t.Logf("after %3d: goroutines %d, heap %.1f MB, working set %.0f MB (peak %.0f), subscribers %d, errors %d | faces: %s tracked %d masked %d",
-				i, r.goroutines, r.heapMB, r.wsMB, r.peakMB, st.Subscribers, st.Errors, f.State, f.Tracked, f.Masked)
+			t.Logf("after %3d: goroutines %d, handles %d, heap %.1f MB, working set %.0f MB (peak %.0f), subscribers %d, errors %d | faces: %s tracked %d masked %d",
+				i, r.goroutines, processHandles(), r.heapMB, r.wsMB, r.peakMB, st.Subscribers, st.Errors, f.State, f.Tracked, f.Masked)
 		}
 	}
 	elapsed := time.Since(begin)
@@ -441,8 +442,8 @@ func TestLiveFacesEnduranceSessions(t *testing.T) {
 	f := faceStatus(t, s)
 	t.Logf("%d sessions in %v: %d replugs, %d diagnostic streams reopened, %d Studio analyses; facial status answered to a guest in Booth %d times (must be 0)",
 		sessionsN, elapsed.Round(time.Second), replugs, reopened, studio, boothAnalysed)
-	t.Logf("end, no viewer: analysis %s, tracks %d, goroutines %d (start %d), heap %.1f MB (start %.1f), working set %.0f MB, CPU %.0f%% of one core on average",
-		f.State, len(f.Tracks), end.goroutines, start.goroutines, end.heapMB, start.heapMB, end.wsMB, 100*(end.cpu-start.cpu).Seconds()/elapsed.Seconds())
+	t.Logf("end, no viewer: analysis %s, tracks %d, goroutines %d (start %d), handles %d (start %d), heap %.1f MB (start %.1f), working set %.0f MB, CPU %.0f%% of one core on average",
+		f.State, len(f.Tracks), end.goroutines, start.goroutines, processHandles(), startHandles, end.heapMB, start.heapMB, end.wsMB, 100*(end.cpu-start.cpu).Seconds()/elapsed.Seconds())
 	if boothAnalysed != 0 || f.State != live.FacesOff || len(f.Tracks) != 0 {
 		t.Errorf("analysis state: answered in Booth %d times, %s, %d tracks", boothAnalysed, f.State, len(f.Tracks))
 	}

@@ -24,6 +24,7 @@ A local-first Windows photobooth for events: connect a camera, guide guests thro
 - **Photo enhancement (optional, off by default):** a native colour-grading engine grades the selected photos before they are placed in the frame. It offers eight original ApexVoid styles plus Original, an intensity control, and safe import of 3D `.cube` LUTs; switch it on and choose the style in **Studio → Prepare Booth**, and Booth shows the style in use. Original photos are never changed, and each session keeps the style it was shot with.
 - **Guest choice of look (optional, off by default):** the operator picks which looks Booth guests may choose; guests see the look on their photos, approve the finished picture and get exactly that. See [Guest choice](docs/GUEST_ENHANCEMENT.md).
 - **Live colour preview (optional, off by default):** the camera preview shows the colour style the photos will get, including a Booth guest's pick. Tested with simulated cameras only. See [Live preview](docs/PE5_LIVE_ENHANCEMENT.md).
+- **Live facial analysis (experimental, operator-only, off by default):** Studio can show faces being found and followed in the camera preview, with temporary skin regions, to prepare a later live skin enhancement. It never changes the picture, is refused to guests, and stores and recognises no one. Tested with simulated cameras and licensed clips only. See [Live facial analysis](docs/PE5_2_LIVE_FACIAL_ANALYSIS.md).
 - **Enhancement Studio:** an operator workspace (**Studio → Enhance**) to compare colour styles and the experimental skin enhancement on a real photo, inspect faces up close, and apply the result to future sessions.
 - **Operator tools:** setup and readiness checks, a complete English/Vietnamese interface, an independent guest-language preference, offline support diagnostics, and library backup and recovery guidance.
 
@@ -81,6 +82,8 @@ The production-style CI build embeds both dependencies and Windows resources. Ru
 | [Enhancement Studio](docs/PE3_1_ENHANCEMENT_STUDIO.md) | The operator workspace: comparison, draft and apply, inspector, reproducibility |
 | [Live colour preview (PE-5)](docs/PE5_LIVE_ENHANCEMENT.md) | The styled camera preview: setup, architecture, adapting, fallback, access, limits and the live-beauty design |
 | [Live preview benchmarks](docs/LIVE_ENHANCEMENT_BENCHMARKS.md) | Simulated-camera measurements and endurance, and what is not measured |
+| [Live facial analysis (PE-5.2)](docs/PE5_2_LIVE_FACIAL_ANALYSIS.md) | Experimental operator-only face tracking and temporary skin masks: design, privacy, failure behaviour and the contract for live beauty |
+| [Face tracking benchmarks](docs/LIVE_FACE_TRACKING_BENCHMARKS.md) | Moving-subject evaluation, cost on the whole application, endurance, and what is not measured |
 | [Enhancement presets](docs/ENHANCEMENT_PRESETS.md) | The built-in styles, quality guards and versioning |
 | [Enhancement benchmarks](docs/ENHANCEMENT_BENCHMARKS.md) | Measured latency and memory, and what is not yet measured |
 | [Hardware tests](docs/HARDWARE_TESTS.md) | Device, touchscreen, filesystem and endurance test procedures |
