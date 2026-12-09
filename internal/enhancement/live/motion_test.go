@@ -66,7 +66,6 @@ func followByPixel(from, to *pyramid, p Point) (Point, bool) {
 	return q, ok
 }
 
-
 // The patch-wise follow must give the flow of the per-pixel one, everywhere in
 // the picture, including its edges and for large and small movements.
 func TestFollowMatchesPerPixelSampling(t *testing.T) {
