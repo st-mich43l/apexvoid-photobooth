@@ -1,55 +1,119 @@
-# Booth capture geometry and photo choice (BOOTH-01)
+# Capture geometry: what the guest sees is what gets printed
 
-Hotfix for two defects reported after physical testing with a Canon EOS R100.
+CG-1 (frame-aware capture geometry), replacing the BOOTH-01 guide. Everything here was developed and tested with
+**simulated cameras**. Physical alignment with a Canon body or a webcam is **UNVERIFIED**; the procedure is in
+[HARDWARE_TESTS.md](HARDWARE_TESTS.md) section O.
 
-## 1. Root cause: the framing guide
+## 1. Findings of the audit
 
-`GuestShoot` looked the guide up with
+| # | Before CG-1 |
+|---|---|
+| R1 | The compositor's crop itself (`templates.CoverCrop`) was already right and is unchanged |
+| R2 | The guide was computed a second time in TypeScript, from the frame **library**, not from the session's frozen frame: editing a frame or changing the output DPI mid-session changed the guide but not the print |
+| R3 | The guide assumed the live picture and the photograph have the same shape and view; nothing ever checked |
+| R4 | The booth froze the live picture's shape after the preview and positioned the stream with `object-fit: fill`: a stream that came back in another shape was stretched. The picture was zoomed to the guide instead of showing what would be cut |
+| R5 | Windows with nothing in common showed no guide and no explanation; there was no limit for "almost nothing in common" |
+| R6 | The photos to choose from showed no indication of what each window keeps |
+| R7 | In sessions without a guest choice of look, a changed frame was saved without the guest seeing the new composition |
+| R8 | A portrait-mounted camera gives upright photographs (EXIF) but a sideways live picture, with no way to turn it |
+| R9 | The Canon live picture was assumed to match the JPEG and never reported as unverified |
+| R10 | The simulated camera had no grid or boundary markers, so alignment could not be seen or tested |
+| R11 | Print placement **Fill** crops the approved picture without saying so |
 
-```ts
-frame.photoSlots?.find((slot) => slot.photo === s.slot)
+## 2. One calculation
+
+```
+session frame snapshot ──► Template.SlotCrops (the crop Compose itself uses)
+                              │
+                              ▼
+             Template.CaptureArea(photo size)      internal/templates/shooting.go
+             per window: crop in pixels and fractions; the shared safe area
+                              │
+                              ▼
+             LiveView.OnPreview(area)              field of view, then mirror
+                              │
+                              ▼
+             Service.ShootingArea(frame, variant)  internal/app/shooting_api.go
+                              │
+                              ▼
+             the UI draws the fractions it is given (no crop rules in TypeScript)
 ```
 
-`s.slot` is the **capture index** (0..7 when eight candidates are taken); `slot.photo` is a **destination photo index of the
-frame**. They are different things. A six-photo frame therefore had a guide for captures 1–6 and none for 7 and 8; a
-three-photo frame lost it from capture 4. The guide was also a different shape for different captures whenever the frame's
-windows differed, and it ignored the window's border inset, so even when it was found it was not what the compositor cuts.
+* The geometry comes from the **frame snapshot** of the session on screen (before a session: the chosen frame as it would
+  be frozen now). Paper size labels, photo counts and capture indices are not inputs, so the guide is the same for every
+  candidate.
+* **Shared safe area.** Candidates may end up in any window, so frames with windows of different shapes show the area
+  every window keeps. If that is empty, or less than half of the tightest window (`templates.MinSafeShare`), no guide is
+  drawn: the guest is told to stay in the middle and the operator is warned (Frames, the builder and Shooting Area).
+* **Photos to choose from** darken what the frame will cut: the shared area while a photo is not chosen, and the exact
+  window once it is.
+* **Orientation.** `media.Decode` applies EXIF orientation before any crop (all eight values tested). The live picture can
+  be turned by 90°, 180° or 270° per camera, and is mirrored after turning. Turning, mirroring and calibration change
+  only what is on screen; originals are never turned or cropped.
+* **Never stretched.** The live picture is shown whole in a box of its own shape. Outside the area is darkened; the
+  darkening and the outline are screen overlays and are not part of any photograph.
+* **No wrong guide.** If the live picture and the photographs have shapes more than 2 % apart (and the camera has not been
+  calibrated), no guide is drawn and the operator is told why. An answer for a differently shaped stream than the one on
+  screen is ignored until a new one arrives.
+* **After a frame change** during review, the crops are recomputed from the preserved originals and the guest sees the new
+  composition before approving it, with or without a choice of look.
+* **Enhancement and DPI** do not add a crop: enhanced photos are shrunk by whole factors before composing, and the same
+  fractions are kept at 300 and 600 DPI (tested to within 1.2 % of the window on rendered pixels).
+* **Print.** Placement **Fit** (the default) prints the whole composition. **Fill** can cut its edges; the Shooting Area
+  page warns about it.
 
-The photo-choice screen had the same confusion: a "frame slot" had to be selected first, then a photo assigned to it, with
-automatic initial picks, swapping, and per-photo retake buttons.
+## 3. Built-in layouts (Plain design, 300 DPI)
 
-## 2. The fix
+"Kept" is the part of a 3:2 photograph (6000×4000), width × height. Decorated designs draw a border of 0.01–0.09 in
+inside the window, which changes these figures slightly.
 
-### Capture guide (`frontend/src/features/booth/captureGeometry.ts`)
-* The guide is derived from the **frame's photo windows only** (shape, border inset, focus point) and the camera
-  (live-picture shape, field of view, mirroring). It never receives a capture index, so it is identical in PREVIEW,
-  COUNTDOWN and CAPTURING and for every candidate.
-* Window = slot rounded to pixels, less the frame's photo border: the same arithmetic as `Template.photoWindow` in Go.
-  The crop is "cover, cut around the focus point" (a zero focus is the centre): `coverCrop` repeats
-  `templates.CoverCrop` exactly, `windowCrop` is the same crop as fractions for the screen.
-* Candidates are interchangeable, so several windows of different shapes give the **area every window shows**
-  (conservative common safe area, `mode: "common"`); identical windows give that window's crop (`mode: "single"`). Repeated
-  photo references and mixed shapes need no special case. Windows that share nothing, or unknown geometry, show the whole
-  live picture (the same for every capture) instead of a wrong part.
-* The frame is recalculated when the guest changes it before shooting; the live picture's shape is read from the stream and
-  frozen once shooting starts.
-* The preview is flipped on screen when mirroring is on; the saved photo is not. The guide is flipped with it, so the
-  area on the guide is the area in the saved photo (matters for off-centre focus).
-* The original JPEG is never cropped or overwritten; the destination crop is applied by the compositor.
+| Layout | Paper | Windows / photos | Window (in) | Window (px) | Ratio | Kept |
+|---|---|---|---|---|---|---|
+| `strip4` | 2×6 | 4 / 4 | 1.700 × 1.200 | 510 × 360 | 1.4167 | 94.4 % × 100 % |
+| `strip3` | 2×6 | 3 / 3 | 1.700 × 1.550 | 510 × 465 | 1.0968 | 73.1 % × 100 % |
+| `strip2` | 2×6 | 2 / 2 | 1.700 × 2.400 | 510 × 720 | 0.7083 | 47.2 % × 100 % |
+| `twoup4` | 4×6 | 8 / 4 | 1.700 × 1.200 | 510 × 360 | 1.4167 | 94.4 % × 100 % |
+| `sheet6` | 4×6 | 6 / 6 | 1.800 × 1.733 | 540 × 520 | 1.0385 | 69.2 % × 100 % |
+| `sheet4` | 4×6 | 4 / 4 | 1.800 × 2.500 | 540 × 750 | 0.7200 | 48.0 % × 100 % |
+| `sheet2` | 4×6 | 2 / 2 | 3.700 × 2.550 | 1110 × 765 | 1.4510 | 96.7 % × 100 % |
+| `p57` | 5×7 | 4 / 4 | 2.240 × 2.890 | 672 × 867 | 0.7751 | 51.7 % × 100 % |
+| `single` | 4×6 | 1 / 1 | 3.700 × 5.200 | 1110 × 1560 | 0.7115 | 47.4 % × 100 % |
 
-### Pinned against the Go compositor
-`Template.SlotCrops` / `CoverCrop` in `internal/templates/render.go` are used by `compose` itself. `TestSlotCropGolden`
-writes the crop of every photo window of representative frames (each layout, every design on the 4-photo strip, border,
-off-centre focus, repeated photos) for five camera sizes (6000×4000, 4000×3000, 1920×1080, 1280×720, portrait) to
-`internal/templates/testdata/slotcrops.json`; `TestSlotCropMatchesComposedPixels` proves the crop is what `Compose` really
-draws. `captureGeometry.test.ts` reads the same file and requires the TypeScript result to be identical (integer crop) or
-within a pixel (on-screen fractions). If the compositor changes, the Go test fails until the file is regenerated
-(`UPDATE_GOLDEN=1 go test ./internal/templates -run SlotCropGolden`), and the TypeScript test then fails until the guide
-code agrees. EXIF orientation is applied by `media.Decode` before the crop, so the crop is in displayed orientation.
+## 4. How far each camera is verified
+
+| Camera | Mapping shown | What is known |
+|---|---|---|
+| Simulated | `simulated` | Proves the software only |
+| Webcam (UVC) | `same_stream` | A photograph is a frame of the live stream, so the view is the same by construction. Not tried on a physical webcam for CG-1 |
+| Canon (EDSDK) | `unverified` | The live picture is assumed to show the same view as the JPEG. **Not guaranteed by Canon and not measured** |
+| Canon, after calibration | `operator_calibrated` | The operator's own measurement on that computer |
+
+What was checked for Canon: the driver sets only `Evf_OutputDevice` and `Evf_Mode`. The SDK header also declares
+`Evf_Zoom`, `Evf_ZoomRect`, `Evf_ImagePosition`, `Evf_CoordinateSystem`, `Evf_ImageClipRect`, `Evf_VisibleRect` and
+`Aspect`, which could describe the mapping at run time. **None of them is read**: doing so touches the capture path and
+could not be tested without a camera. Consequences:
+
+* Zooming the live view on the camera body is not detected; the guide is then wrong. Do not zoom while the booth runs.
+* A camera aspect setting (16:9, 4:3, 1:1) changes the JPEG's shape. A live picture of another shape hides the guide; a
+  live picture of the same shape with black bars is **not** detected and needs calibration.
+* The size of the photograph is learned from captured files and kept in memory. Until the first photo after start-up it is
+  assumed to have the live picture's shape (the Shooting Area page says "assumed").
+
+### Calibrating (Studio → Shooting Area)
+
+1. Download the calibration target and show it on a screen or print it. Photograph it so it fills the picture.
+2. Switch **Mirror** off. Turn the live picture upright if needed.
+3. Compare the live picture with the photograph. Enter which part of the photograph the live picture shows: left edge, top
+   edge, width and height in percent. Negative values or more than 100 describe black bars in the live picture.
+4. Save, switch Mirror back on, and check the guide against a new photograph.
+
+The values are stored per camera in the settings (`cameraViews`).
+
+## 5. Selection (unchanged from BOOTH-01 apart from the darkened crop)
 
 ### Choosing photos (`photoSelection.ts`, `guest/PhotoSelectGrid.tsx`)
 * Every candidate is one large touch target: tap to select, tap to unselect, numbered badge, clear border. Eight shots are a
-  4×2 grid on landscape and 2×4 on portrait (`selectGridShape` handles other counts). The review thumbnails are not cropped.
+  4×2 grid on landscape and 2×4 on portrait (`selectGridShape` handles other counts). The whole photograph stays visible; what the frame will cut off is darkened.
 * Starts empty for each session; never more than the frame needs, never a duplicate; Continue only when exactly the
   required count is selected; selection order is frame order; unselecting renumbers; an accidental double tap on one
   photo (< 320 ms) is ignored; Continue submits once.
@@ -76,29 +140,13 @@ Changing the frame during review now also changes the number of photos to choose
 interface asked for the new count while the engine still demanded the old one. Any frame that needs no more photos than
 were captured is accepted without the old "use the first N" step.
 
-## 3. Canon live view versus the final photograph (hardware-dependent)
-The driver is unchanged. What is known and what is not:
-* The guide assumes the live picture and the full-resolution JPEG show **the same field of view**. Canon does not guarantee
-  that: the EVF stream (typically ~1024×680 or 960×640, 3:2) can be cropped or have a different position than the sensor
-  JPEG (6000×4000 on the EOS R100), and some bodies change it with the shooting mode.
-* The mapping lives in one place: `previewFovFor(driver, model)` returns the part of the still frame the live view shows
-  (default: all of it) and `resolveCaptureGuide` maps the crop through it. A measured body adds an entry to `KNOWN_FOV`
-  in `captureGeometry.ts`; no CSS is adjusted per camera. `fovMismatch(liveAspect, stillAspect)` flags a visible shape
-  difference.
-* **Calibration (needs the camera):** film a printed grid or ruler, note what lies on the guide's edges, take a photo, and
-  compare with the window in the finished strip (HARDWARE_TESTS.md H3, H10). If they differ, measure the EVF's area in still
-  coordinates and add it. The EDSDK properties `kEdsPropID_Evf_ImagePosition` and `kEdsPropID_Evf_CoordinateSystem` can
-  report this at runtime; wiring them through the driver was deliberately **not** done in this hotfix (it would touch the
-  working EDSDK capture path).
-* Orientation: if a body delivers its JPEG rotated by EXIF, the crop is already in displayed orientation; the live stream
-  has no EXIF, so a rotated live picture would be visible immediately.
+## 6. Tests
 
-## 4. Verification status
-| What | Status |
+| What | Where |
 |---|---|
-| Crop arithmetic identical to the Go compositor (golden file, 5 camera sizes, borders, focus, repeats) | CI-tested |
-| Guide identical for all eight captures of 1-, 3-, 4- and 6-photo frames; frame change; mirroring; mixed windows | CI-tested (jsdom) |
-| Selection rules, submission order and exactly-once, language switch, session reset, frame change | CI-tested |
-| Backend validation, ordering, double submit, composition failure, crash recovery, frame change in review | CI-tested (Go, race detector on capture/sessions/templates) |
-| Layout at 1920×1080, 1366×768, 1080×1920, EN and VI, 2×6 and 4×6 | browser-harness screenshots (`docs/img/booth01/`) with the **simulated** camera |
-| **Canon EOS R100 live view versus JPEG field of view; real WebView2; touch; Windows scaling** | **UNVERIFIED — not tested by the project** |
+| Rendered pixels show exactly the computed area: 9 layouts × 4 photo shapes × 300 and 600 DPI; decorated frames; mixed and repeated windows | `internal/templates/shooting_test.go` |
+| All eight EXIF orientations, landscape and portrait | `internal/templates/shooting_test.go` |
+| Crop pinned for representative frames (`slotcrops.json`; regenerate with `UPDATE_GOLDEN=1 go test ./internal/templates -run SlotCropGolden`) | `internal/templates/crop_golden_test.go` |
+| Session snapshot frozen through frame edits, reconnection and the next guest; shape mismatch; turned camera; no common area; print Fill; enhancement; preview before approval | `internal/app/shooting_test.go` |
+| One guide for all captures, no stretching, turned and mirrored stream, stale answers, tiles, journey, inspector in English and Vietnamese | `frontend/src/features/booth/`, `frontend/src/features/shooting/` |
+| Screens with the grid camera (browser harness, **not** the Wails window) | `docs/img/cg1/`, `frontend/harness/shooting-shots.mjs` |

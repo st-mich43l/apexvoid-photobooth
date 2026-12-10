@@ -9,7 +9,9 @@ import { compositionUrl } from "./looks";
  * Everything is keyed by session id (and revision), so an answer that arrives late can never be
  * shown to the next guest. The backend refuses such requests as well.
  */
-export function useGuestReview(enabled: boolean, shoot: ShootSnapshot, boot: BootInfo | undefined) {
+export function useGuestReview(enabled: boolean, shoot: ShootSnapshot, boot: BootInfo | undefined,
+  /** The frame was changed after the photos were taken: show the new composition even without a choice of look. */
+  reframed = false) {
   const sessionId = enabled && ["COUNTDOWN", "CAPTURING", "REVIEW", "SAVING"].includes(shoot.state) ? shoot.sessionId : "";
   const [stored, setStored] = useState<GuestSessionLook | null>(null);
   const [draft, setDraft] = useState<{ sessionId: string; slots: number[]; attempt: number } | null>(null);
@@ -29,7 +31,7 @@ export function useGuestReview(enabled: boolean, shoot: ShootSnapshot, boot: Boo
   useEffect(() => { if (shoot.state !== "REVIEW" && shoot.state !== "SAVING") setDraft(null); }, [shoot.state]);
 
   const revision = view?.revision ?? 0;
-  const approving = !!view && !!draft && draft.sessionId === sessionId;
+  const approving = (!!view || reframed) && !!draft && draft.sessionId === sessionId;
   useEffect(() => {
     if (!approving || !draft) return;
     const id = ++request.current;
@@ -50,5 +52,5 @@ export function useGuestReview(enabled: boolean, shoot: ShootSnapshot, boot: Boo
     setStored((cur) => cur && cur.sessionId === next.sessionId ? next : cur);
   }, [view]);
 
-  return { view, approving, preview, slots: draft?.slots ?? [], open, close, retry, setLook };
+  return { view, sessionId, revision, approving, preview, slots: draft?.slots ?? [], open, close, retry, setLook };
 }

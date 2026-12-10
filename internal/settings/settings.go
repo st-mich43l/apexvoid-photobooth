@@ -40,6 +40,33 @@ type CameraMode struct {
 	Format string `json:"format"`
 }
 
+// CameraView says how one camera's live picture relates to its photographs. It affects the preview and the shooting
+// area drawn on it only: captured files are never rotated, cropped or rewritten because of it.
+type CameraView struct {
+	// Rotate turns the live picture clockwise (0, 90, 180, 270) so that it stands the way the photographs do.
+	Rotate int `json:"rotate"`
+	// Calibrated is set by the operator after measuring, with a physical target, which part of the photograph the live
+	// picture shows. FOV is that part as fractions of the photograph; values outside 0..1 describe black bars.
+	Calibrated bool    `json:"calibrated"`
+	FOVX       float64 `json:"fovX"`
+	FOVY       float64 `json:"fovY"`
+	FOVW       float64 `json:"fovW"`
+	FOVH       float64 `json:"fovH"`
+}
+
+// normalize repairs values instead of rejecting them, so a bad entry never moves the settings file aside.
+func (v *CameraView) normalize() {
+	switch v.Rotate {
+	case 0, 90, 180, 270:
+	default:
+		v.Rotate = 0
+	}
+	ok := func(x, lo, hi float64) bool { return !math.IsNaN(x) && x >= lo && x <= hi }
+	if !v.Calibrated || !ok(v.FOVX, -1, 1) || !ok(v.FOVY, -1, 1) || !ok(v.FOVW, 0.1, 3) || !ok(v.FOVH, 0.1, 3) {
+		v.Calibrated, v.FOVX, v.FOVY, v.FOVW, v.FOVH = false, 0, 0, 0, 0
+	}
+}
+
 // Enhancement is the photo-enhancement configuration (PE-1). Each new session
 // snapshots it when the session starts; changing it never alters existing
 // sessions.
@@ -189,6 +216,8 @@ type Settings struct {
 	VideoCamera camera.Preferred `json:"videoCamera"`
 	// CameraModes remembers the chosen resolution/fps per camera source id.
 	CameraModes map[string]CameraMode `json:"cameraModes"`
+	// CameraViews remembers, per camera source id, how its live picture is turned and calibrated.
+	CameraViews map[string]CameraView `json:"cameraViews,omitempty"`
 	// KioskPin is "pbkdf2$iterations$salt$hash" ("" = kiosk protection off). It is never sent to the UI.
 	KioskPin    string      `json:"kioskPin"`
 	KioskPinSet bool        `json:"kioskPinSet"` // computed for the UI; ignored when saving
@@ -270,6 +299,14 @@ func (s *Settings) Validate() error {
 		}
 	}
 	s.Enhancement.normalize()
+	if len(s.CameraViews) > 0 {
+		views := make(map[string]CameraView, len(s.CameraViews)) // the map may be shared with a caller: never edit it in place
+		for id, v := range s.CameraViews {
+			v.normalize()
+			views[id] = v
+		}
+		s.CameraViews = views
+	}
 	if s.MediaDir != "" && !filepath.IsAbs(s.MediaDir) {
 		return errors.New("media folder must be an absolute path")
 	}

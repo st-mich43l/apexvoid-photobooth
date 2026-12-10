@@ -15,13 +15,14 @@ import { Frames } from "../frames/pages/Frames";
 import { LanguageSwitcher } from "../settings/LanguageSwitcher";
 import { Icon } from "../../shared/icons";
 import { PrinterPage } from "../printer/pages/PrinterPage";
+import { ShootingAreaPage } from "../shooting/ShootingAreaPage";
 import { VideoPage } from "../video/VideoPage";
 import { PreparePage } from "./operator/PreparePage";
 import { useOpenBooth } from "./operator/useOpenBooth";
 
 /** Daily operation first; the rest under Tools. Every page that existed before is still here. */
 export const NAV_MAIN: Array<[string, string]> = [["dashboard", "Dashboard"], ["prepare", "Prepare Booth"], ["camera", "Camera"], ["printer", "Printer"], ["frames", "Frames"], ["enhance", "Enhance"], ["gallery", "Gallery"]];
-export const NAV_TOOLS: Array<[string, string]> = [["photo", "Photo"], ["video", "Video"], ["settings", "Settings"], ["diagnostics", "Diagnostics"]];
+export const NAV_TOOLS: Array<[string, string]> = [["photo", "Photo"], ["video", "Video"], ["shooting", "Shooting Area"], ["settings", "Settings"], ["diagnostics", "Diagnostics"]];
 const NAV = [...NAV_MAIN, ...NAV_TOOLS];
 
 /** Studio Mode — the operator interface. */
@@ -95,6 +96,7 @@ export function Studio({ onBooth }: { onBooth: () => void }) {
         {page === "camera" && <CameraPage />}
         {page === "photo" && <PhotoPage />}
         {page === "video" && <VideoPage />}
+        {page === "shooting" && <ShootingAreaPage />}
         {page === "gallery" && <Gallery />}
         {page === "frames" && <Frames />}
         {page === "enhance" && <EnhancementStudio leave={leave} />}

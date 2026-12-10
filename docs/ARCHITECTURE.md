@@ -98,6 +98,9 @@ Windows-specific code is confined to `camera/edsdk/dll_windows.go`, `video/proc_
 
 ## 5. Key design points
 
+* **Shooting area** — the crop each photo window takes is computed once (`templates.CaptureArea`, from the crop the
+  renderer itself uses) and from the session's frozen frame; the UI only draws the rectangles it is given. A guide that
+  cannot be trusted (mismatched shapes, nothing in common) is not drawn. See BOOTH_CAPTURE_GEOMETRY.md.
 * **Camera abstraction & capability model** — `Support` is `supported | unsupported | unverified`. Canon
   capabilities start `unverified` and are promoted only by a real success on the connected camera.
 * **EDSDK threading** — one goroutine locked to one OS thread initialises the SDK (COM STA), runs every

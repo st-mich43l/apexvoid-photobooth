@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type {
   BootInfo, CameraMode, CameraSources, CameraStatus, ModeReadiness, SavedMode, LibraryStatus, MigrationReport, DeviceInfo, Diagnostics, Edits, LibrarySummary, Media, PrintJob, PrintersResult, Report,
-  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, GuestOptions, GuestSessionLook, CompositionPreview, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult, FaceStatus, LiveStatus,
+  Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, GuestOptions, GuestSessionLook, CompositionPreview, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult, FaceStatus, LiveStatus, ShootingArea, CameraView,
 } from "./types";
 
 // Wails addresses a bound method by "<go package path>.<type>.<method>".
@@ -10,9 +10,9 @@ const SVC = "github.com/st-mich43l/apexvoid-photobooth/internal/app.Service";
 // The original message/action are retained for support and unknown operations.
 const failureCodes: Record<string, string> = {};
 for (const [code, methods] of Object.entries({
-  camera_error: ["ListCameras", "ListCameraSources", "CanonStatus", "PrepareMode", "ConnectCamera", "DisconnectCamera", "StartLiveView", "StopLiveView", "SetCameraMode", "SetPreferredCamera", "ClearPreferredCamera"],
+  camera_error: ["ListCameras", "ListCameraSources", "CanonStatus", "PrepareMode", "ConnectCamera", "DisconnectCamera", "StartLiveView", "StopLiveView", "SetCameraMode", "SetPreferredCamera", "ClearPreferredCamera", "SetCameraView"],
   capture_error: ["StartPreview", "StartShooting", "StartShootingWithCount", "StartGuestShooting", "RetakePhoto", "AcceptPhotos", "AcceptSelectedPhotos", "CancelShooting", "ResetShooting", "RecoverShooting"],
-  frame_error: ["ListFrames", "PreviewFrame", "PreviewDraft", "SaveFrame", "DeleteFrame", "ImportFrameImage", "ImportPNGFrame", "SetSessionFrame", "ComposeSession"],
+  frame_error: ["ListFrames", "PreviewFrame", "PreviewDraft", "SaveFrame", "DeleteFrame", "ImportFrameImage", "ImportPNGFrame", "SetSessionFrame", "ComposeSession", "ShootingArea", "InspectShootingArea", "ShootingGridPreview", "CalibrationGrid"],
   printer_error: ["ListPrinters", "PrinterCapabilities", "PrintPreview", "PrintMedia", "PrintResult", "TestPrint", "PrintJobs", "Reprint"],
   storage_error: ["GetSettings", "PatchSettings", "SaveSettings", "VerifyLibrary", "MigrateLibrary", "KeepLegacyLibrary", "OpenLibraryFolder", "EmptyTrash", "TrashMedia", "TrashSession", "RestoreMedia", "RestoreSession"],
   recording_error: ["VideoDevices", "VideoState", "StartRecording", "StopRecording"],
@@ -47,6 +47,11 @@ async function wrap<T>(p: Promise<T>): Promise<T> {
 
 export const api = {
   bootstrap: () => wrap(call<BootInfo>("Bootstrap")),
+  shootingArea: (frameId: string, variantId: string) => wrap(call<ShootingArea>("ShootingArea", frameId, variantId)),
+  inspectShootingArea: (frameId: string) => wrap(call<ShootingArea>("InspectShootingArea", frameId)),
+  shootingGridPreview: (frameId: string) => wrap(call<string>("ShootingGridPreview", frameId)),
+  calibrationGrid: () => wrap(call<string>("CalibrationGrid")),
+  setCameraView: (cameraId: string, view: CameraView) => wrap(call<void>("SetCameraView", cameraId, view)),
   listCameras: () => wrap(call<DeviceInfo[]>("ListCameras")),
   listCameraSources: () => wrap(call<CameraSources>("ListCameraSources")),
   canonStatus: () => wrap(call<CanonStatus>("CanonStatus")),

@@ -57,6 +57,14 @@ preview equals the 300-DPI output scaled down.
 
 Text uses the embedded Go fonts, which cover Latin scripts; characters outside them show the font's "missing glyph" box.
 
+## What each window keeps of a photograph
+
+A window is covered by the photograph and cut around its focus point, so windows of other shapes than the camera's cut
+the sides or the top and bottom. The booth shows this before shooting. For mixed shapes it shows the part **every** window
+keeps; if that is less than half of the tightest window, no guide is drawn and the frame is marked with a crop warning in
+Studio → Frames and when it is saved. Studio → Shooting Area lists every window's size, ratio and kept rectangle.
+Figures for the built-in layouts: [BOOTH_CAPTURE_GEOMETRY.md](BOOTH_CAPTURE_GEOMETRY.md).
+
 ## Per-session frame and immutable snapshots
 
 `StartShooting(frameID, variantID, caption)` validates the frame (exists, enabled, valid, 1–12 photos), takes the shot

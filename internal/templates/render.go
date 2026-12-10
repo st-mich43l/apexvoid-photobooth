@@ -188,6 +188,7 @@ func (t Template) photoWindow(s Slot) image.Rectangle {
 // SlotCrop says, for one photo window of a frame, where it is on the canvas and which part of a srcW×srcH
 // photograph (after EXIF orientation) fills it.
 type SlotCrop struct {
+	Slot   int             `json:"-"`      // index into Template.Slots
 	Photo  int             `json:"photo"`  // index into the session's photos the compositor reads
 	Window image.Rectangle `json:"window"` // canvas pixels, after the border inset
 	Crop   image.Rectangle `json:"crop"`   // source pixels
@@ -198,13 +199,13 @@ type SlotCrop struct {
 func (t Template) SlotCrops(srcW, srcH int) []SlotCrop {
 	src := image.Rect(0, 0, srcW, srcH)
 	out := make([]SlotCrop, 0, len(t.Slots))
-	for _, s := range t.Slots {
+	for i, s := range t.Slots {
 		r := t.photoWindow(s)
 		if r.Empty() {
 			continue
 		}
 		fx, fy := slotFocus(s)
-		out = append(out, SlotCrop{Photo: s.Photo, Window: r, Crop: CoverCrop(r.Dx(), r.Dy(), src, fx, fy)})
+		out = append(out, SlotCrop{Slot: i, Photo: s.Photo, Window: r, Crop: CoverCrop(r.Dx(), r.Dy(), src, fx, fy)})
 	}
 	return out
 }

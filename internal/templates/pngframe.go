@@ -7,7 +7,12 @@ import (
 )
 
 // PxRect is a rectangle in image pixels.
-type PxRect struct{ X, Y, W, H int }
+type PxRect struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"w"`
+	H int `json:"h"`
+}
 
 // DetectWindows finds the transparent "windows" of a frame picture: connected areas that
 // are (mostly) transparent and roughly rectangular. They are returned in reading order

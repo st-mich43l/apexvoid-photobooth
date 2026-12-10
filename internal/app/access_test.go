@@ -23,7 +23,7 @@ var boothCalls = []string{
 	// state the screen needs; folder paths are removed
 	"Bootstrap", "GetSettings", "LibraryStatus", "BoothReadiness", "CameraStatus", "ShootState", "VideoState",
 	// choosing and shooting
-	"ListFrames", "GuestEnhancementOptions", "EnhancementPresets", "PrepareMode", "StartPreview", "StopLiveView",
+	"ListFrames", "ShootingArea", "GuestEnhancementOptions", "EnhancementPresets", "PrepareMode", "StartPreview", "StopLiveView",
 	"StartShooting", "StartGuestShooting", "AcceptSelectedPhotos", "CancelShooting", "ResetShooting", "RecoverShooting",
 	"StopRecording",
 	// the live preview: a look the operator offers; status without diagnostics

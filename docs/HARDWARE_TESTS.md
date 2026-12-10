@@ -157,20 +157,15 @@ Repeat the desktop and kiosk flows above in English and Vietnamese, switching th
 
 Status of every row: **UNVERIFIED** until a person runs it on the booth machine and writes the result here. The software
 side (geometry against the Go compositor, selection rules, backend acceptance) is tested in CI; nothing below has been run
-on a physical camera by the project. Background and the calibration method: [BOOTH_CAPTURE_GEOMETRY.md](BOOTH_CAPTURE_GEOMETRY.md).
+on a physical camera by the project. The guide and field-of-view checks that were H1–H4 and H10 are now in section O. Background and the calibration method: [BOOTH_CAPTURE_GEOMETRY.md](BOOTH_CAPTURE_GEOMETRY.md).
 
 | # | Step | Expected | Result |
 |---|------|----------|--------|
-| H1 | Frame "2×6 strip, 4 photos". Start shooting; take all 8 candidates | The dashed capture guide has the same size and position for photos 1 to 8 and is never replaced by an unframed picture | UNVERIFIED |
-| H2 | Repeat with "4×6 sheet, 6 photos" and with a 1-photo frame | Same: the guide never changes between captures, including photos 7 and 8 | UNVERIFIED |
-| H3 | Put a ruler or a printed grid in front of the camera. Note which part sits on the guide's four edges, then open the saved original and the strip | Edges of the guide = edges of the photo window in the strip, within a few pixels (the calibration check; if not, record both pictures' sizes and edges for `KNOWN_FOV`) | UNVERIFIED |
-| H4 | Same with the live view mirrored on (Settings) and a subject standing left of centre | Subject is on the same side of the guide as in the finished strip's window; the saved original is not mirrored | UNVERIFIED |
 | H5 | Review: 8 photos on screen (4×2 landscape, 2×4 portrait), none selected, Continue disabled | As described | UNVERIFIED |
 | H6 | Select 2, 4, 1, 7 (2×6) then Continue | The strip's windows hold photos 2, 4, 1, 7 in that order; unselected originals are not left in the library | UNVERIFIED |
 | H7 | Double-tap a photo; double-tap Continue | One tap's effect only; one strip | UNVERIFIED |
 | H8 | Unplug the camera between photos 4 and 5, replug | Calm reconnect, the shot repeats, 8 candidates at the end | UNVERIFIED |
 | H9 | Touchscreen at 100 %, 125 % and 150 % scaling, English and Vietnamese | Tiles are comfortable to tap, nothing clipped, no horizontal scroll | UNVERIFIED |
-| H10 | EOS R100: record the live-view size and the JPEG size (Diagnostics support summary and the saved file's properties) | Written into BOOTH_CAPTURE_GEOMETRY.md; a different shape means a different field of view | UNVERIFIED |
 
 
 ## I. PE-3.0 Canon EOS R100 and DNP booth acceptance
@@ -295,3 +290,23 @@ Record: machine and CPU, camera and connection, lens and distance, lighting, app
 | N8 | Leave it on for ten minutes on the booth machine | Record the figures shown: searches and skin masks per second, tracking p95, mask age, losses; the preview keeps its frame rate | UNVERIFIED |
 | N9 | With the analysis on, take a session and print | Capture is as fast as without it; the saved photograph and the print are unchanged | UNVERIFIED |
 | N10 | Switch **Analyse faces now** off, then open Booth Mode | No boxes anywhere in Booth; leaving Booth, the analysis is off until switched on again | UNVERIFIED |
+
+## O. CG-1 shooting area against the physical camera (real desktop window)
+
+Status of every row: **UNVERIFIED**. CG-1 was tested with simulated cameras only, which prove nothing about a physical
+camera's alignment. Record each row as **PASS**, **FAIL** or **UNVERIFIED**, with machine, Windows version, camera model
+and firmware, lens, camera aspect setting, app version, who ran it and the date. This section replaces H1–H4 and H10.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| O1 | For each camera (EOS R100; EOS R50 if available; a webcam): Studio → Shooting Area. Record the live size, the photograph size and the mapping shown, before and after the first photo | Sizes match the files; Canon says *not verified*, a webcam says *same stream* | UNVERIFIED |
+| O2 | Fix the camera on a tripod. Fill the picture with the calibration target. With Mirror off, compare the live picture's edges with the same photograph | Same view within 1 % of the width on every edge. If not, record both and calibrate (BOOTH_CAPTURE_GEOMETRY.md §4) | UNVERIFIED |
+| O3 | For **each built-in layout** (`strip2`, `strip3`, `strip4`, `twoup4`, `sheet2`, `sheet4`, `sheet6`, `p57`, `single`): Booth, note the grid numbers on the guide's four edges, take the photos, print | The same numbers lie on the window edges in the final picture and on paper, within 1 % | UNVERIFIED |
+| O4 | A custom frame with a wide window and a tall window | The guide shows only what both keep; each printed window contains the guide's content | UNVERIFIED |
+| O5 | A custom frame whose windows share almost nothing | No guide, the keep-to-the-middle note, a crop warning in Studio | UNVERIFIED |
+| O6 | Repeat O3 for one layout with the live view mirrored, then not mirrored | The subject is on the same side of the guide as in the finished window; saved originals are never mirrored | UNVERIFIED |
+| O7 | Camera mounted in portrait: set the live picture rotation | Live picture upright; guide matches the print | UNVERIFIED |
+| O8 | Canon aspect setting 16:9, then 1:1 | Either the guide still matches, or no guide is drawn and Studio says why | UNVERIFIED |
+| O9 | Two sessions in a row with different frames; unplug and replug the camera during the second | Each session shows its own frame's guide; the guide is right after reconnecting | UNVERIFIED |
+| O10 | Change the design after the photos are taken | The new composition is shown before approval and matches what is printed | UNVERIFIED |
+| O11 | Touchscreen, landscape and portrait, 100 % and 150 % scaling, English and Vietnamese | Guide stays on the picture at every size; nothing stretched or jumping during the countdown | UNVERIFIED |
