@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { StreamImage } from "../../shared/ui";
 import { useApp, useT } from "../../app/state";
 import { api } from "../../shared/api";
 import type { FaceStatus } from "../../shared/types";
@@ -69,15 +70,10 @@ function Diagnostics() {
 /** The analysis view. Closing the connection is what stops the analysis, so the source is cleared, not only removed. */
 function Stream({ url, alt }: { url: string; alt: string }) {
   const [attempt, setAttempt] = useState(0);
-  const img = useRef<HTMLImageElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const src = `${url}&a=${attempt}`;
-  useEffect(() => {
-    const el = img.current;
-    el?.setAttribute("src", src);
-    return () => { window.clearTimeout(timer.current); el?.removeAttribute("src"); };
-  }, [src]);
-  return <img ref={img} alt={alt} onError={() => { timer.current = window.setTimeout(() => setAttempt((n) => n + 1), 800); }} />;
+  useEffect(() => () => window.clearTimeout(timer.current), [src]);
+  return <StreamImage src={src} alt={alt} onError={() => { timer.current = window.setTimeout(() => setAttempt((n) => n + 1), 800); }} />;
 }
 
 function useFaceStatus(every = 500): FaceStatus | null {

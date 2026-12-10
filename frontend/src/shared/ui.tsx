@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ImgHTMLAttributes, type ReactNode, type RefObject } from "react";
 import { useLocale } from "./locale";
 import { formatTranslation, translate, type TranslationKey } from "./i18n";
 import { useApp } from "../app/state";
@@ -58,6 +58,22 @@ export function SimulatedRibbon() {
   return <div className="ribbon" role="alert">{translate(language, "simulatedRibbon")}</div>;
 }
 
+/**
+ * An <img> showing a camera stream (MJPEG), the only way one may be shown. The web view keeps reading such a stream after
+ * the element is removed, and it allows only six connections to one server: left-over streams end up blocking every
+ * photograph. So the address is taken off the element when it goes away or changes.
+ */
+export function StreamImage({ src, imgRef, ...rest }: Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & { src: string; imgRef?: RefObject<HTMLImageElement | null> }) {
+  const own = useRef<HTMLImageElement>(null);
+  const ref = imgRef ?? own;
+  useEffect(() => {
+    const el = ref.current;
+    el?.setAttribute("src", src);
+    return () => { el?.removeAttribute("src"); };
+  }, [ref, src]);
+  return <img ref={ref} {...rest} />;
+}
+
 /** Live view: an <img> on the loopback MJPEG stream, re-opened after drops.
  *  `mediaStyle` replaces the default fit so a caller can show only part of the picture (the capture guide);
  *  `onAspect` reports the picture's real width/height once the stream has delivered a frame. */
@@ -101,8 +117,8 @@ export function LivePreview({ className = "", fit = "contain", objectPosition = 
   }
   return (
     <div className={`preview ${settings?.previewMirror ? "mirrored" : ""} ${className}`}>
-      <img
-        ref={img}
+      <StreamImage
+        imgRef={img}
         key={`${previewUrl}-${failed}`}
         src={previewUrl}
         alt={translate(language, "previewAlt")}

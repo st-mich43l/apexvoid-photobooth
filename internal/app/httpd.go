@@ -12,8 +12,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -32,6 +34,40 @@ type mediaServer struct {
 	base    string
 	token   string
 	streams atomic.Int64
+	open    openStreams
+}
+
+// maxCameraStreams bounds the camera streams served at once. A web view opens only six connections to one server and the
+// photographs come from the same one, so streams a page failed to close must never be able to take them all. The most a
+// screen shows together is three (Studio: camera, styled preview and face analysis).
+const maxCameraStreams = 4
+
+type openStreams struct {
+	mu   sync.Mutex
+	stop []*context.CancelFunc // oldest first
+}
+
+// camera serves one endless camera stream, ending the oldest one when there are too many.
+func (m *mediaServer) camera(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		o := &m.open
+		o.mu.Lock()
+		o.stop = append(o.stop, &cancel)
+		if len(o.stop) > maxCameraStreams {
+			(*o.stop[0])()
+			o.stop = o.stop[1:]
+			m.s.log.Warn("camera stream closed to keep connections free for photographs", "limit", maxCameraStreams)
+		}
+		o.mu.Unlock()
+		defer func() {
+			o.mu.Lock()
+			defer o.mu.Unlock()
+			o.stop = slices.DeleteFunc(o.stop, func(c *context.CancelFunc) bool { return c == &cancel })
+		}()
+		h(w, r.WithContext(ctx))
+	}
 }
 
 func startMediaServer(s *Service) (*mediaServer, error) {
@@ -43,9 +79,9 @@ func startMediaServer(s *Service) (*mediaServer, error) {
 	_, _ = rand.Read(tok)
 	m := &mediaServer{s: s, token: hex.EncodeToString(tok), base: "http://" + ln.Addr().String()}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/preview.mjpg", m.auth(m.preview))
-	mux.HandleFunc("/live.mjpg", m.auth(m.liveStream))
-	mux.HandleFunc("/faces.mjpg", m.auth(m.operator(m.facesStream)))
+	mux.HandleFunc("/preview.mjpg", m.auth(m.camera(m.preview)))
+	mux.HandleFunc("/live.mjpg", m.auth(m.camera(m.liveStream)))
+	mux.HandleFunc("/faces.mjpg", m.auth(m.operator(m.camera(m.facesStream))))
 	mux.HandleFunc("/snapshot.jpg", m.auth(m.snapshot))
 	mux.HandleFunc("/media/", m.auth(m.file))
 	mux.HandleFunc("/frame/", m.auth(m.frame))
