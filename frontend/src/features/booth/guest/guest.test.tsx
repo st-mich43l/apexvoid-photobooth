@@ -7,6 +7,7 @@ import { GuestShoot, type GuestShootProps } from "./GuestShoot";
 import { usePhotoSelection, DOUBLE_TAP_MS, type PhotoSelection } from "../photoSelection";
 import { Welcome, type WelcomeProps } from "./Welcome";
 import { StepIndicator } from "./parts";
+import { shootingArea } from "../../../test/shootingFixtures";
 
 afterEach(cleanup);
 // the project has no @types/node; the tests run in node, so read the stylesheet from disk
@@ -102,7 +103,7 @@ const cam = (o: Partial<CameraStatus> = {}): CameraStatus => ({ state: "liveview
 const G = (s: ShootSnapshot, o: Partial<GuestShootProps> = {}): GuestShootProps => ({
   s, camera: cam(), frame: FRAME, countdownSeconds: 3, busy: false, error: false, onClearError: vi.fn(), slow: false,
   mediaUrl: (id) => `/m/${id}`, frameUrl: (id) => `/f/${id}`, finishing: false, print: null,
-  selection: stubSelection(), onStart: vi.fn(), onChangeFrame: vi.fn(), onContinue: vi.fn(), onCancel: vi.fn(), onChangeDesign: vi.fn(), onFinish: vi.fn(), onRetryPreview: vi.fn(), onRestartPreview: vi.fn(), onReset: vi.fn(), ...o,
+  selection: stubSelection(), streamAspect: 0, onStreamAspect: vi.fn(), onStart: vi.fn(), onChangeFrame: vi.fn(), onContinue: vi.fn(), onCancel: vi.fn(), onChangeDesign: vi.fn(), onFinish: vi.fn(), onRetryPreview: vi.fn(), onRestartPreview: vi.fn(), onReset: vi.fn(), ...o,
 });
 const stubSelection = (): PhotoSelection => ({ selectedIds: [], orderOf: () => 0, toggle: vi.fn(), count: 0, required: 4, remaining: 4, complete: false, notice: null, slots: [], submit: vi.fn(), submitting: false });
 
@@ -144,55 +145,59 @@ describe("live preview", () => {
     render(<GuestShoot {...G(snap("PREVIEW"), { camera: cam({ liveView: false }) })} />);
     expect((screen.getByRole("button", { name: /Start shooting/ }) as HTMLButtonElement).disabled).toBe(true);
   });
-  const slot = (photo: number, w: number, h: number, focusX?: number, focusY?: number) => ({ photo, w, h, focusX, focusY });
-  const framed = (slots: ReturnType<typeof slot>[], o: Partial<FrameChoice> = {}): FrameChoice => ({ ...FRAME, photos: slots.length, photoSlots: slots, dpi: 300, borderIn: 0, ...o });
-  const guideOf = (c: HTMLElement) => ({ box: c.querySelector(".g-shot-target")?.getAttribute("style"), media: screen.getByTestId("live").getAttribute("data-media") });
+  const guideOf = (c: HTMLElement) => ({ box: c.querySelector(".g-shot-target")?.getAttribute("style"), stage: c.querySelector(".g-shot")?.getAttribute("style"), media: screen.getByTestId("live").getAttribute("data-media") });
 
-  it("frames the shot with the frame's photo WINDOW and keeps that guide before, during and after every one of eight captures", () => {
+  it("draws the backend's area on the whole picture and keeps it before, during and after every one of eight captures", () => {
     for (const photos of [1, 3, 4, 6]) {
-      const frame = framed(Array.from({ length: photos }, (_, i) => slot(i, 1.7, 1.2)));
-      const { container, rerender, unmount } = render(<GuestShoot {...G(snap("PREVIEW", { shots: 8 }), { frame })} />);
+      const frame = { ...FRAME, photos }, area = shootingArea();
+      const { container, rerender, unmount } = render(<GuestShoot {...G(snap("PREVIEW", { shots: 8 }), { frame, area, streamAspect: 1.5 })} />);
       const first = guideOf(container);
-      expect(first.box, `${photos}-photo frame`).toContain("--shot-ar");
-      expect(first.media).toContain("objectFit");
+      expect(first.box, `${photos}-photo frame`).toBe("left: 10%; top: 0%; width: 80%; height: 100%;");
+      expect(first.stage).toContain("--shot-ar: 1.5");
+      expect(first.media).toBe(""); // contain: never stretched or zoomed
+      const picture = screen.getByTestId("live");
       // eight candidates: the capture index runs past the frame's photo count and the guide must not move or vanish
       for (let capture = 0; capture < 8; capture++) {
         for (const state of ["COUNTDOWN", "CAPTURING"] as const) {
-          rerender(<GuestShoot {...G(snap(state, { shots: 8, slot: capture, remaining: 2, taken: taken(capture) }), { frame })} />);
+          rerender(<GuestShoot {...G(snap(state, { shots: 8, slot: capture, remaining: 2, taken: taken(capture) }), { frame, area, streamAspect: 1.5 })} />);
           expect(guideOf(container), `${photos}-photo frame, capture ${capture + 1}, ${state}`).toEqual(first);
+          expect(screen.getByTestId("live"), "the stream element is not remounted").toBe(picture);
         }
       }
       unmount();
     }
   });
 
-  it("the guide is the window shape: a wide window is wide, not the shape of the 1:3 paper", () => {
-    const { container } = render(<GuestShoot {...G(snap("PREVIEW"), { frame: framed([slot(0, 1.7, 1.2), slot(1, 1.7, 1.2)]) })} />);
-    const ar = parseFloat(/--shot-ar:\s*([\d.]+)/.exec(container.querySelector(".g-shot-target")!.getAttribute("style")!)![1]);
-    expect(ar).toBeCloseTo(1.7 / 1.2, 2);
+  it("the picture keeps the shape of the stream while the area for a new shape is still on its way", () => {
+    // the camera came back with a 16:9 stream; the old 3:2 answer must not be drawn on it
+    const { container } = render(<GuestShoot {...G(snap("PREVIEW"), { area: shootingArea(), streamAspect: 16 / 9 })} />);
+    expect(container.querySelector(".g-shot")!.getAttribute("style")).toContain("--shot-ar: 1.777");
+    expect(container.querySelector(".g-shot-target")).toBeNull();
   });
 
-  it("changing the frame before shooting recalculates the guide", () => {
-    const { container, rerender } = render(<GuestShoot {...G(snap("PREVIEW"), { frame: framed([slot(0, 1.7, 1.2)]) })} />);
-    const wide = guideOf(container);
-    rerender(<GuestShoot {...G(snap("PREVIEW"), { frame: framed([slot(0, 1.7, 2.6)]) })} />);
-    expect(guideOf(container)).not.toEqual(wide);
+  it("a turned camera is shown turned, in a portrait box, and mirrored after the turn", () => {
+    const area = shootingArea({ rotate: 90, mirrored: true, liveAspect: 2 / 3, rect: { x: 0, y: 0.1, w: 1, h: 0.8 } });
+    const { container } = render(<GuestShoot {...G(snap("PREVIEW"), { area, streamAspect: 1.5 })} />);
+    expect(container.querySelector(".g-shot")!.getAttribute("style")).toContain("--shot-ar: 0.666");
+    expect(screen.getByTestId("live").getAttribute("data-media")).toContain("scaleX(-1) rotate(90deg)");
+    expect(container.querySelector(".g-shot-target")!.getAttribute("style")).toBe("left: 0%; top: 10%; width: 100%; height: 80%;");
   });
 
-  it("an off-centre focus and a mirrored live view move the guide to the matching side", () => {
-    const frame = framed([slot(0, 1, 1, 0.1, 0.5)]);
-    const left = (c: HTMLElement) => parseFloat(JSON.parse(guideOf(c).media!).left);
-    const a = render(<GuestShoot {...G(snap("PREVIEW"), { frame })} />);
-    const plain = left(a.container);
-    a.unmount();
-    const b = render(<GuestShoot {...G(snap("PREVIEW"), { frame, mirrored: true })} />);
-    expect(left(b.container)).not.toBeCloseTo(plain, 3); // flipped to the other side: the saved photo is not mirrored
-  });
-
-  it("uses centered framing when a legacy frame has no slot geometry", () => {
-    render(<GuestShoot {...G(snap("PREVIEW"))} />);
+  it("without a guide the whole picture is shown, with a plain word to stand in the middle when edges cannot be drawn", () => {
+    const { container, rerender } = render(<GuestShoot {...G(snap("PREVIEW"))} />);
     expect(screen.getByTestId("live").getAttribute("data-fit")).toBe("contain");
-    expect(document.querySelector(".g-shot-target")).toBeNull();
+    expect(container.querySelector(".g-shot-target")).toBeNull();
+    expect(screen.queryByText(/close to the middle/)).toBeNull(); // still unknown: say nothing
+    rerender(<GuestShoot {...G(snap("PREVIEW"), { area: shootingArea({ rect: null, mode: "none", meaningful: false }), streamAspect: 1.5 })} />);
+    expect(container.querySelector(".g-shot-target")).toBeNull();
+    expect(screen.getByText(/close to the middle/)).toBeTruthy();
+  });
+
+  it("the guide's darkening is outside the photograph and never takes a touch", () => {
+    const rule = css.split("\n").find((l) => l.startsWith(".g-shot-target {"))!;
+    expect(rule).toContain("box-shadow: 0 0 0 200vmax");
+    expect(rule).toContain("pointer-events: none");
+    expect(css.split("\n").find((l) => l.startsWith(".g-shot {"))).toContain("overflow: hidden");
   });
   it("no camera: a plain message, never a blank screen", () => {
     render(<GuestShoot {...G(snap("PREVIEW"), { camera: cam({ device: undefined }) })} />);

@@ -18,6 +18,7 @@ import (
 	"golang.org/x/image/math/fixed"
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/camera"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/media"
 )
 
 const DriverName = "mock"
@@ -31,11 +32,16 @@ type Driver struct {
 	CaptureDelay time.Duration
 	// Width/Height of the simulated "original".
 	Width, Height int
+	// LiveWidth/LiveHeight of the simulated live stream.
+	LiveWidth, LiveHeight int
+	// Grid draws the calibration grid, the same description at both sizes, instead of the gradient: a fixture whose
+	// boundary markers show which part of the picture a screen or a print kept.
+	Grid bool
 }
 
 // NewDriver returns a driver with one plugged-in simulated camera.
 func NewDriver() *Driver {
-	return &Driver{present: true, CaptureDelay: 150 * time.Millisecond, Width: 1920, Height: 1280}
+	return &Driver{present: true, CaptureDelay: 150 * time.Millisecond, Width: 1920, Height: 1280, LiveWidth: 640, LiveHeight: 427}
 }
 
 func (d *Driver) Name() string     { return DriverName }
@@ -187,7 +193,7 @@ func (c *Camera) StartLiveView(context.Context) error {
 				return
 			case <-t.C:
 				n++
-				c.frames.Publish(render(640, 427, fmt.Sprintf("LIVE VIEW %d", n), n))
+				c.frames.Publish(c.drv.picture(c.drv.LiveWidth, c.drv.LiveHeight, fmt.Sprintf("LIVE VIEW %d", n), n))
 			}
 		}
 	}()
@@ -235,9 +241,19 @@ func (c *Camera) Capture(ctx context.Context) (camera.Photo, error) {
 	c.mu.Unlock()
 	w, h := c.drv.Width, c.drv.Height
 	return camera.Photo{
-		Data: render(w, h, fmt.Sprintf("SIMULATED CAPTURE %d", n), n*7), Filename: fmt.Sprintf("SIM_%04d.JPG", n),
+		Data: c.drv.picture(w, h, fmt.Sprintf("SIMULATED CAPTURE %d", n), n*7), Filename: fmt.Sprintf("SIM_%04d.JPG", n),
 		Simulated: true, Source: "mock (simulated)",
 	}, nil
+}
+
+// picture is one simulated JPEG: the gradient, or the calibration grid when asked for.
+func (d *Driver) picture(w, h int, label string, seed int) []byte {
+	if !d.Grid {
+		return render(w, h, label, seed)
+	}
+	var buf bytes.Buffer
+	_ = jpeg.Encode(&buf, media.CalibrationGrid(w, h), &jpeg.Options{Quality: 90})
+	return buf.Bytes()
 }
 
 // render draws a gradient test pattern with a SIMULATED banner.

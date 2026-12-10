@@ -10,6 +10,7 @@ import (
 	"image/jpeg"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -31,6 +32,8 @@ type FrameView struct {
 	Format   string `json:"format"`
 	PixelW   int    `json:"pixelW"`
 	PixelH   int    `json:"pixelH"`
+	// Warnings are codes about the frame's shooting area (see shooting_api.go), for any common camera shape.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // FramesResult lists frames and the problems found in user frame files.
@@ -48,7 +51,28 @@ func viewOf(t templates.Template, dpi int) FrameView {
 		t.DPI = dpi
 	}
 	w, h := t.PixelSize()
-	return FrameView{Template: t, Photos: t.Photos(), Format: t.Format(), PixelW: w, PixelH: h}
+	return FrameView{Template: t, Photos: t.Photos(), Format: t.Format(), PixelW: w, PixelH: h, Warnings: areaWarnings(t)}
+}
+
+// cameraShapes are the photograph shapes a frame is checked against: 3:2, 2:3, 4:3 and 16:9.
+var cameraShapes = [][2]int{{6000, 4000}, {4000, 6000}, {4000, 3000}, {1920, 1080}}
+
+// areaWarnings reports a frame whose windows are so differently shaped that no useful shooting area is common to them.
+func areaWarnings(t templates.Template) []string {
+	out := ""
+	for _, c := range cameraShapes {
+		switch a := t.CaptureArea(c[0], c[1]); {
+		case len(a.Slots) == 0:
+		case a.Mode == templates.AreaNone:
+			out = warnNoCommonArea
+		case !a.Meaningful && out == "":
+			out = warnSmallCommonArea
+		}
+	}
+	if out == "" {
+		return nil
+	}
+	return []string{out}
 }
 
 // ListFrames returns the frames guests can choose (or, for the Studio frame
@@ -322,6 +346,11 @@ func (s *Service) sessionFrame(sessionID string) (templates.Template, fs.FS, tem
 		d = c.Local()
 	}
 	return *t, s.tpl.Assets(t.ID), templates.RenderContext{Date: d}, sessions.FrameRef{ID: t.ID, Name: t.Name, Revision: t.Revision}, nil
+}
+
+// frameChanged reports whether the session's current frame is a later snapshot than the one frozen before shooting.
+func frameChanged(ref sessions.FrameRef) bool {
+	return ref.Dir != "" && path.Base(filepath.ToSlash(ref.Dir)) != "001"
 }
 
 // photoImages loads the session's active photos in slot order (edited version when present).

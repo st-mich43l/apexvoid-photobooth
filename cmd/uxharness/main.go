@@ -192,6 +192,7 @@ func main() {
 	people := flag.String("people", "", "with -webcam: the preview is licensed portraits swaying (the folder holding the PE-2 fixtures); needs the vision models; keep screenshots local")
 	peopleN := flag.Int("people-n", 1, "how many people with -people (1 to 3)")
 	liveStyle := flag.String("live", "", "show this colour style on the live preview (e.g. golden-film)")
+	grid := flag.Bool("grid", false, "the camera shows and captures a calibration grid with boundary markers (shooting-area screenshots)")
 	flag.Parse()
 
 	dir, _ := os.MkdirTemp("", "uxharness")
@@ -273,6 +274,7 @@ func main() {
 	var wd *fakeWebcam
 	if *webcam {
 		wd = &fakeWebcam{Driver: mock.NewDriver(), scene: *scene || *people != ""}
+		wd.Grid = *grid
 		if *people != "" {
 			frames, err := livescene.PeopleFrames(*people, 1280, 720, max(1, min(3, *peopleN)))
 			if err != nil {
@@ -287,6 +289,9 @@ func main() {
 		log.Fatal(err)
 	}
 	defer svc.ServiceShutdown()
+	if *grid {
+		svc.UseGridCamera()
+	}
 	// every built-in design on, so the gallery shows the full catalogue
 	if r := svc.ListFrames(true); !*fewFrames {
 		for _, f := range r.Frames {

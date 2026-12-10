@@ -12,6 +12,7 @@ const PATHS: Record<string, ReactNode> = {
   frames: <><rect x="6" y="2.8" width="12" height="18.4" rx="2.4" /><rect x="8.6" y="5.4" width="6.8" height="3.4" rx="1" /><rect x="8.6" y="10.3" width="6.8" height="3.4" rx="1" /><rect x="8.6" y="15.2" width="6.8" height="3.4" rx="1" /></>,
   printer: <><path d="M7 9V4.5h10V9" /><rect x="3.5" y="9" width="17" height="8" rx="2.4" /><rect x="7" y="14" width="10" height="6" rx="1.4" /><circle cx="17.2" cy="11.8" r=".7" /></>,
   settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></>,
+  shooting: <><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /><rect x="8" y="8.5" width="8" height="7" rx="1" /></>,
   diagnostics: <path d="M3.5 12h4l2.2-6 4.2 12 2.4-6h4.2" />,
   storage: <><path d="M5.5 14 7.6 5.9A2 2 0 0 1 9.5 4.5h5a2 2 0 0 1 1.9 1.4L18.5 14" /><rect x="3.5" y="14" width="17" height="6" rx="2.2" /><circle cx="17" cy="17" r=".8" /></>,
   enhance: <><path d="M4 7h7M15 7h5M4 12h11M19 12h1M4 17h3M11 17h9" /><circle cx="13" cy="7" r="2" /><circle cx="17" cy="12" r="2" /><circle cx="9" cy="17" r="2" /></>,

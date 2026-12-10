@@ -50,6 +50,7 @@ export interface Settings {
   enableMock: boolean; ffmpegPath: string; canonSdkDir: string; printerName: string; printPaper: string; printOrientation?: string; printFit?: string; printCopies?: number; printTwoUp?: string; video: VideoSettings;
   kioskPinSet: boolean; // the PIN record itself never reaches the UI
   photoCamera: Preferred; videoCamera: Preferred; cameraModes: Record<string, SavedMode> | null;
+  cameraViews?: Record<string, CameraView> | null;
   enhancement?: EnhancementSettings;
 }
 
@@ -176,18 +177,39 @@ export interface FrameDef {
   backgroundImage?: string; overlay?: string; layers?: Layer[]; variants?: Variant[];
 }
 /** A frame as listed to the UI: the definition plus derived facts. */
-export interface Frame extends FrameDef { photos: number; format: string; pixelW: number; pixelH: number; favorite?: boolean }
+export interface Frame extends FrameDef { photos: number; format: string; pixelW: number; pixelH: number; favorite?: boolean; warnings?: ShootingWarning[] }
 export interface PNGFrameImport { draft: FrameDef; asset: AssetInfo; windows: number; mode: "windows" | "background"; notes: string[] }
 export interface AssetInfo { name: string; format: string; width: number; height: number; hasAlpha: boolean; bytes: number }
 export interface FramesResult { frames: Frame[]; categories: string[]; errors: string[]; dir: string; default: string }
 /** What the guest picked: stays with the session from the first shot to the printed result. */
 export interface FrameChoice {
   id: string; name: string; builtin?: boolean; variantId: string; caption: string; photos: number; format: string;
-  /** The frame's photo windows (inches), used to derive the capture guide: see features/booth/captureGeometry.ts. */
-  photoSlots?: Array<{ photo: number; w: number; h: number; focusX?: number; focusY?: number }>;
-  /** Frame resolution and photo border (inches): the compositor insets every window by the border, so they are part of the crop. */
-  dpi?: number; borderIn?: number;
 }
+
+// ---- shooting area (internal/app/shooting_api.go). The backend computes it; the UI only draws it. ----
+/** A rectangle as fractions (0..1) of a picture. */
+export interface NormRect { x: number; y: number; w: number; h: number }
+export interface PxRect { x: number; y: number; w: number; h: number }
+export interface SlotArea { index: number; photo: number; widthIn: number; heightIn: number; window: PxRect; aspect: number; focusX: number; focusY: number; crop: PxRect; area: NormRect }
+export interface CaptureArea { sourceW: number; sourceH: number; slots: SlotArea[]; safe: NormRect; mode: "single" | "common" | "none"; share: number; meaningful: boolean }
+export interface ShootingCamera {
+  present: boolean; id: string; name: string; driver: string; simulated: boolean;
+  liveWidth: number; liveHeight: number; stillWidth: number; stillHeight: number; stillSource: "captured" | "stream" | "assumed";
+  mapping: "simulated" | "same_stream" | "operator_calibrated" | "unverified"; rotate: number; mirrored: boolean; fov: NormRect; adjustable: boolean;
+}
+export type ShootingWarning = "no_common_area" | "small_common_area" | "shape_mismatch" | "rotation_suspected" | "mapping_unverified" | "print_fill_crops";
+export interface ShootingArea {
+  frameId: string; frameName: string; variantId: string; revision: number; dpi: number; fromSession: boolean;
+  camera: ShootingCamera; area: CaptureArea;
+  /** What each chosen photo keeps, by selection order (index 0 = first choice). */
+  photoAreas: NormRect[];
+  /** Displayed (rotated) width / height of the live picture; 0 when unknown. */
+  liveAspect: number;
+  /** The area on the displayed live picture; null: show the whole picture. */
+  guide: { rect: NormRect; clipped: boolean } | null;
+  warnings: ShootingWarning[];
+}
+export interface CameraView { rotate: number; calibrated: boolean; fovX: number; fovY: number; fovW: number; fovH: number }
 export interface TemplatesResult { templates: Template[]; errors: string[]; dir: string }
 
 export interface Printer { name: string; default: boolean; status: "ready" | "offline" | "error" | "unknown"; detail?: string; port?: string; driver?: string }

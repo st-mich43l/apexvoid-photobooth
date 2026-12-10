@@ -4,6 +4,8 @@ import { api } from "../../shared/api";
 import { FrameSelection } from "../frames/FrameSelection";
 import { useLiveStatus } from "../enhancement/useLiveStatus";
 import { GuestShoot, PhotoSteps } from "./guest/GuestShoot";
+import { candidateArea } from "./captureGeometry";
+import { useShootingArea } from "./useShootingArea";
 import { PhotoSelectGrid } from "./guest/PhotoSelectGrid";
 import { GuestFinalPreview } from "./guest/GuestFinalPreview";
 import { GuestVibeSelector } from "./guest/GuestVibeSelector";
@@ -62,7 +64,10 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
   useEffect(() => setMediaReady({}), [shoot.sessionId]);
   const previewsReady = shoot.taken.length > 0 && shoot.taken.every((shot) => mediaReady[shot.mediaId] === true);
   const imageStatus = (id: string, isReady: boolean) => setMediaReady((current) => current[id] === isReady ? current : { ...current, [id]: isReady });
-  const guest = useGuestReview(booth && !!lookId, shoot, boot);
+  // the session whose frame was changed during review; it sees the new composition before saying yes
+  const [reframedSession, setReframedSession] = useState("");
+  const reframed = booth && !!reframedSession && reframedSession === shoot.sessionId;
+  const guest = useGuestReview(booth && (!!lookId || reframed), shoot, boot, reframed);
   // Before a session exists the preview shows the look the guest picked; the backend forgets it when a session ends.
   useEffect(() => {
     if (booth && lookId && shoot.state === "PREVIEW") void api.setLiveLook(lookId).catch(() => {});
@@ -72,9 +77,9 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
   useEffect(() => setPickingLook(""), [shoot.sessionId, shoot.state]);
   const confirming = useRef(false);
   const confirmComposition = () => {
-    if (confirming.current || guest.preview.kind !== "ready" || !guest.view) return;
+    if (confirming.current || guest.preview.kind !== "ready" || !guest.sessionId) return;
     confirming.current = true;
-    const { preview } = guest.preview, sessionId = guest.view.sessionId;
+    const { preview } = guest.preview, sessionId = guest.sessionId;
     void run(async () => {
       try { await api.confirmComposition(sessionId, preview.revision, preview.key); }
       catch (e) { guest.retry(); throw e; } // an out-of-date preview is made again, never saved
@@ -118,6 +123,11 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
   useEffect(() => () => { void sessionGate.reset(); }, []);
 
   const s = shoot;
+  const [streamAspect, setStreamAspect] = useState(0);
+  // everything the shooting area depends on: when any of it changes, the backend is asked again
+  const area = useShootingArea(frame.id, frame.variantId, [s.sessionId, s.state === "PREVIEW" ? "before" : "session", s.taken.length,
+    camera.device?.id, camera.liveView, camera.reconnecting, camera.mode?.width, camera.mode?.height, streamAspect.toFixed(3),
+    settings?.previewMirror, settings?.outputDpi, settings?.printFit, JSON.stringify(settings?.cameraViews ?? null)].join("|"));
   const showPreview = ["PREVIEW", "COUNTDOWN", "CAPTURING"].includes(s.state);
   const resultId = composed && composed.session === s.sessionId ? composed.mediaId : s.resultId;
   const slow = useAfter(camera.reconnecting, 30_000);
@@ -142,6 +152,8 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
         setComposed({ session: s.sessionId, mediaId: m.id });
       } else {
         await api.setSessionFrame(s.sessionId, c.id, c.variantId, c.caption, d.useFirst);
+        guest.close();
+        setReframedSession(s.sessionId);
       }
       setFrame(c);
       toast(formatTranslation(language, "designChanged", { name: c.name }));
@@ -173,9 +185,9 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
     const view = guest.view;
     const look = view?.looks.find((l) => l.id === view.lookId);
     const openLooks = view?.canChange ? () => setPickingLook(view.lookId) : undefined;
-    const approval = guest.approving && view ? (
+    const approval = guest.approving ? (
       <GuestFinalPreview state={guest.preview} language={language} busy={busy} onConfirm={confirmComposition} onBack={guest.close} onRetry={guest.retry}
-        onSkip={view.requirePreviews ? undefined : () => { const slots = guest.slots; void run(() => api.accept(slots)); }} onChangeLook={openLooks} />
+        onSkip={view?.requirePreviews ? undefined : () => { const slots = guest.slots; void run(() => api.accept(slots)); }} onChangeLook={openLooks} />
     ) : undefined;
     const showLooks = !!view && view.thumbnails && view.processed;
     return (
@@ -190,7 +202,7 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
           lookUrl={showLooks ? (id) => guestPhotoUrl(boot, view.sessionId, id, view.revision) : undefined} lookFallback={!view?.requirePreviews}
           lookControl={openLooks && look ? <SecondaryAction icon="swap" className="g-small g-look-btn" disabled={busy} onClick={openLooks}>{t("changeVibe")}<small>{lookName(look, language)}</small></SecondaryAction> : undefined}
           onChangeFrame={onChangeFrame ? () => onChangeFrame(frame) : undefined}
-          selection={selection} previewsReady={previewsReady} onImageStatus={imageStatus} mirrored={!!settings?.previewMirror} onContinue={() => { if (view) guest.open(selection.slots); else void submitChoice(); }} onCancel={() => setAbandon(true)}
+          selection={selection} previewsReady={previewsReady} onImageStatus={imageStatus} area={area} streamAspect={streamAspect} onStreamAspect={setStreamAspect} onContinue={() => { if (view || reframed) guest.open(selection.slots); else void submitChoice(); }} onCancel={() => setAbandon(true)}
           onChangeDesign={() => setChanging(true)} onFinish={finish}
           onRetryPreview={() => { clear(); started.current = false; run(() => api.startPreview()); }}
           onRestartPreview={() => { clear(); run(async () => { await api.stopLiveView(); await api.startPreview(); }); }} onReset={() => { void sessionGate.reset(); }} />
@@ -264,6 +276,7 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
           <div className="pick-count" role="status" aria-live="polite"><b>{formatTranslation(language, "selectedCount", { selected: selection.count, required: selection.required })}</b>
             {" "}<span className="muted">{selection.complete ? formatTranslation(language, "selectionReady", { count: selection.required }) : selection.remaining === 1 ? t("chooseMoreOne") : formatTranslation(language, "chooseMoreMany", { count: selection.remaining })}</span></div>
           <PhotoSelectGrid candidates={s.taken} selection={selection} mediaUrl={mediaUrl} language={language} disabled={busy || selection.submitting} onImageStatus={imageStatus}
+            crop={(order) => candidateArea(area, order)} cropShape={area ? area.area.sourceW / area.area.sourceH : 0}
             renderExtra={(shot) => (
               // operator-only: the guest screen has no retake
               <button className="g-pick-retake" disabled={busy || camera.reconnecting} onClick={() => run(() => api.retake(shot.slot))}>{translate(language, "retake")} {formatTranslation(language, "photoNumber", { number: shot.slot + 1 })}</button>

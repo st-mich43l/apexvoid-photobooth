@@ -174,6 +174,7 @@ export function Frames() {
             <h3>{frameDisplayName(f, settings.language)} {f.editable ? <Badge kind="info">{t("customBadge")}</Badge> : !f.builtin ? <Badge kind="warn">{t("fileBadge")}</Badge> : null}</h3>
             <p className="muted small">{categoryLabel(f.category, settings.language)} · {layoutLabel(f.format, settings.language)} · {photoCount(settings.language, f.photos)} · {f.pixelW}×{f.pixelH} px @ {f.dpi} dpi</p>
             {f.variants && f.variants.length > 1 && <label>{t("previewColor")} <select value={variants[f.id] ?? ""} onChange={(e) => setVariants((cur) => ({ ...cur, [f.id]: e.target.value }))}><option value="">{t("defaultLabel")}</option>{f.variants.map((v) => <option key={v.id} value={v.id}>{variantDisplayName(f, v, settings.language)}</option>)}</select></label>}
+            {f.warnings?.map((w) => <p key={w} className="small frame-warning"><Badge kind="warn">{t("frameAreaBadge")}</Badge> {t(`warn_${w}`)}</p>)}
             <label className="inline"><input type="checkbox" checked={f.enabled} disabled={busy} onChange={(e) => { if (!e.target.checked && enabledCount === 1 && f.enabled) setPendingHide(f); else void toggle(f, e.target.checked); }} aria-label={tf("offerFrameAria", { name: frameDisplayName(f, settings.language), format: layoutLabel(f.format, settings.language) })} /> {t("offeredInBooth")}</label>
             <div className="row">
               <button aria-label={tf(f.favorite ? "unpinFrame" : "pinFrame", { name: frameDisplayName(f, settings.language) })} onClick={() => favorite(f)} disabled={busy}>{f.favorite ? `★ ${t("favorite")}` : `☆ ${t("favorite")}`}</button>
@@ -191,7 +192,7 @@ export function Frames() {
       </div>
       {building && (
         <FrameBuilder initial={building.def} isNew={building.isNew} notes={building.notes} knownAssets={building.assets} onClose={() => setBuilding(null)}
-          onSaved={(saved) => { setBuilding(null); load(); toast(`${tf("frameSavedToast", { name: saved.name })}${t(saved.enabled ? "savedAndOffered" : "savedNotOffered")}`); }} />
+          onSaved={(saved) => { setBuilding(null); load(); toast(`${tf("frameSavedToast", { name: saved.name })}${t(saved.enabled ? "savedAndOffered" : "savedNotOffered")}`); saved.warnings?.forEach((w) => toast(t(`warn_${w}`), "err")); }} />
       )}
       {pendingHide && <Confirm title={t("hideLastTitle")} danger confirmLabel={t("hideFrame")} onNo={() => setPendingHide(null)} onYes={() => { const pending = pendingHide; setPendingHide(null); if (pending === "bulk") void bulk(false); else void toggle(pending, false); }} body={<p>{t("hideLastHint")}</p>} />}
       {removing && (

@@ -126,5 +126,4 @@ export function explainFit(f: Fit, name: string, language?: string): string {
 }
 
 export const choiceOf = (f: Frame, variantId: string, caption: string): FrameChoice =>
-  ({ id: f.id, name: f.name, builtin: f.builtin, variantId, caption: f.captionEnabled ? caption.trim() : "", photos: f.photos, format: f.format,
-    photoSlots: f.slots.map(({ photo, w, h, focusX, focusY }) => ({ photo, w, h, focusX, focusY })), dpi: f.dpi, borderIn: f.borderIn });
+  ({ id: f.id, name: f.name, builtin: f.builtin, variantId, caption: f.captionEnabled ? caption.trim() : "", photos: f.photos, format: f.format });

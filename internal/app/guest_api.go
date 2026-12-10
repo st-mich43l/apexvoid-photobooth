@@ -561,13 +561,18 @@ func (s *Service) GenerateCompositionPreview(sessionID string, revision int, slo
 	if err != nil || sn.State != capture.Review {
 		return none, failed
 	}
+	// Sessions without a guest choice of look have revision 0 and only get a preview after a change of frame (below).
 	snap, err := s.sessionSnapshot(sessionID)
-	if err != nil || snap.Guest == nil || snap.Guest.Revision != revision {
+	if err != nil || (snap.Guest == nil && revision != 0) || (snap.Guest != nil && snap.Guest.Revision != revision) {
 		return none, failed
 	}
 	defer s.live.yield()()
 	t, assets, rc, ref, err := s.sessionFrame(sessionID)
 	if err != nil {
+		return none, failed
+	}
+	// Without a choice of look there is nothing to approve, unless the frame was changed after the photos were taken.
+	if snap.Guest == nil && !frameChanged(ref) {
 		return none, failed
 	}
 	photos, err := s.selectedPhotos(sn, slots, t.Photos())
@@ -617,7 +622,11 @@ func (s *Service) GenerateCompositionPreview(sessionID string, revision int, slo
 		return none, failed
 	}
 	s.guest.draft = d
-	return CompositionPreview{Key: d.key, Revision: revision, LookID: snap.Guest.LookID, Width: w, Height: h, Status: compositionStatus(snap, applied)}, nil
+	out := CompositionPreview{Key: d.key, Revision: revision, Width: w, Height: h, Status: compositionStatus(snap, applied)}
+	if snap.Guest != nil {
+		out.LookID = snap.Guest.LookID
+	}
+	return out, nil
 }
 
 // selectedPhotos validates a choice against the capture on screen.
@@ -665,6 +674,9 @@ func compositionStatus(snap enhancement.Snapshot, applied string) string {
 	case rec.BeautyFallback == "" && rec.BeautyProfile != "" && !rec.BeautyApplied && rec.Photos > 0 && rec.SkippedBeautyPhotos == rec.Photos:
 		return "no_face"
 	case rec.Applied:
+		if snap.Guest == nil {
+			return "applied"
+		}
 		if l, ok := snap.Guest.Look(snap.Guest.LookID); ok && l.Limited {
 			return "color_only"
 		}

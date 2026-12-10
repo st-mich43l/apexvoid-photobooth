@@ -31,6 +31,7 @@ While Booth Mode is on:
 | The mode and the PIN | `EnterBooth`, `LeaveBooth`, `VerifyKioskPin`, `VerifyKioskPinDetailed` |
 | Screen state, without folder paths | `Bootstrap`, `GetSettings`, `LibraryStatus`, `BoothReadiness`, `CameraStatus`, `ShootState`, `VideoState` |
 | Choosing and shooting | `ListFrames` (switched-on frames only), `GuestEnhancementOptions`, `EnhancementPresets`, `PrepareMode` (photo only), `StartPreview`, `StopLiveView`, `StartShooting`, `StartGuestShooting`, `AcceptSelectedPhotos`, `CancelShooting`, `ResetShooting`, `RecoverShooting`, `StopRecording` |
+| The shooting area | `ShootingArea` (rectangles and camera shape; no paths, no photographs). The Studio inspector's `InspectShootingArea`, `ShootingGridPreview`, `CalibrationGrid` and `SetCameraView` are refused |
 | The live preview | `SetLiveLook` (only a look the operator offers, only before a session), `LivePreviewStatus` (no diagnostics) |
 | The session on screen only | `SessionEnhancement`, `SetSessionLook`, `GenerateCompositionPreview`, `ConfirmComposition`, `SetSessionFrame`, `ComposeSession`, `GetMedia` (no paths or hashes), `PrintResult` (the finished picture) |
 

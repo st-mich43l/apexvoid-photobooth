@@ -56,11 +56,11 @@ afterEach(cleanup);
 describe("Studio navigation", () => {
   it("daily operations first, everything else under Tools, and no page lost", () => {
     expect(NAV_MAIN.map(([id]) => id)).toEqual(["dashboard", "prepare", "camera", "printer", "frames", "enhance", "gallery"]);
-    expect(NAV_TOOLS.map(([id]) => id)).toEqual(["photo", "video", "settings", "diagnostics"]);
+    expect(NAV_TOOLS.map(([id]) => id)).toEqual(["photo", "video", "shooting", "settings", "diagnostics"]);
     render(<Studio onBooth={vi.fn()} />);
     const nav = screen.getByRole("navigation", { name: "Studio navigation" });
     expect(within(within(nav).getByRole("group", { name: "Daily" })).getAllByRole("button")).toHaveLength(7);
-    expect(within(within(nav).getByRole("group", { name: "Tools" })).getAllByRole("button")).toHaveLength(4);
+    expect(within(within(nav).getByRole("group", { name: "Tools" })).getAllByRole("button")).toHaveLength(5);
   });
   it("asks a page with unsaved work before leaving it, by navigation or by opening the booth", async () => {
     const onBooth = vi.fn();

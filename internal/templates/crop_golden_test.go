@@ -10,10 +10,9 @@ import (
 	"testing"
 )
 
-// The capture guide in the Booth UI (frontend/src/features/booth/captureGeometry.ts) must show exactly the part of the
-// photograph the compositor will use. This test pins the compositor's crops for representative frames and camera
-// sizes in testdata/slotcrops.json; the frontend test reads the same file and requires its own calculation to match.
-// Regenerate after an intentional compositor change with:  UPDATE_GOLDEN=1 go test ./internal/templates -run SlotCropGolden
+// This test pins the compositor's crops for representative frames and camera sizes in testdata/slotcrops.json, so a
+// change to the crop rule is a visible, deliberate change: the shooting area drawn in the booth is computed from the same
+// function (shooting.go). Regenerate with:  UPDATE_GOLDEN=1 go test ./internal/templates -run SlotCropGolden
 
 type cropGoldenSlot struct {
 	X      float64 `json:"x"`

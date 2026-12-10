@@ -1,10 +1,11 @@
 import { formatTranslation, photoCount, translate } from "../../../shared/i18n";
 import { frameDisplayName } from "../../../shared/frameInfo";
-import { useMemo, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Icon } from "../../../shared/icons";
 import type { CameraStatus, FrameChoice, ShootSnapshot } from "../../../shared/types";
-import { LivePreview } from "../../../shared/ui";
-import { guideStyles, previewFovFor, resolveCaptureGuide } from "../captureGeometry";
+import type { ShootingArea } from "../../../shared/types";
+import { candidateArea } from "../captureGeometry";
+import { ShotStage } from "./ShotStage";
 import type { PhotoSelection } from "../photoSelection";
 import { selectGridShape } from "../photoSelection";
 import { Fit, GuestMessage, LayoutBadge, LoadingState, PrimaryAction, SecondaryAction } from "./parts";
@@ -28,7 +29,11 @@ export interface GuestShootProps {
   mediaUrl: (id: string, kind: "preview" | "thumb") => string; frameUrl: (id: string, variantId: string, width: number, caption?: string) => string;
   resultId?: string; finishing: boolean; print: ReactNode; previewsReady?: boolean; onImageStatus?: (id: string, ready: boolean) => void;
   /** The guest's photo choice for this session (shared model, see photoSelection.ts). */
-  selection: PhotoSelection; mirrored?: boolean;
+  selection: PhotoSelection;
+  /** Where to stand and what each window keeps, from the backend; absent while unknown. */
+  area?: ShootingArea;
+  /** width / height of the live stream's frames (0 until the first one), and where to report it. */
+  streamAspect: number; onStreamAspect: (aspect: number) => void;
   onStart: () => void; onChangeFrame?: () => void; onContinue: () => void; onCancel: () => void;
   onChangeDesign: () => void; onFinish: () => void; onRetryPreview: () => void; onReset: () => void;
   /** Stops the live view and starts it again (the booth operator's recovery when the preview is frozen or black). */
@@ -62,12 +67,8 @@ export function GuestShoot(p: GuestShootProps) {
   const t = (key: Parameters<typeof translate>[1]) => translate(p.language, key);
   const warningKey = s.warningCode === "retake_failed" ? "warningRetake" : s.warningCode === "camera_reconnecting" ? "warningReconnect" : s.warningCode === "composition_failed" ? "warningComposition" : "warningGeneric";
   const live = s.state === "PREVIEW" || s.state === "COUNTDOWN" || s.state === "CAPTURING";
-  // The capture guide comes from the frame's photo windows and the camera alone. It is fixed before the first photo and
-  // does not look at which photo is being taken, so every candidate is framed the same way.
-  const [liveAr, setLiveAr] = useState(() => (camera.mode && camera.mode.width > 0 && camera.mode.height > 0 ? camera.mode.width / camera.mode.height : 3 / 2));
-  const guide = useMemo(() => resolveCaptureGuide(frame, { liveAspect: liveAr, mirrored: !!p.mirrored, fov: previewFovFor(camera.device?.driver, camera.device?.name) }),
-    [frame, liveAr, p.mirrored, camera.device?.driver, camera.device?.name]);
-  const guideCss = guide ? guideStyles(guide) : null;
+  // frames whose windows differ too much, or a camera whose pictures cannot be matched, get words instead of edges
+  const noGuide = !!p.area && !p.area.guide && p.area.camera.present && p.area.liveAspect > 0;
   const ordered = [...s.taken].sort((a, b) => a.slot - b.slot);
   const sel = p.selection;
   const cd = p.countdownSeconds;
@@ -89,11 +90,8 @@ export function GuestShoot(p: GuestShootProps) {
         <>
           <div className="g-stage-wrap">
             <div className="g-stage">
-              {guide && guideCss ? (
-                <div className="g-shot-target" style={guideCss.box} aria-label={t("framingGuide")} data-guide={guide.mode}>
-                  <LivePreview styled className="g-live" mediaStyle={guideCss.media} onAspect={(a) => { if (s.state === "PREVIEW") setLiveAr(a); }} />
-                </div>
-              ) : <LivePreview styled className="g-live" onAspect={(a) => { if (s.state === "PREVIEW") setLiveAr(a); }} />}
+              <ShotStage area={p.area} streamAspect={p.streamAspect} onAspect={p.onStreamAspect} language={p.language} />
+              {noGuide && s.state === "PREVIEW" && <p className="g-live-note" role="status">{t("guestKeepCentre")}</p>}
               {p.liveFallback && s.state === "PREVIEW" && <p className="g-live-note" role="status">{t("liveGuestRaw")}</p>}
               {s.state !== "PREVIEW" && <PhotoSteps language={p.language} total={s.shots} taken={s.taken.length} current={s.slot} />}
               {s.state === "COUNTDOWN" && s.remaining > 0 && (
@@ -153,7 +151,8 @@ export function GuestShoot(p: GuestShootProps) {
                 {p.lookControl}
               </div>
             </div>
-            <PhotoSelectGrid candidates={ordered} selection={sel} mediaUrl={p.mediaUrl} language={p.language} disabled={p.busy || sel.submitting || camera.reconnecting} onImageStatus={p.onImageStatus} lookUrl={p.lookUrl} lookFallback={p.lookFallback} />
+            <PhotoSelectGrid candidates={ordered} selection={sel} mediaUrl={p.mediaUrl} language={p.language} disabled={p.busy || sel.submitting || camera.reconnecting} onImageStatus={p.onImageStatus} lookUrl={p.lookUrl} lookFallback={p.lookFallback}
+              crop={(order) => candidateArea(p.area, order)} cropShape={p.area ? p.area.area.sourceW / p.area.area.sourceH : 0} />
             {!(p.previewsReady ?? true) && <p className="g-media-hint" role="status">{t("preparingPhotos")}</p>}
           </div>
           <div className="g-actions">

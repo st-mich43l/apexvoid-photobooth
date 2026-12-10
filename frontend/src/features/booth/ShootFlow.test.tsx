@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Frame, FrameChoice, ShootSnapshot } from "../../shared/types";
 
 const h = vi.hoisted(() => ({
-  api: { startPreview: vi.fn(), startShooting: vi.fn(), cancelShooting: vi.fn(), resetShooting: vi.fn(), recoverShooting: vi.fn(), retake: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), setSessionFrame: vi.fn(), composeSession: vi.fn(), printResult: vi.fn(), stopLiveView: vi.fn() },
+  api: { startPreview: vi.fn(), startShooting: vi.fn(), cancelShooting: vi.fn(), resetShooting: vi.fn(), recoverShooting: vi.fn(), retake: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), setSessionFrame: vi.fn(), composeSession: vi.fn(), printResult: vi.fn(), stopLiveView: vi.fn(), shootingArea: vi.fn(), sessionEnhancement: vi.fn(), compositionPreview: vi.fn(), confirmComposition: vi.fn() },
   S: {} as Record<string, unknown>,
 }));
 vi.mock("../../app/state", () => ({ useApp: () => h.S }));
@@ -13,6 +13,7 @@ vi.mock("../printer/PrintPanel", () => ({ PrintPanel: () => <div data-testid="pr
 vi.mock("../../shared/ui", async (orig) => ({ ...(await orig<typeof import("../../shared/ui")>()), LivePreview: () => <div data-testid="live" />, SimulatedRibbon: () => null }));
 import { ShootFlow } from "./ShootFlow";
 import { sessionGate } from "./sessionGate";
+import { shootingArea } from "../../test/shootingFixtures";
 
 const FRAME: FrameChoice = { id: "four", name: "Four", variantId: "", caption: "", photos: 4, format: "2×6 strip" };
 const snap = (state: ShootSnapshot["state"], o: Partial<ShootSnapshot> = {}): ShootSnapshot =>
@@ -35,6 +36,37 @@ describe("ShootFlow with a pre-selected frame", () => {
     expect(screen.queryByRole("radiogroup", { name: "Number of photographs" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Start shooting/ }));
     expect(h.api.startShooting).toHaveBeenCalledWith("four", "rose", "Hi");
+  });
+
+  it("the whole journey draws one backend area: before the countdown, through capture, and on the photos to choose", async () => {
+    const kept = [1, 2, 3, 4].map(() => ({ x: 0.1, y: 0, w: 0.8, h: 1 }));
+    h.api.shootingArea.mockResolvedValue(shootingArea({ rect: kept[0], photoAreas: kept }));
+    const view = render(<ShootFlow variant="booth" frame={FRAME} />);
+    const guide = () => view.container.querySelector(".g-shot-target")?.getAttribute("style");
+    await waitFor(() => expect(h.api.shootingArea).toHaveBeenCalledWith("four", ""));
+    await waitFor(() => expect(guide()).toBe("left: 10%; top: 0%; width: 80%; height: 100%;"));
+    expect(h.api.startShooting).not.toHaveBeenCalled(); // resolved before the first countdown
+
+    for (const [state, n] of [["COUNTDOWN", 0], ["CAPTURING", 1], ["COUNTDOWN", 2]] as const) {
+      h.S.shoot = snap(state, { shots: 6, slot: n, remaining: 2, taken: taken(n) });
+      view.rerender(<ShootFlow variant="booth" frame={FRAME} />);
+      await waitFor(() => expect(guide(), `${state} ${n}`).toBe("left: 10%; top: 0%; width: 80%; height: 100%;"));
+    }
+    // a camera that comes back delivering another size is asked about again
+    const before = h.api.shootingArea.mock.calls.length;
+    h.S.camera = { ...(h.S.camera as object), mode: { width: 1280, height: 720 } };
+    view.rerender(<ShootFlow variant="booth" frame={FRAME} />);
+    await waitFor(() => expect(h.api.shootingArea.mock.calls.length).toBeGreaterThan(before));
+
+    h.S.shoot = snap("REVIEW", { shots: 6, taken: taken(6) });
+    view.rerender(<ShootFlow variant="booth" frame={FRAME} />);
+    await waitFor(() => expect(view.container.querySelectorAll(".g-pick-tile").length).toBe(6));
+    for (const img of view.container.querySelectorAll(".g-pick-tile img")) {
+      Object.defineProperties(img, { naturalWidth: { configurable: true, value: 1920 }, naturalHeight: { configurable: true, value: 1280 } });
+      fireEvent.load(img);
+    }
+    // every candidate, also the two beyond the frame's four windows, shows the part that stays
+    await waitFor(() => expect(view.container.querySelectorAll(".g-pick-crop").length).toBe(6));
   });
 
   it("shows the selected frame beside the live view and the photo count on the button", () => {
@@ -114,6 +146,28 @@ describe("ShootFlow with a pre-selected frame", () => {
       expect(screen.queryByRole("button", { name: /Use the first/ })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Use this design" }));
       await waitFor(() => expect(h.api.setSessionFrame).toHaveBeenCalledWith("S1", "three", "", "", false));
+    });
+
+    it("the new frame's composition is shown and approved before it is saved, even without a choice of look", async () => {
+      h.api.compositionPreview.mockResolvedValue({ key: "k1", revision: 0, width: 600, height: 1800, status: "applied" });
+      await open();
+      fireEvent.click(screen.getByRole("radio", { name: /other4/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Use this design" }));
+      await waitFor(() => expect(h.api.setSessionFrame).toHaveBeenCalled());
+      // choose the four photos in order, then continue: the composition comes first, nothing is saved yet
+      for (const tile of await waitFor(() => { const t = screen.getAllByRole("button", { pressed: false }).filter((b) => b.classList.contains("g-pick-tile")); expect(t.length).toBe(4); return t; })) {
+        const img = tile.querySelector("img")!;
+        Object.defineProperties(img, { naturalWidth: { configurable: true, value: 640 }, naturalHeight: { configurable: true, value: 427 } });
+        fireEvent.load(img);
+        fireEvent.click(tile);
+      }
+      fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
+      await waitFor(() => expect(h.api.compositionPreview).toHaveBeenCalledWith("S1", 0, [0, 1, 2, 3]));
+      expect(h.api.accept).not.toHaveBeenCalled();
+      const approve = await screen.findByRole("button", { name: /Looks good|Save|Confirm|Use this/ });
+      fireEvent.click(approve);
+      await waitFor(() => expect(h.api.confirmComposition).toHaveBeenCalledWith("S1", 0, "k1"));
+      expect(h.api.accept).not.toHaveBeenCalled();
     });
 
     it("after saving, a frame for fewer photos still needs an explicit 'use the first N'", async () => {

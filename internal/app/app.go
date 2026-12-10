@@ -85,8 +85,9 @@ type Service struct {
 	guestSources   *sourceCache                   // its decoded photos; emptied when it ends
 	thumbs         *thumbWorker                   // prepares guest thumbnails in the background
 	studio         *studioState
-	live           *liveState  // the enhanced camera preview (live_api.go)
-	access         accessState // Booth Mode restrictions (access.go)
+	live           *liveState   // the enhanced camera preview (live_api.go)
+	stillSizes     captureSizes // photograph sizes the cameras really delivered (shooting_api.go)
+	access         accessState  // Booth Mode restrictions (access.go)
 
 	mu       sync.Mutex
 	frames   frameCache // frame preview renders
@@ -225,7 +226,7 @@ func New(o Options) (*Service, error) {
 
 	s.live = s.newLive()
 	s.eng = capture.New(capture.Options{
-		Camera: s.mgr, Store: s.store, Tick: o.Tick, CaptureRetries: 1,
+		Camera: s.mgr, Store: shootStore{s.store, s}, Tick: o.Tick, CaptureRetries: 1,
 		IsSimulated:       func() bool { st := s.mgr.Status(); return st.Device != nil && st.Device.Simulated },
 		Finalize:          s.finalizeStrip,
 		BeginSession:      s.beginSession,
