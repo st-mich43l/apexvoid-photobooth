@@ -310,3 +310,4 @@ and firmware, lens, camera aspect setting, app version, who ran it and the date.
 | O9 | Two sessions in a row with different frames; unplug and replug the camera during the second | Each session shows its own frame's guide; the guide is right after reconnecting | UNVERIFIED |
 | O10 | Change the design after the photos are taken | The new composition is shown before approval and matches what is printed | UNVERIFIED |
 | O11 | Touchscreen, landscape and portrait, 100 % and 150 % scaling, English and Vietnamese | Guide stays on the picture at every size; nothing stretched or jumping during the countdown | UNVERIFIED |
+| O12 | Without restarting the app, run six Booth sessions in a row, then one Studio session | Every choose-your-photos screen loads all photos; the log shows each preview stream closed when its screen is left | UNVERIFIED |
