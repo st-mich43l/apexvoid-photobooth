@@ -160,10 +160,11 @@ jobs:
         env:
           PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
           PE53_EVIDENCE_DIR: ${{ runner.temp }}\pe2-portrait-evidence\pe53-live-beauty
+          PE53_SOAK_SECONDS: "180"
         run: |
           set -o pipefail
-          go test -count=1 -v -timeout 20m -tags embedvision ./internal/enhancement/live -run '^TestLiveBeautyOnLicensedPortraits$' | tee pe53-beauty.log
-          grep -E 'SUMMARY' pe53-beauty.log >> "$GITHUB_STEP_SUMMARY" || true
+          go test -count=1 -v -timeout 25m -tags embedvision ./internal/enhancement/live -run '^TestLiveBeautyOnLicensedPortraits$|^TestLiveBeautySoak$' | tee pe53-beauty.log
+          grep -E 'SUMMARY|SOAK' pe53-beauty.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Attribute public CC fixtures and publish short-lived visual review evidence
         shell: pwsh
         run: |

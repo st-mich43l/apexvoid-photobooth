@@ -13,6 +13,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -489,5 +491,124 @@ func sheet(t *testing.T, dir, name string, jpgs [][]byte, decoded []*image.NRGBA
 		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-frame%02d.jpg", name, i)), b.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// A soak with the real models: the retouch on a swaying portrait, the look
+// changing every few seconds, the diagnostic view opening and closing, and at the
+// end nothing left behind. It is minutes, not the half hour of the simulated
+// endurance run (which cannot open the models); the figures say how the real
+// pipeline behaves for that long on a hosted runner, nothing more.
+func TestLiveBeautySoak(t *testing.T) {
+	root := os.Getenv("PE2_PORTRAIT_FIXTURE_DIR")
+	if root == "" {
+		t.Fatal("PE2_PORTRAIT_FIXTURE_DIR must point at the ephemeral licensed-fixture directory")
+	}
+	total := 120 * time.Second
+	if v := os.Getenv("PE53_SOAK_SECONDS"); v != "" {
+		var n int
+		if _, err := fmt.Sscanf(v, "%d", &n); err == nil && n > 0 {
+			total = time.Duration(n) * time.Second
+		}
+	}
+	model := openModels(t)
+	jpgs, _ := liveFrames(t, model, filepath.Join(root, "portrait-woman-cc-by-2.0.jpg"), liveScenes[0], 90)
+	soft, _ := enhancement.BeautyProfile("soft")
+	both := warm(1)
+	both.Beauty = soft
+	looks := []Recipe{both, {Enabled: true, Beauty: soft, Name: "beauty"}, warm(1), both, {}}
+
+	goroutines := runtime.NumGoroutine()
+	src := newFakeSource()
+	e := New(src, Options{Faces: func() (FaceModel, error) { return borrowed{model}, nil }})
+	e.SetRecipe(both)
+	viewer, err := e.Subscribe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frames, retouchedLooks int
+	var ages []float64
+	var gap, longest time.Duration
+	var last time.Time
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			o, err := viewer.Next(ctx)
+			if err != nil {
+				return
+			}
+			now := time.Now()
+			if !last.IsZero() {
+				gap = now.Sub(last)
+				longest = max(longest, gap)
+			}
+			last = now
+			frames++
+			ages = append(ages, float64(o.ProcessedAt.Sub(o.CapturedAt))/float64(time.Millisecond))
+		}
+	}()
+	start := time.Now()
+	var diag *Subscription
+	var diagOpened, switches int
+	for i := 0; time.Since(start) < total; i++ {
+		src.pushNow(jpgs[i%len(jpgs)])
+		time.Sleep(time.Until(start.Add(time.Duration(i+1) * time.Second / 30)))
+		if i%150 == 149 { // every five seconds
+			switches++
+			e.SetRecipe(looks[switches%len(looks)])
+			if looks[switches%len(looks)].retouch() {
+				retouchedLooks++
+			}
+		}
+		if i%210 == 100 { // the diagnostic view for two seconds
+			if diag, err = e.SubscribeFaces(); err != nil {
+				t.Fatal(err)
+			}
+			diagOpened++
+		}
+		if i%210 == 160 && diag != nil {
+			diag.Close()
+			diag = nil
+		}
+	}
+	e.SetRecipe(both)
+	time.Sleep(2 * time.Second)
+	st := e.Status()
+	if diag != nil {
+		diag.Close()
+	}
+	stop()
+	<-done
+	viewer.Close()
+	time.Sleep(time.Second)
+	faces := e.FaceStatus()
+	after := e.Status()
+	e.Close()
+	time.Sleep(500 * time.Millisecond)
+	slices.Sort(ages)
+	p := func(q float64) float64 {
+		if len(ages) == 0 {
+			return 0
+		}
+		return ages[min(len(ages)-1, int(q*float64(len(ages))))]
+	}
+	t.Logf("SOAK %s: %d frames shown (%.1f per second), frame age p50 %.0f ms p95 %.0f ms, longest gap %v; %d looks changed, %d with the retouch, diagnostic view opened %d times",
+		total, frames, float64(frames)/total.Seconds(), p(0.5), p(0.95), longest.Round(time.Millisecond), switches, retouchedLooks, diagOpened)
+	t.Logf("SOAK retouch: stage %d, steps %d, frames %d, faces enhanced %d, rejected %d %v, p50 %.1f p95 %.1f ms; level %s, fallbacks %d, errors %d",
+		st.Beauty.Stage, st.Beauty.Steps, st.Beauty.Frames, st.Beauty.FacesEnhanced, st.Beauty.Rejected, st.Beauty.Reasons, st.Beauty.P50, st.Beauty.P95, st.Level.Name, st.Fallbacks, st.Errors)
+	t.Logf("SOAK end: subscribers %d, analysis %q, goroutines %d at the start and %d after the engine closed", after.Subscribers, faces.State, goroutines, runtime.NumGoroutine())
+	if st.Beauty.Frames == 0 {
+		t.Errorf("the retouch never ran: %+v", st.Beauty)
+	}
+	if after.Subscribers != 0 || faces.State != FacesOff {
+		t.Errorf("left running: %d viewers, analysis %q", after.Subscribers, faces.State)
+	}
+	if n := runtime.NumGoroutine(); n > goroutines+3 {
+		t.Errorf("%d goroutines after, %d before", n, goroutines)
+	}
+	if longest > 3*time.Second {
+		t.Errorf("the picture stood still for %v", longest)
 	}
 }
