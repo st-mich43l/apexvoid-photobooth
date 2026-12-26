@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/live"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/presets"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/settings"
 )
@@ -171,5 +172,40 @@ func patchEnhancementBooth(t *testing.T, s *Service, mode string) {
 	cur.Enhancement.Live.Beauty.AllowInBooth = true
 	if err := s.settings.Save(cur); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// PE-5.3 must not open a stream of its own: the retouch rides on the one
+// processor the live preview already has, and the diagnostics' viewers come and
+// go without touching it (the v0.6.1 leak, the limit of camera streams and the
+// eviction of the oldest are tested in stream_limit_test.go).
+func TestTheRetouchOpensNoStreamOfItsOwn(t *testing.T) {
+	s, _ := liveApp(t)
+	liveOn(t, s, "golden-film")
+	beautyOn(t, s)
+	viewers := []*subscriber{subscribe(t, liveURL(s)), subscribe(t, liveURL(s))}
+	until(t, "two viewers", func() bool { return s.live.engine.Status().Subscribers == 2 })
+	for _, mode := range []string{"beauty", "both", "color", "both", "beauty"} {
+		patchEnhancement(t, s, map[string]any{"live": map[string]any{"mode": mode}})
+		if n := s.live.engine.Status().Subscribers; n != 2 {
+			t.Fatalf("mode %s: %d viewers of the preview, want 2", mode, n)
+		}
+	}
+	for range 5 { // the operator opens the diagnostics and goes back
+		d := subscribe(t, facesURL(s))
+		until(t, "three viewers", func() bool { return s.live.engine.Status().Subscribers == 3 })
+		d.close()
+		until(t, "two viewers again", func() bool { return s.live.engine.Status().Subscribers == 2 })
+	}
+	s.EnterBooth()
+	if n := s.live.engine.Status().Subscribers; n != 2 {
+		t.Fatalf("entering the booth: %d viewers", n)
+	}
+	for _, v := range viewers {
+		v.close()
+	}
+	until(t, "no viewers", func() bool { return s.live.engine.Status().Subscribers == 0 })
+	if st := s.live.engine.FaceStatus(); st.State != live.FacesOff {
+		t.Fatalf("with nobody watching the analysis is %q", st.State)
 	}
 }
