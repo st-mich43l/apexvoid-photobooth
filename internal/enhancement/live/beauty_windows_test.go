@@ -165,7 +165,9 @@ type change struct {
 	area      int
 }
 
-func lumaOf(p []uint8) float64 { return 0.299*float64(p[0]) + 0.587*float64(p[1]) + 0.114*float64(p[2]) }
+func lumaOf(p []uint8) float64 {
+	return 0.299*float64(p[0]) + 0.587*float64(p[1]) + 0.114*float64(p[2])
+}
 
 func compare(base, enh *image.NRGBA, ref reference, protect *image.Gray) change {
 	var c change
