@@ -74,7 +74,7 @@ ears).
 - **Not done:** reshaping, slimming, eye or teeth work, sharpening, grain or any generative step. There is no new model.
 
 Differences from the still-photo retouch ([SKIN_ENHANCEMENT.md](SKIN_ENHANCEMENT.md)): the live one uses the guided filter
-(the still one a per-pixel bilateral filter that is 10 to 50 times slower at this size), reads the mask from a tracker and
+(the still one a per-pixel bilateral filter that is about 12 to 60 times slower at this size, 12 ms against 1 ms for one face in a 720p frame at radius 2 and 59 ms at radius 5), reads the mask from a tracker and
 not from a full analysis of the frame, and cannot see the whole photograph, so it is more cautious about where it acts. It
 smooths somewhat more strongly than the still pass at the same setting, and a still photograph will not be identical to what
 the guest saw live.

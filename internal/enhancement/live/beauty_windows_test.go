@@ -40,7 +40,8 @@ import (
 //	PE53_EVIDENCE_DIR         where the contact sheets and the report go
 //
 // The first two fixtures are the tuning material; the other two were not looked
-// at when the limits were chosen. This is evidence about the machinery on
+// at when the tilt, appearance and stage limits were chosen. All four are played in
+// every run, so it is no blind test of anything changed after seeing these numbers. This is evidence about the machinery on
 // hosted-runner CPUs. It says nothing about people, cameras or the N100.
 
 // changeLevel is the largest difference that is not counted as a change. Both
@@ -552,9 +553,15 @@ func TestLiveBeautySoak(t *testing.T) {
 	start := time.Now()
 	var diag *Subscription
 	var diagOpened, switches int
+	var cost50, cost95 []float64 // sampled every second while the retouch is on
 	for i := 0; time.Since(start) < total; i++ {
 		src.pushNow(jpgs[i%len(jpgs)])
 		time.Sleep(time.Until(start.Add(time.Duration(i+1) * time.Second / 30)))
+		if i%30 == 29 {
+			if b := e.Status().Beauty; b.Active && b.Faces > 0 && b.P95 > 0 {
+				cost50, cost95 = append(cost50, b.P50), append(cost95, b.P95)
+			}
+		}
 		if i%150 == 149 { // every five seconds
 			switches++
 			e.SetRecipe(looks[switches%len(looks)])
@@ -596,8 +603,17 @@ func TestLiveBeautySoak(t *testing.T) {
 	}
 	t.Logf("SOAK %s: %d frames shown (%.1f per second), frame age p50 %.0f ms p95 %.0f ms, longest gap %v; %d looks changed, %d with the retouch, diagnostic view opened %d times",
 		total, frames, float64(frames)/total.Seconds(), p(0.5), p(0.95), longest.Round(time.Millisecond), switches, retouchedLooks, diagOpened)
-	t.Logf("SOAK retouch: stage %d, steps %d, frames %d, faces enhanced %d, rejected %d %v, p50 %.1f p95 %.1f ms; level %s, fallbacks %d, errors %d",
-		st.Beauty.Stage, st.Beauty.Steps, st.Beauty.Frames, st.Beauty.FacesEnhanced, st.Beauty.Rejected, st.Beauty.Reasons, st.Beauty.P50, st.Beauty.P95, st.Level.Name, st.Fallbacks, st.Errors)
+	slices.Sort(cost50)
+	slices.Sort(cost95)
+	at := func(v []float64, q float64) float64 {
+		if len(v) == 0 {
+			return 0
+		}
+		return v[min(len(v)-1, int(q*float64(len(v))))]
+	}
+	t.Logf("SOAK retouch: stage %d, steps %d, frames %d, faces enhanced %d, rejected %d %v; level %s, fallbacks %d, errors %d",
+		st.Beauty.Stage, st.Beauty.Steps, st.Beauty.Frames, st.Beauty.FacesEnhanced, st.Beauty.Rejected, st.Beauty.Reasons, st.Level.Name, st.Fallbacks, st.Errors)
+	t.Logf("SOAK retouch cost over %d one-second samples: p50 median %.1f ms, p95 median %.1f ms, worst p95 %.1f ms", len(cost95), at(cost50, 0.5), at(cost95, 0.5), at(cost95, 1))
 	t.Logf("SOAK end: subscribers %d, analysis %q, goroutines %d at the start and %d after the engine closed", after.Subscribers, faces.State, goroutines, runtime.NumGoroutine())
 	if st.Beauty.Frames == 0 {
 		t.Errorf("the retouch never ran: %+v", st.Beauty)
