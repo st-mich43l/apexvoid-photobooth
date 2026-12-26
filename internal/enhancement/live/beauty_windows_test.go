@@ -24,10 +24,13 @@ import (
 )
 
 // The live retouch (PE-5.3) on licensed photographs moving across a picture, with
-// the bundled models. Four recipes see the same frames: the camera's own
-// (Original), the colour look, the retouch alone, and both. For every frame that
-// two of them showed, what the retouch changed is measured against what the
-// full still analysis of that very frame says about skin and protected features.
+// the bundled models. Four recipes see the same frames: the same pipeline with
+// nothing to do (a colour look too faint to see, so every frame is decoded,
+// resized, encoded and sent like any other), the colour look, the retouch alone,
+// and both. What the retouch changed is the difference to the recipe without it
+// that showed the same frame, measured against what the full still analysis of
+// that very frame says about skin and protected features. Comparing with the
+// camera's own JPEG would count the second JPEG generation as retouch.
 //
 //	PE2_PORTRAIT_FIXTURE_DIR  the licensed fixtures (as for PE-5.2)
 //	PE53_EVIDENCE_DIR         where the contact sheets and the report go
@@ -36,9 +39,11 @@ import (
 // at when the limits were chosen. This is evidence about the machinery on
 // hosted-runner CPUs. It says nothing about people, cameras or the N100.
 
-// changeLevel is the smallest difference that counts as "this pixel was changed":
-// above what a second JPEG generation and the colour grade's rounding do alone.
-const changeLevel = 8
+// changeLevel is the largest difference that is not counted as a change. Both
+// pictures of a pair go through the same pipeline, so what is left above it is the
+// retouch (and the few JPEG blocks it touches); the retouch itself is gentle and
+// a higher level would not see it on a face this small.
+const changeLevel = 3
 
 type liveFixture struct {
 	file string
@@ -221,6 +226,7 @@ type liveStat struct {
 	OutsideWorst                int     `json:"outsideWorstPixels"`
 	ProtectedWorst              int     `json:"protectedWorstPixels"`
 	ProtectedMean               float64 `json:"protectedMean"`
+	EffectMean                  float64 `json:"effectMean"`  // mean absolute luma change over the face boxes, levels of 255
 	Flicker                     float64 `json:"flicker"`     // frame-to-frame change of the effect, relative to its mean
 	Transitions                 int     `json:"transitions"` // retouch on <-> off
 	Beauty                      BeautyStatus
@@ -229,8 +235,8 @@ type liveStat struct {
 }
 
 func (s liveStat) String() string {
-	return fmt.Sprintf("%-10s %-24s %-5s %-14s frames %3d retouched %3d  spill %5.1f%% (worst %5d px)  protected mean %6.1f worst %5d  flicker %4.2f transitions %2d  beauty p50 %4.1f p95 %4.1f ms  stage %d",
-		s.Set, s.Fixture, s.Scene, s.Recipe, s.Frames, s.Retouched, 100*s.OutsideShare, s.OutsideWorst, s.ProtectedMean, s.ProtectedWorst, s.Flicker, s.Transitions, s.Beauty.P50, s.Beauty.P95, s.Beauty.Stage)
+	return fmt.Sprintf("%-10s %-24s %-5s %-14s frames %3d retouched %3d  spill %5.1f%% (worst %5d px)  protected mean %6.1f worst %5d  effect %4.2f levels  flicker %4.2f transitions %2d  beauty p50 %4.1f p95 %4.1f ms  stage %d",
+		s.Set, s.Fixture, s.Scene, s.Recipe, s.Frames, s.Retouched, 100*s.OutsideShare, s.OutsideWorst, s.ProtectedMean, s.ProtectedWorst, s.EffectMean, s.Flicker, s.Transitions, s.Beauty.P50, s.Beauty.P95, s.Beauty.Stage)
 }
 
 func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
@@ -254,6 +260,7 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 	still := enhancement.New(enhancement.Options{})
 	soft, _ := enhancement.BeautyProfile("soft")
 	colour := warm(1)
+	pipeline := Recipe{Enabled: true, Name: "pipeline", Config: enhancement.Config{Intensity: 1, Adjustments: enhancement.Adjustments{Temperature: 0.002}}}
 	both := warm(1)
 	both.Beauty = soft
 	beauty := Recipe{Enabled: true, Beauty: soft, Name: "beauty"}
@@ -269,7 +276,7 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 			for _, r := range []struct {
 				name string
 				r    Recipe
-			}{{"colour", colour}, {"beauty", beauty}, {"colour+beauty", both}} {
+			}{{"pipeline", pipeline}, {"colour", colour}, {"beauty", beauty}, {"colour+beauty", both}} {
 				played[r.name], status[r.name] = playRecipe(t, model, r.r, jpgs)
 			}
 			// the full analysis of every sixth frame stands for the others
@@ -283,7 +290,14 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 				}
 				protects[i] = vision.ProtectionMap(decoded[i].Rect, found)
 			}
-			for _, pair := range []struct{ recipe, base string }{{"beauty", ""}, {"colour+beauty", "colour"}} {
+			raws := 0
+			for _, shownFrame := range played["pipeline"] {
+				if shownFrame.raw {
+					raws++
+				}
+			}
+			t.Logf("%s %s: %d frames shown by the pipeline recipe, %d of them raw", name, sc.name, len(played["pipeline"]), raws)
+			for _, pair := range []struct{ recipe, base string }{{"beauty", "pipeline"}, {"colour+beauty", "colour"}} {
 				st := liveStat{Fixture: name, Set: fx.set, Scene: sc.name, Recipe: pair.recipe, Beauty: status[pair.recipe].Beauty, Level: status[pair.recipe].Level.Name}
 				var effects []float64
 				var wasOn, haveWas bool
@@ -293,9 +307,7 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 						continue
 					}
 					var baseImg *image.NRGBA
-					if pair.base == "" {
-						baseImg = decoded[i]
-					} else if b, ok := played[pair.base][i]; ok {
+					if b, ok := played[pair.base][i]; ok {
 						baseImg = decodeNRGBA(t, b.jpeg)
 					} else {
 						continue
@@ -336,6 +348,9 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 					st.ChangedMean /= float64(st.Retouched)
 					st.ProtectedMean /= float64(st.Retouched)
 					var jump, m float64
+					for _, e := range effects {
+						st.EffectMean += e / float64(len(effects))
+					}
 					for k, e := range effects {
 						m += e / float64(len(effects))
 						if k > 0 {
@@ -350,7 +365,7 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 				t.Log(st)
 			}
 			if out != "" {
-				sheet(t, out, name+"-"+sc.name, decoded, played, refs, still, soft)
+				sheet(t, out, name+"-"+sc.name, jpgs, decoded, played, refs, still, soft)
 			}
 		}
 	}
@@ -407,7 +422,7 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 // sheet writes one contact sheet: the face of a frame in the camera's own picture,
 // with the colour look, the retouch, both, the full still enhancement, and where
 // the retouch changed the picture.
-func sheet(t *testing.T, dir, name string, decoded []*image.NRGBA, played map[string]map[int]shown, refs map[int]reference, still *enhancement.Engine, soft enhancement.BeautyConfig) {
+func sheet(t *testing.T, dir, name string, jpgs [][]byte, decoded []*image.NRGBA, played map[string]map[int]shown, refs map[int]reference, still *enhancement.Engine, soft enhancement.BeautyConfig) {
 	t.Helper()
 	for _, i := range []int{36, 60} {
 		if _, ok := refs[i]; !ok || len(refs[i].faces) == 0 {
@@ -424,11 +439,12 @@ func sheet(t *testing.T, dir, name string, decoded []*image.NRGBA, played map[st
 			draw.Draw(c, c.Rect, img, box.Min, draw.Src)
 			return c
 		}
+		camera := decodeNRGBA(t, jpgs[i])
 		get := func(k string) *image.NRGBA {
 			if s, ok := played[k][i]; ok {
 				return decodeNRGBA(t, s.jpeg)
 			}
-			return decoded[i]
+			return camera
 		}
 		var union *image.Gray = image.NewGray(decoded[i].Rect)
 		for _, a := range refs[i].alpha {
@@ -438,21 +454,21 @@ func sheet(t *testing.T, dir, name string, decoded []*image.NRGBA, played map[st
 		}
 		cfg := warm(1).Config
 		cfg.Beauty = soft
-		full, err := still.ProcessWithSkinRegions(context.Background(), decoded[i], cfg, union, refs[i].faces)
+		full, err := still.ProcessWithSkinRegions(context.Background(), camera, cfg, union, refs[i].faces)
 		if err != nil {
 			t.Fatal(err)
 		}
-		beauty := get("beauty")
+		beauty, plain := get("beauty"), get("pipeline")
 		diff := image.NewNRGBA(decoded[i].Rect)
 		for p := 0; p < len(diff.Pix); p += 4 {
 			d := 0
 			for k := 0; k < 3; k++ {
-				d = max(d, int(math.Abs(float64(beauty.Pix[p+k])-float64(decoded[i].Pix[p+k]))))
+				d = max(d, int(math.Abs(float64(beauty.Pix[p+k])-float64(plain.Pix[p+k]))))
 			}
-			v := uint8(min(255, d*8))
+			v := uint8(min(255, d*16))
 			diff.Pix[p], diff.Pix[p+1], diff.Pix[p+2], diff.Pix[p+3] = v, v, v, 255
 		}
-		panels = append(panels, crop(decoded[i]), crop(get("colour")), crop(beauty), crop(get("colour+beauty")), crop(toNRGBA(full)), crop(diff))
+		panels = append(panels, crop(camera), crop(get("colour")), crop(beauty), crop(get("colour+beauty")), crop(toNRGBA(full)), crop(diff))
 		const gap = 4
 		h := 360
 		w := box.Dx() * h / box.Dy()
@@ -466,7 +482,7 @@ func sheet(t *testing.T, dir, name string, decoded []*image.NRGBA, played map[st
 		if err := jpeg.Encode(&b, sheet, &jpeg.Options{Quality: 92}); err != nil {
 			t.Fatal(err)
 		}
-		// Original | colour | retouch | colour + retouch | still enhancement | where the retouch changed it (x8)
+		// Original | colour | retouch | colour + retouch | still enhancement | where the retouch changed it (x16)
 		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-frame%02d.jpg", name, i)), b.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}

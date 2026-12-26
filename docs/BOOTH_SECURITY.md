@@ -32,14 +32,17 @@ While Booth Mode is on:
 | Screen state, without folder paths | `Bootstrap`, `GetSettings`, `LibraryStatus`, `BoothReadiness`, `CameraStatus`, `ShootState`, `VideoState` |
 | Choosing and shooting | `ListFrames` (switched-on frames only), `GuestEnhancementOptions`, `EnhancementPresets`, `PrepareMode` (photo only), `StartPreview`, `StopLiveView`, `StartShooting`, `StartGuestShooting`, `AcceptSelectedPhotos`, `CancelShooting`, `ResetShooting`, `RecoverShooting`, `StopRecording` |
 | The shooting area | `ShootingArea` (rectangles and camera shape; no paths, no photographs). The Studio inspector's `InspectShootingArea`, `ShootingGridPreview`, `CalibrationGrid` and `SetCameraView` are refused |
-| The live preview | `SetLiveLook` (only a look the operator offers, only before a session), `LivePreviewStatus` (no diagnostics) |
+| The live preview | `SetLiveLook` (only a look the operator offers, only before a session), `LivePreviewStatus` (enabled, look name, processing and fallback only: no metrics, mode, retouch counters, reasons or geometry) |
 | The session on screen only | `SessionEnhancement`, `SetSessionLook`, `GenerateCompositionPreview`, `ConfirmComposition`, `SetSessionFrame`, `ComposeSession`, `GetMedia` (no paths or hashes), `PrintResult` (the finished picture) |
 
 `access_test.go` enumerates the service by reflection: a new method that is
 neither guarded nor listed fails the build.
 
 `FacialAnalysisStatus` (experimental live facial analysis: counts, timings and
-temporary track numbers) is not listed, so it is refused.
+temporary track numbers) is not listed, so it is refused. The operator's live
+status carries the requested and effective mode and the retouch counters; the
+booth's `LivePreviewStatus` carries none of them (a test checks the response for
+metrics, retouch, mask, face, track, reason, mode and stage fields).
 
 - With a PIN set, switching to a substitute camera from the booth screen needs a
   correct PIN entered in the last minute, used once.
@@ -59,9 +62,13 @@ application, so the mode is checked as well.
 | `/frame/*`, `/preview.mjpg`, `/snapshot.jpg` | allowed: sample artwork and the live camera |
 | `/live.mjpg` | allowed: the live camera with the look chosen by the backend. A request cannot name a look, a session or a photo |
 
-**Live facial analysis** runs only while the operator is watching
-`/faces.mjpg`. `EnterBooth` ends those streams, so nothing is analysed on behalf
-of a guest. Positions and skin regions exist in memory only: they are not written
+**Live facial analysis** runs for the operator watching `/faces.mjpg`, and for the
+live skin retouch (PE-5.3) while a viewer watches `/live.mjpg` and the look includes
+a retouch. `EnterBooth` ends the diagnostic streams. In Booth Mode the retouch is
+shown only if the operator ticked **Allow in Booth Mode** (off by default, and
+experimental); a guest who picks the Original look gets no retouch, the settings of
+a session are frozen when it starts, and a fallback never rewrites the stored look.
+The last viewer leaving stops the analysis and clears its state. Positions and skin regions exist in memory only: they are not written
 to the database, the log or the media library, are forgotten when the stream
 ends or the camera restarts, and track numbers start again from 1. No one is
 recognised or matched across sessions. See
