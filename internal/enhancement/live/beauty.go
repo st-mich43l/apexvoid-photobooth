@@ -6,6 +6,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/vision"
 )
 
 // Live beauty (PE-5.3): which faces of a frame may be retouched, and how much
@@ -241,6 +243,7 @@ func regionsOf(f *Faces, chosen []Face, w, h int, alpha *image.Gray) []skinRegio
 	for _, face := range chosen {
 		s := face.Skin
 		f.writeSkin(alpha, s)
+		protectFeatures(alpha, f.Orientation, face, w, h)
 		a := storedFromUpright(f.Orientation, Point{s.Place.X, s.Place.Y})
 		b := storedFromUpright(f.Orientation, Point{s.Place.X + s.Place.W, s.Place.Y + s.Place.H})
 		rect := image.Rect(int(min(a.X, b.X)*float64(w)), int(min(a.Y, b.Y)*float64(h)),
@@ -252,4 +255,38 @@ func regionsOf(f *Faces, chosen []Face, w, h int, alpha *image.Gray) []skinRegio
 		out = append(out, skinRegion{rect: rect, radius: radius, tone: skinTone{y: float32(t.Y), cb: float32(t.Cb), cr: float32(t.Cr), ok: t.OK}})
 	}
 	return out
+}
+
+// protectFeatures keeps the retouch off the eyes, nose tip, mouth and ears of a
+// face where the tracker has them in this very frame. The mask has holes there
+// from when it was made; the face may have moved since, and a mask carried a few
+// frames is a few pixels off, so a hole alone would let the retouch land on a
+// moving eye. Only ever lowers alpha, and only for this face's own features.
+func protectFeatures(alpha *image.Gray, orient int, face Face, w, h int) {
+	if face.State != TrackTracked {
+		return
+	}
+	turned := orient == 6 || orient == 8 // stored sideways: upright width runs down the stored picture
+	for i, lm := range face.Landmarks {
+		rx, ry := vision.ProtectedRadii(i)
+		hr, vr := rx*face.Box.W*float64(w), ry*face.Box.H*float64(h)
+		if turned {
+			hr, vr = ry*face.Box.H*float64(w), rx*face.Box.W*float64(h)
+		}
+		if hr < 0.5 || vr < 0.5 {
+			continue
+		}
+		c := storedFromUpright(orient, lm)
+		cx, cy := c.X*float64(w), c.Y*float64(h)
+		x0, x1 := max(0, int(cx-1.25*hr)), min(w, int(cx+1.25*hr)+2)
+		y0, y1 := max(0, int(cy-1.25*vr)), min(h, int(cy+1.25*vr)+2)
+		for y := y0; y < y1; y++ {
+			row := alpha.Pix[y*alpha.Stride:]
+			for x := x0; x < x1; x++ {
+				if k := vision.ProtectedKeep(math.Hypot((float64(x)+0.5-cx)/hr, (float64(y)+0.5-cy)/vr)); k < 1 {
+					row[x] = uint8(float64(row[x])*k + 0.5)
+				}
+			}
+		}
+	}
 }

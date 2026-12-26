@@ -24,13 +24,15 @@ import (
 )
 
 // The live retouch (PE-5.3) on licensed photographs moving across a picture, with
-// the bundled models. Four recipes see the same frames: the same pipeline with
-// nothing to do (a colour look too faint to see, so every frame is decoded,
-// resized, encoded and sent like any other), the colour look, the retouch alone,
-// and both. What the retouch changed is the difference to the recipe without it
-// that showed the same frame, measured against what the full still analysis of
-// that very frame says about skin and protected features. Comparing with the
-// camera's own JPEG would count the second JPEG generation as retouch.
+// the bundled models. Three engines see the same frames: the colour look, the
+// retouch alone, and both. What the retouch changed is the difference to the same
+// frame made without it: the colour look for the colour engines, and for the
+// retouch alone the renderer's own plain pass (decode, resize, encode, no grade),
+// which is what it would have sent had it found nothing to retouch. It is
+// measured against what the full still analysis of that very frame says about
+// skin and protected features. The camera's own JPEG is no baseline: it would
+// count the second JPEG generation as retouch, and a colour grade that does
+// nothing is not one either (it still changes the chroma of sharp edges).
 //
 //	PE2_PORTRAIT_FIXTURE_DIR  the licensed fixtures (as for PE-5.2)
 //	PE53_EVIDENCE_DIR         where the contact sheets and the report go
@@ -260,7 +262,6 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 	still := enhancement.New(enhancement.Options{})
 	soft, _ := enhancement.BeautyProfile("soft")
 	colour := warm(1)
-	pipeline := Recipe{Enabled: true, Name: "pipeline", Config: enhancement.Config{Intensity: 1, Adjustments: enhancement.Adjustments{Temperature: 0.002}}}
 	both := warm(1)
 	both.Beauty = soft
 	beauty := Recipe{Enabled: true, Beauty: soft, Name: "beauty"}
@@ -276,7 +277,7 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 			for _, r := range []struct {
 				name string
 				r    Recipe
-			}{{"pipeline", pipeline}, {"colour", colour}, {"beauty", beauty}, {"colour+beauty", both}} {
+			}{{"colour", colour}, {"beauty", beauty}, {"colour+beauty", both}} {
 				played[r.name], status[r.name] = playRecipe(t, model, r.r, jpgs)
 			}
 			// the full analysis of every sixth frame stands for the others
@@ -290,14 +291,16 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 				}
 				protects[i] = vision.ProtectionMap(decoded[i].Rect, found)
 			}
-			raws := 0
-			for _, shownFrame := range played["pipeline"] {
-				if shownFrame.raw {
-					raws++
+			plain := newRenderer()
+			played["plain"] = map[int]shown{}
+			for i, j := range jpgs {
+				out, _, err := plain.render(renderJob{src: j, maxShort: ladder[1].MaxShort})
+				if err != nil {
+					t.Fatal(err)
 				}
+				played["plain"][i] = shown{jpeg: out}
 			}
-			t.Logf("%s %s: %d frames shown by the pipeline recipe, %d of them raw", name, sc.name, len(played["pipeline"]), raws)
-			for _, pair := range []struct{ recipe, base string }{{"beauty", "pipeline"}, {"colour+beauty", "colour"}} {
+			for _, pair := range []struct{ recipe, base string }{{"beauty", "plain"}, {"colour+beauty", "colour"}} {
 				st := liveStat{Fixture: name, Set: fx.set, Scene: sc.name, Recipe: pair.recipe, Beauty: status[pair.recipe].Beauty, Level: status[pair.recipe].Level.Name}
 				var effects []float64
 				var wasOn, haveWas bool
@@ -458,7 +461,7 @@ func sheet(t *testing.T, dir, name string, jpgs [][]byte, decoded []*image.NRGBA
 		if err != nil {
 			t.Fatal(err)
 		}
-		beauty, plain := get("beauty"), get("pipeline")
+		beauty, plain := get("beauty"), get("plain")
 		diff := image.NewNRGBA(decoded[i].Rect)
 		for p := 0; p < len(diff.Pix); p += 4 {
 			d := 0

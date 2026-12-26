@@ -126,9 +126,14 @@ func (m skinModel) protection(y, cb, cr float64) float64 {
 // softEllipse is 1 outside the ellipse's outer edge and 0 inside its inner edge,
 // with a smooth ramp in between (the PE-2 holes were binary).
 func softEllipse(dx, dy float64) float64 {
-	d := math.Hypot(dx, dy)
-	return ramp(d, 0.75, 1.25)
+	return ProtectedKeep(math.Hypot(dx, dy))
 }
+
+// ProtectedKeep is how much of an effect may reach a point that is d away from a
+// landmark, in units of that landmark's ProtectedRadii ellipse: none inside it,
+// all of it from a quarter beyond, a linear ramp in between. It is the same edge
+// refineFaceMask gives the still pipeline's mask.
+func ProtectedKeep(d float64) float64 { return ramp(d, 0.75, 1.25) }
 
 // ProtectedRadii is the ellipse kept out of the skin mask around landmark i, as
 // fractions of the face box. Landmark order: left eye, right eye, nose, mouth,
