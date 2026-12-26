@@ -118,9 +118,10 @@ than 3 levels.
   appearance and stage limits were first chosen (from synthetic scenes and the simulator), but it is not a clean hold-out
   for this change, and nothing here should be read as a blind test.**
 
-### Results (run 3, current code)
+### Results (runs 3 and 4, current retouch code)
 
-Hosted GitHub Windows x64 runner, real bundled models, 90 frames per scene at 30 a second, 8 scenes (4 fixtures × 2
+Hosted GitHub Windows x64 runners (run 3 and, a repeat of the same retouch code a short time later, run 4, which landed on
+a faster machine; the per-scene table is run 3), real bundled models, 90 frames per scene at 30 a second, 8 scenes (4 fixtures × 2
 motions), every sixth frame analysed. **Spill** is the share of changed pixels outside the full analysis' skin region
 widened by a few pixels; **protected** is changed pixels on the full analysis' protected feature ellipses (eyes,
 brows, nose tip, lips, ears) in an analysed frame, mean and worst; **effect** is the mean absolute luma change over the
@@ -155,6 +156,20 @@ status (guard, window set-up and retouch, for up to two faces).
 | held out | retouch alone | 48 | 30 (62 %) | 0.16 % | 135 |
 | held out | colour and retouch | 46 | 23 (50 %) | 0.58 % | 143 |
 
+Run 4 (the same retouch code on another hosted runner; only comments and the soak's sampling had changed):
+
+| Set | Recipe | Analysed frames | Retouched | Changed pixels outside the skin | Worst protected pixels in a frame | Retouch stage p50 / p95 over its 8 scenes |
+| --- | --- | --- | --- | --- | --- | --- |
+| tuning | retouch alone | 48 | 42 (88 %) | 0.18 % | 117 | 2.6–3.5 ms / 3.7–5.7 ms |
+| tuning | colour and retouch | 45 | 39 (87 %) | 0.53 % | 157 | 2.4–3.4 ms / 4.0–5.0 ms |
+| held out | retouch alone | 48 | 40 (83 %) | 0.17 % | 311 | 3.6–6.2 ms / 4.9–8.6 ms |
+| held out | colour and retouch | 48 | 40 (83 %) | 0.62 % | 498 | 3.7–6.1 ms / 5.1–10.1 ms |
+
+The two runs differ most in speed and in how often the retouch was on: the same code is on for 50–71 % of analysed frames
+on the slower runner and 83–88 % on the faster, which is consistent with a slower machine delivering older masks that the guard
+refuses, but that was not separated. **Hosted runners vary by a factor of two between runs; no figure here is a stable property of the code.** The two-faces
+scene shows the largest feature-protection numbers (up to 498 changed pixels in one frame, mean 137–198 in the fast scene).
+
 What this says, and what it does not:
 
 - **Where the retouch lands.** Of the pixels it changed by more than 3 levels, 0.1 to 1.0 % per scene lay outside the
@@ -168,27 +183,30 @@ What this says, and what it does not:
 - **The effect is gentle.** The mean luma change over a face box is 0.15 to 0.31 of 255 levels with the Soft profile on
   faces about 200 pixels wide: pore-scale smoothing on a small face changes little. Whether guests would see it, or want
   more, is not answered by these figures. Stronger settings, larger faces and higher resolutions change this.
-- **The retouch is on for 50 to 71 % of analysed frames overall, and for much less in the fast scenes** (1 to 7 of 12),
+- **The retouch is on for 50 to 88 % of analysed frames overall (depending on the runner), and for fewer in the fast scenes** (1 to 9 of 12),
   because the guard removes a face the moment its mask is not valid (`hold_expired`, `hold_waiting`, moved, changed). That is
   by design: a face that moves fast is shown as the camera saw it. The consequence is that fast movement blinks the retouch
   on and off; the transitions column is large for those scenes. A fade-in after a valid mask returns could soften that
   without weakening any rule, and was left out of this release.
-- **Cost.** 5.4 to 8.1 ms p50 and 8.1 to 12.6 ms p95 per frame for the stage on the hosted runner, with one or two faces of
+- **Cost.** 2.4 to 8.1 ms p50 and 3.7 to 12.6 ms p95 per frame for the stage across the two runs (the per-scene table above is the slower one), with one or two faces of
   about 200 px at 960×540 (face detection and tracking run on other threads and are not in this figure). That is inside the
-  15 ms engineering target on this machine and says nothing about an Intel N100. The two-faces scene ended at stage 1 (one
-  face) in three of its four engine runs: the adaptive stage works; it also shows that this runner is not far from the budget.
+  15 ms engineering target on this machine and says nothing about an Intel N100. On the slower runner the two-faces scene ended at stage 1 (one
+  face) in three of its four engine runs: the adaptive stage works; it also shows that a runner can be not far from the budget. On the faster one every scene stayed at stage 0.
 - Two of the three first-run bugs above were in the measurement, not the retouch. All three were found because the numbers
   looked wrong; there is no independent check of the evaluation itself, and it has not been reviewed by anyone else.
 
-### Soak with the real models (3 minutes, hosted Windows runner)
+### Soak with the real models (3 minutes, hosted Windows runners, two runs)
 
 A swaying licensed portrait at 30 fps for 3 minutes, a new look every 5 seconds (colour and retouch, retouch alone, colour
 alone, colour and retouch, Original), the diagnostic view opened 26 times for about 2 seconds, and shut down cleanly:
 
-- 4,468 frames shown, 24.8 per second; frame age (the camera frame's arrival to its publication) p50 27 ms, p95 49 ms; the longest gap between frames
-  91 ms (engineering targets: about 24 fps, p95 under 100 ms).
-- 36 look changes (22 with the retouch). 2,566 frames with the retouch; 53 faces rejected (`hold_waiting` 47, `hold_expired`
-  6); stage 0 and no stage steps at the end, no fallbacks, no errors, level `balanced` at the end.
+- Run 3: 4,468 frames shown, 24.8 per second; frame age (the camera frame's arrival to its publication) p50 27 ms, p95 49 ms;
+  the longest gap between frames 91 ms. Run 4: 4,481 frames, 24.9 per second; frame age p50 17 ms, p95 24 ms; longest gap
+  79 ms (engineering targets: about 24 fps, p95 under 100 ms).
+- Retouch stage cost, sampled every second while the retouch was on (run 4): median p50 3.2 ms, median p95 4.5 ms, worst
+  p95 6.7 ms over 110 samples.
+- 36 look changes (22 with the retouch). 2,566 frames with the retouch in run 3 (53 faces rejected: `hold_waiting` 47, `hold_expired` 6) and 2,624 in run 4 (7 rejected,
+  all `hold_waiting`); stage 0 and no stage steps at the end, no fallbacks, no errors, level `balanced` at the end.
 - At the end: no viewers, the analysis off, the goroutine count the same as at the start (2 and 2).
 
 Three minutes on a hosted runner is not 30 minutes on a booth computer. The 30-minute and 100-session runs are the
