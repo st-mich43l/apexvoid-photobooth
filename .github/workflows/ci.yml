@@ -155,6 +155,16 @@ jobs:
           set -o pipefail
           go test -count=1 -v -tags embedvision ./internal/enhancement/live -run '^TestBundledModels' | tee pe52-faces.log
           grep -E 'frames shown' pe52-faces.log >> "$GITHUB_STEP_SUMMARY" || true
+      - name: PE-5.3 live beauty on licensed portraits with the bundled models
+        shell: bash
+        env:
+          PE2_PORTRAIT_FIXTURE_DIR: ${{ runner.temp }}\pe2-portrait-fixtures
+          PE53_EVIDENCE_DIR: ${{ runner.temp }}\pe2-portrait-evidence\pe53-live-beauty
+          PE53_SOAK_SECONDS: "180"
+        run: |
+          set -o pipefail
+          go test -count=1 -v -timeout 25m -tags embedvision ./internal/enhancement/live -run '^TestLiveBeautyOnLicensedPortraits$|^TestLiveBeautySoak$' | tee pe53-beauty.log
+          grep -E 'SUMMARY|SOAK' pe53-beauty.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Attribute public CC fixtures and publish short-lived visual review evidence
         shell: pwsh
         run: |
@@ -173,6 +183,8 @@ jobs:
           The images in pe4-guest-compositions are booth print compositions of the same four fixtures, processed with the guest looks of the PE-4 tests; compositions using a CC BY-SA 4.0 fixture are shared under CC BY-SA 4.0.
 
           The images in pe52-live-faces are frames of an animation of the Mark Sherman portrait (the first fixture above) moving across a picture, with the PE-5.2 live facial analysis drawn on them: face box, landmarks, track number and skin region (green) with the protected eyes, brows and lips left clear. They are an operator diagnostic from a hosted runner, not evidence about people or hardware.
+
+          The images in pe53-live-beauty are contact sheets of the PE-5.3 live skin retouch on the four fixtures above moving across a picture (a swaying and a fast scene), left to right: the camera's own picture, the colour look, the retouch alone, the colour look with the retouch, the full still-photo enhancement of the same frame, and where the retouch changed the picture (sixteen times amplified). Contact sheets of the Bearded Man and the Human faces fixtures are shared under CC BY-SA 4.0. They are an engineering measurement on a hosted runner; they are not evidence about people, cameras, guests or the N100.
 
           The four-panel comparison is arranged as Original (top-left), Natural (top-right), Soft (bottom-left), and Studio (bottom-right); face-detail crops use the same order. Each profile is processed independently against the same source, face regions, and inferred mask. The mask overlay uses magenta to show inferred skin coverage. A separate detector overlay marks each face box and sparse landmark, with matching confidence and normalized geometry in a text manifest. These public fixtures are narrow technical examples and do not establish demographic coverage or professional photo quality.
           '@ | Set-Content (Join-Path $evidence 'ATTRIBUTION.md') -Encoding utf8

@@ -146,25 +146,18 @@ The preview follows the [Booth Mode boundary](BOOTH_SECURITY.md):
 MJPEG over the existing local server. Measured raw delivery adds about 1 ms at
 the 95th percentile, so there is no measured reason for WebSocket or WebRTC.
 
-## PE-5.2: facial analysis (built, experimental) and PE-5.3: live beauty (design only)
+## PE-5.2: facial analysis and PE-5.3: live skin retouch (both experimental)
 
-**PE-5.2** now exists: an operator-only, off-by-default analysis that finds and tracks faces in the live camera frames and keeps
-temporary skin masks. It changes nothing on screen except a diagnostic picture in Studio. See
+**PE-5.2** is an off-by-default analysis that finds and tracks faces in the live camera frames and keeps temporary skin masks. See
 [PE5_2_LIVE_FACIAL_ANALYSIS.md](PE5_2_LIVE_FACIAL_ANALYSIS.md) and
 [LIVE_FACE_TRACKING_BENCHMARKS.md](LIVE_FACE_TRACKING_BENCHMARKS.md).
 
-**PE-5.3, live beauty, is not built.** Skin enhancement stays **Experimental** and is not shown live. What PE-5.2 settled for it:
-
-- **Runtime:** the embedded LiteRT, with the XNNPACK delegate for the live segmenter. No new runtime.
-- **Detection input:** a 320 px copy of the frame, searched every 125–333 ms; the multi-scale still detector does not run per frame.
-- **Frequency:** optical-flow tracking on every frame (about 1–2 ms for a few faces); skin masks about every 250 ms per face.
-- **Identity:** every result carries the camera stream, frame, configuration revision and model it came from.
-- **Stability:** masks are carried only while recent (500 ms), the face has not moved or resized much and still looks the same; otherwise
-  no mask. Showing no retouch is better than retouching the wrong place.
-- **Several faces:** positions only; at most four masks, the largest faces first. No recognition, nothing stored.
-- **Sharing:** one thread uses the models; Studio and composition pause it.
-- **Gate:** an extra, separately switched mode above `color`, and a measured budget on the booth computer before it is offered. The contract
-  PE-5.3 would use is in the PE-5.2 document.
+**PE-5.3** builds the live skin retouch on it: smoothing, tone, light and redness on up to two faces, inside validated skin only,
+before the colour look, in the same renderer and the same `/live.mjpg` stream. It is **experimental and off by default**: the
+operator chooses a retouch **Mode** in Studio, and Booth Mode shows it only when the operator also ticks **Allow in Booth Mode**. It
+adapts under load by giving up the retouch first and the colour look after. A mask that stops being valid is removed in that very
+frame; it is not faded. See [PE5_3_LIVE_BEAUTY.md](PE5_3_LIVE_BEAUTY.md) and
+[LIVE_BEAUTY_BENCHMARKS.md](LIVE_BEAUTY_BENCHMARKS.md). Nothing about captured photographs, prints or recorded video changes.
 
 ## Roadmap status
 
@@ -178,7 +171,7 @@ temporary skin masks. It changes nothing on screen except a diagnostic picture i
 | PE-4 guest choice | Released; booth hardware checks not done |
 | PE-5.0, PE-5.1 live colour | Implemented, tested with simulated cameras |
 | PE-5.2 live facial analysis | Implemented as an experimental operator diagnostic; tested with simulated cameras and licensed clips |
-| PE-5.3 live beauty | Design above only |
+| PE-5.3 live skin retouch | Implemented as an experimental, off-by-default operator option; tested with simulated cameras and licensed photographs; real hardware, the N100 and independent photographic review not done |
 
 Also not done: Canon EOS R100 acceptance, DNP print acceptance, WebView2
 touchscreen acceptance, any Intel N100 measurement, and video recording

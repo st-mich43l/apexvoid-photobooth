@@ -311,3 +311,38 @@ and firmware, lens, camera aspect setting, app version, who ran it and the date.
 | O10 | Change the design after the photos are taken | The new composition is shown before approval and matches what is printed | UNVERIFIED |
 | O11 | Touchscreen, landscape and portrait, 100 % and 150 % scaling, English and Vietnamese | Guide stays on the picture at every size; nothing stretched or jumping during the countdown | UNVERIFIED |
 | O12 | Without restarting the app, run six Booth sessions in a row, then one Studio session | Every choose-your-photos screen loads all photos; the log shows each preview stream closed when its screen is left | UNVERIFIED |
+
+## P. PE-5.3 experimental live skin retouch (real camera and desktop window)
+
+Status of every row: **UNVERIFIED**. The live retouch was tested with simulated cameras, a headless browser, a laptop and
+hosted Windows runners (moving licensed photographs) only. Use the portable executable on the booth machine, in Studio:
+**Live preview → Mode → Skin retouch** (or **Colour and skin retouch**) with a skin profile applied. Setup:
+[PE5_3_LIVE_BEAUTY.md](PE5_3_LIVE_BEAUTY.md). Ask the people in front of the camera first, and do not keep pictures of their
+faces without their consent. Record each row as **PASS**, **FAIL** or **UNVERIFIED**, with machine and CPU, Windows version,
+camera and firmware, lens and distance, lighting, display and scaling, app version, who ran it and the date. A step that was
+not run stays **UNVERIFIED**; the simulator is not a substitute.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| P1 | Upgrade from a settings file written by 0.6.1 | Mode is **Colour style**; no retouch anywhere until chosen | UNVERIFIED |
+| P2 | One person at booth distance, Mode **Skin retouch**, compare with **Original** (Studio's before/after) | Skin is smoother and more even, pores and lashes are not erased, no wax, no halo at the jaw, hairline or glasses; eyes, brows, lips, teeth and nostrils are untouched | UNVERIFIED |
+| P3 | The same with **Colour and skin retouch** | The retouch is under the colour look, not on top of it; no colour bleed beyond the skin | UNVERIFIED |
+| P4 | Move the head slowly, then quickly; tilt it; turn it to a profile; look down | The effect stays on the face or goes off; it is never left on the background or the hair | UNVERIFIED |
+| P5 | Step towards the camera, back, out of the picture and in again | The effect follows the size; none remains after leaving; it comes back within about a second | UNVERIFIED |
+| P6 | Two people, then three, passing in front of each other | At most two faces are retouched; each effect stays on one face; none where faces overlap; no swaps or flicker between similar faces | UNVERIFIED |
+| P7 | A hand, a phone or a prop in front of the face | No smoothing on the hand or prop | UNVERIFIED |
+| P8 | Glasses, facial hair, a range of skin tones and ages (with consent) | Record who gets no effect, a weak one or a bad one | UNVERIFIED |
+| P9 | Dim light, strong back light, a modelling lamp | Record where the effect disappears or looks wrong | UNVERIFIED |
+| P10 | Ten minutes on the booth machine: record Diagnostics → Skin retouch (stage, faces, p50 and p95, rejected and the top reasons), the preview frame rate and frame age p95, CPU and memory | Engineering targets, not claims: about 24 fps at 720p, frame age p95 under 100 ms, retouch p95 under 15 ms. Record what is true | UNVERIFIED |
+| P11 | The same on the Intel N100 booth computer (not claimed by anyone until this row is run) | Record the stage the booth settles at; the colour look is kept if the retouch is given up | UNVERIFIED |
+| P12 | Take a photograph with the retouch on; compare the saved file, the review picture and the print with a photograph taken with the preview off | The saved file and the print are exactly as before: live retouch never changes captured bytes | UNVERIFIED |
+| P13 | Take photographs while the retouch is on, repeatedly | Capture is as fast as with the retouch off; the preview resumes afterwards | UNVERIFIED |
+| P14 | Booth Mode with **Allow in Booth Mode** off, then on | Off: no retouch for guests whatever the mode; on: the guest's preview is retouched; a guest who picks **Original** gets none | UNVERIFIED |
+| P15 | Change the mode in Studio during a Booth session | The session keeps the look it started with | UNVERIFIED |
+| P16 | Open Diagnostics (faces) during a retouch, then close it; then enter Booth | The retouch continues when Diagnostics closes; Booth shows no boxes or counters anywhere | UNVERIFIED |
+| P17 | Unplug and replug the camera, with the retouch on, during the preview and during a countdown | The preview recovers; no old frame, no old mask | UNVERIFIED |
+| P18 | Six Booth sessions in a row with the retouch on, loading the photos each time | Every choose-your-photos screen loads all photos (the 0.6.1 stream fix still holds) | UNVERIFIED |
+| P19 | Two hours with the retouch on | No growing delay or memory, no stuck picture; the log shows streams closed | UNVERIFIED |
+| P20 | WebView2 window: touchscreen, portrait and landscape, mirrored and not, English and Vietnamese | The mode, faces and booth controls are reachable by touch and nothing is clipped; the guide and countdown line up with the picture | UNVERIFIED |
+| P21 | Canon EOS R100 and a webcam, mounted in portrait and landscape | The retouch is on the face in each; geometry matches CG-1 (O) | UNVERIFIED |
+| P22 | Independent look at the pictures of P2–P9 by someone who is not the developer | Written verdict. Without a favourable verdict and P10/P11, the retouch stays experimental and off for guests | UNVERIFIED |

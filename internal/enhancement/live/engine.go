@@ -22,6 +22,9 @@ type look struct {
 	key      string
 	bypass   bool // nothing to do to a frame
 	colour   bool // frames are graded
+	retouch  bool // skin is retouched (when the models are there)
+	params   retouchParams
+	maxFaces int
 
 	once   sync.Once
 	cube   *cube
@@ -50,15 +53,23 @@ type Engine struct {
 	cancel context.CancelFunc // of the running pipeline; nil when idle
 	wg     sync.WaitGroup
 
-	look   *look
-	yield  int
-	faces  *analysis                  // nil without Options.Faces
-	watch  map[*Subscription]struct{} // viewers that asked for facial analysis
-	ctl    controller
-	box    *mailbox
-	pace   pacer
-	busy   int
-	failed int // consecutive processing failures
+	look            *look
+	yield           int
+	faces           *analysis                  // nil without Options.Faces
+	watch           map[*Subscription]struct{} // viewers that asked for facial analysis
+	ctl             controller
+	guard           *skinGuard // which faces a frame's retouch may use
+	stage           int        // beauty ladder (stageFull … stageOff)
+	bsince          time.Time  // last change of stage
+	bdwell          time.Duration
+	bwent           bool // the last change was back up
+	bsteps          uint64
+	bfaces          int // retouched in the latest frame
+	bframe, bfacesN uint64
+	box             *mailbox
+	pace            pacer
+	busy            int
+	failed          int // consecutive processing failures
 
 	latest    *Output
 	published chan struct{} // closed and replaced on every change of latest
@@ -84,7 +95,9 @@ func New(src Source, o Options) *Engine {
 	}
 	if o.Faces != nil {
 		e.faces = newAnalysis(o.Faces, o.now)
+		e.guard = newSkinGuard(e.faces.current)
 	}
+	e.bdwell = minDwellUp
 	return e
 }
 
@@ -98,11 +111,51 @@ func (e *Engine) SetRecipe(r Recipe) {
 		e.look.recipe.Name = r.Name
 		return
 	}
-	e.look = &look{revision: e.look.revision + 1, recipe: r, key: key, bypass: r.bypass(), colour: r.colour()}
+	e.look = &look{revision: e.look.revision + 1, recipe: r, key: key, bypass: r.bypass(), colour: r.colour(),
+		retouch: r.retouch(), params: r.params(), maxFaces: r.maxFaces()}
 	e.failed = 0
 	e.ctl.rawUntil = time.Time{}
+	e.setStage(stageFull) // a new look starts at its best
+	e.bdwell = minDwellUp
 	e.restartMeasurements()
 	e.clearLatest()
+	e.syncFaces()
+}
+
+// setStage moves the beauty ladder; the caller holds the lock.
+func (e *Engine) setStage(s int) {
+	if e.stage != s {
+		e.stage = s
+		e.bsince = e.opts.now()
+		if e.faces != nil {
+			e.faces.setEconomy(s >= stageEconomy)
+		}
+	}
+}
+
+// beautyOn reports that frames are retouched now: asked for, the models can be
+// used, nothing with priority is running, and the preview can afford it. The
+// caller holds the lock.
+func (e *Engine) beautyOn() bool {
+	if !e.look.retouch || e.faces == nil || e.stage >= stageOff || e.yield > 0 || e.subs == 0 {
+		return false
+	}
+	switch e.faces.state() {
+	case FacesUnavailable, FacesUnsupported, FacesFailing:
+		return false
+	}
+	return true
+}
+
+// syncFaces starts or stops the one facial analysis: it runs for the viewers of
+// the diagnostics and for a retouch that is on, and never twice. The caller
+// holds the lock.
+func (e *Engine) syncFaces() {
+	if e.faces == nil {
+		return
+	}
+	want := len(e.watch) > 0 || (e.look.retouch && e.subs > 0 && e.stage < stageOff && e.yield == 0)
+	e.faces.setActive(want)
 }
 
 // SetQuality changes the configured ceiling and whether to adapt below it.
@@ -121,6 +174,7 @@ func (e *Engine) SetQuality(quality string, adaptive bool) {
 func (e *Engine) Yield() (resume func()) {
 	e.mu.Lock()
 	e.yield++
+	e.syncFaces() // the retouch gives way: capture, composition and recording come first
 	e.mu.Unlock()
 	if e.faces != nil {
 		e.faces.pause(true) // the models wait; faces already found are still followed
@@ -136,6 +190,7 @@ func (e *Engine) Yield() (resume func()) {
 			if e.yield == 0 {
 				e.restartMeasurements() // the throttled period says nothing about the machine
 			}
+			e.syncFaces()
 			e.mu.Unlock()
 		})
 	}
@@ -181,7 +236,7 @@ func (e *Engine) SubscribeFaces() (*Subscription, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.watch[s] = struct{}{}
-	e.faces.setActive(true)
+	e.syncFaces()
 	return s, nil
 }
 
@@ -217,6 +272,7 @@ func (e *Engine) Subscribe() (*Subscription, error) {
 	if e.subs == 1 {
 		e.start()
 	}
+	e.syncFaces()
 	return &Subscription{e: e, closed: make(chan struct{})}, nil
 }
 
@@ -227,14 +283,15 @@ func (s *Subscription) Close() {
 		e := s.e
 		e.mu.Lock()
 		defer e.mu.Unlock()
-		if _, ok := e.watch[s]; ok {
-			delete(e.watch, s)
-			if len(e.watch) == 0 {
-				e.faces.setActive(false)
-				e.clearLatest() // it carries the faces
-			}
-		}
+		_, watching := e.watch[s]
+		delete(e.watch, s)
 		e.subs--
+		// the analysis stops when nothing needs it any more; the retouch's own
+		// need does not depend on the diagnostics, so closing them leaves it running
+		e.syncFaces()
+		if watching && len(e.watch) == 0 {
+			e.clearLatest() // it carries the faces
+		}
 		if e.subs == 0 {
 			e.stop()
 		}
@@ -327,6 +384,7 @@ func (e *Engine) dispatch(ctx context.Context, box *mailbox) {
 			e.clearLatest()
 			if e.faces != nil {
 				e.faces.reset()
+				e.guard.reset()
 			}
 		}
 		e.mu.Unlock()
@@ -369,7 +427,7 @@ func (e *Engine) offer(box *mailbox, j job) {
 	}
 	e.received++
 	e.in.add(now)
-	if len(e.watch) == 0 && (e.look.bypass || now.Before(e.ctl.rawUntil)) {
+	if len(e.watch) == 0 && (e.look.bypass || now.Before(e.ctl.rawUntil) || (!e.look.colour && !e.beautyOn())) {
 		e.publish(j, e.look.revision, j.frame.JPEG, true, now, nil)
 		return
 	}
@@ -436,13 +494,15 @@ func (e *Engine) work(ctx context.Context, box *mailbox, id int) {
 		}
 		current, level := e.look, ladder[e.ctl.level]
 		watched := len(e.watch) > 0
-		plain := !current.colour || e.opts.now().Before(e.ctl.rawUntil)
+		beauty := e.beautyOn()
+		stage := e.stage
+		plain := (!current.colour && !beauty) || e.opts.now().Before(e.ctl.rawUntil)
 		e.busy++
 		e.mu.Unlock()
 		if plain {
 			e.pass(j, current, watched)
 		} else {
-			e.process(j, current, level, render, watched)
+			e.process(j, current, level, render, watched, beauty, stage)
 		}
 	}
 }
@@ -475,22 +535,39 @@ func (e *Engine) pass(j job, l *look, watched bool) {
 	e.publish(j, l.revision, j.frame.JPEG, true, e.opts.now(), faces)
 }
 
-func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched bool) {
+func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched, beauty bool, stage int) {
 	start := e.opts.now()
 	var jpg []byte
 	var tm timings
 	var faces *Faces
-	var tap func(image.Image)
-	if watched {
-		tap = func(img image.Image) {
+	var tap func(image.Image) *Faces
+	if watched || beauty {
+		tap = func(img image.Image) (f *Faces) {
 			// analysis failing must leave the colour preview as it is
 			defer func() {
 				if p := recover(); p != nil {
-					faces = nil
+					f = nil
 				}
 			}()
-			faces = e.faces.observe(j.generation, j.frame.Seq, j.frame.At, img, orientationOf(j.frame.JPEG))
+			f = e.faces.observe(j.generation, j.frame.Seq, j.frame.At, img, orientationOf(j.frame.JPEG))
+			if watched {
+				faces = f // the diagnostics' own copy of it: only they get the faces
+			}
+			return f
 		}
+	}
+	var bj *beautyJob
+	if beauty {
+		limit, p := l.maxFaces, l.params
+		if stage >= stageOne {
+			limit = 1
+		}
+		p.lite = stage >= stageLite
+		fr := frameFacts{generation: j.generation, seq: j.frame.Seq, at: j.frame.At}
+		bj = &beautyJob{params: p, choose: func(f *Faces, w, h, orient int) []Face {
+			fr.width, fr.height, fr.orient = w, h, orient
+			return e.guard.choose(f, fr, limit)
+		}}
 	}
 	err := func() (err error) {
 		defer func() {
@@ -498,11 +575,14 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched
 				err = fmt.Errorf("live: %v", p)
 			}
 		}()
-		c, err := l.table()
-		if err != nil {
-			return err
+		var c *cube
+		if l.colour {
+			var err error
+			if c, err = l.table(); err != nil {
+				return err
+			}
 		}
-		jpg, tm, err = render(j.frame.JPEG, c, level.MaxShort, tap)
+		jpg, tm, err = render(renderJob{src: j.frame.JPEG, cube: c, maxShort: level.MaxShort, tap: tap, beauty: bj})
 		return err
 	}()
 	e.mu.Lock()
@@ -529,6 +609,13 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched
 	}
 	e.processed++
 	e.size = tm
+	if bj != nil {
+		e.bfaces = tm.enhanced
+		if tm.enhanced > 0 {
+			e.bframe++
+			e.bfacesN += uint64(tm.enhanced)
+		}
+	}
 	if !start.Before(e.changedAt) && e.yield == 0 {
 		e.recent.add(frameSample{total: now.Sub(start), age: now.Sub(j.frame.At), timings: tm})
 	}
@@ -567,6 +654,10 @@ func (e *Engine) adapt() {
 		return
 	}
 	o := observation{samples: len(totals), p95: percentile(totals, .95), in: e.in.rate(now, e.changedAt), out: e.out.rate(now, e.changedAt)}
+	// the retouch is the first thing given up; colour is only touched after it
+	if e.adaptBeauty(now, o) || e.beautyOn() {
+		return
+	}
 	// the first thing given up when the preview falls behind is the analysis
 	if len(e.watch) > 0 && !e.opts.keepFaces && !e.faces.shedding() && o.samples >= minSamples && o.p95 > budgetP95 {
 		e.faces.shed()
@@ -585,6 +676,49 @@ func (e *Engine) adapt() {
 		e.ctl.rawUntil = time.Time{} // try again
 		e.restartMeasurements()
 	}
+}
+
+// adaptBeauty moves the beauty ladder one step when the preview falls behind or
+// has room again, and reports whether it did. It steps down on either the
+// retouch's own cost or the whole frame's, and up only when both are low and the
+// last step was long enough ago (which doubles after a step that had to be undone).
+func (e *Engine) adaptBeauty(now time.Time, o observation) bool {
+	if !e.look.retouch || e.faces == nil || e.subs == 0 {
+		return false
+	}
+	bp95, bn := e.recent.beautyP95()
+	switch {
+	case e.beautyOn():
+		slow := o.samples >= minSamples && (o.p95 > budgetP95 || (bn >= minSamples && bp95 > beautyBudgetP95))
+		calm := bn >= minSamples && bp95 < beautyComfortP95 && o.p95 < comfortP95
+		switch {
+		case slow && e.stage < stageOff && now.Sub(e.bsince) >= minDwellDown:
+			if e.bwent && now.Sub(e.bsince) < maxQuickSteps {
+				e.bdwell = min(2*e.bdwell, maxDwellUp)
+			}
+			e.bwent = false
+			e.bsteps++
+			e.setStage(e.stage + 1)
+		case calm && e.stage > stageFull && now.Sub(e.bsince) >= e.bdwell:
+			e.bwent = true
+			e.setStage(e.stage - 1)
+		default:
+			return false
+		}
+	case e.stage >= stageOff && e.yield == 0:
+		// given up: try again, at the cheapest stage, when the preview is comfortable
+		want := min(o.in, ladder[e.ctl.level].MaxFPS)
+		if o.samples < minSamples || o.p95 >= comfortP95 || o.out < 0.9*want || now.Sub(e.bsince) < e.bdwell {
+			return false
+		}
+		e.bwent = true
+		e.setStage(stageEconomy)
+	default:
+		return false
+	}
+	e.restartMeasurements()
+	e.syncFaces()
+	return true
 }
 
 // Status reports what the engine is doing.
@@ -612,8 +746,41 @@ func (e *Engine) Status() Status {
 		case e.failed >= 3:
 			st.Fallback = "error"
 		default:
-			st.Processing = st.Running
+			st.Processing = st.Running && (e.look.colour || e.beautyOn())
 		}
 	}
+	st.Beauty = e.beautyStatus(st.Running)
 	return st
+}
+
+// beautyStatus describes the retouch; the caller holds the lock.
+func (e *Engine) beautyStatus(running bool) BeautyStatus {
+	b := BeautyStatus{Requested: e.look.retouch, Stage: e.stage, MaxFaces: e.look.maxFaces, Faces: e.bfaces,
+		Frames: e.bframe, FacesEnhanced: e.bfacesN, Steps: e.bsteps, Reasons: map[string]uint64{}}
+	state := FacesUnavailable
+	if e.faces != nil {
+		state = e.faces.state()
+		b.Reasons, b.Rejected = e.guard.snapshot()
+	}
+	b.Available = e.faces != nil && state != FacesUnavailable && state != FacesUnsupported
+	b.Active = running && e.beautyOn()
+	if b.Active {
+		b.P50, b.P95 = e.recent.beautyPercentiles()
+	}
+	switch {
+	case !b.Requested || !running:
+	case e.faces == nil || state == FacesUnavailable:
+		b.Reason = "models_unavailable"
+	case state == FacesUnsupported:
+		b.Reason = "unsupported_frames"
+	case state == FacesFailing:
+		b.Reason = "analysis_failing"
+	case e.yield > 0:
+		b.Reason = "capture_priority"
+	case e.stage >= stageOff:
+		b.Reason = "overload"
+	case state == FacesStarting:
+		b.Reason = "starting"
+	}
+	return b
 }

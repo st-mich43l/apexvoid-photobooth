@@ -54,6 +54,7 @@ type analysis struct {
 	started  bool
 	closed   bool
 	paused   int
+	economy  bool // the preview is short of time: fewer, later model runs (never a looser mask)
 	revision uint64
 	gen      uint64
 	faces    tracker
@@ -77,6 +78,8 @@ type analysis struct {
 	detects, segments               times
 	detectCost, segmentCost, follow durations
 	inferences, stale, errored      uint64
+	late                            uint64 // frames that arrived after a newer one was followed
+	lastSeq                         uint64 // newest frame the tracker has followed, of generation gen
 	since                           time.Time
 }
 
@@ -113,6 +116,7 @@ func (a *analysis) reset() {
 
 func (a *analysis) resetLocked() {
 	a.revision++
+	a.lastSeq = 0
 	a.faces = tracker{lost: a.faces.lost, recovered: a.faces.recovered, cuts: a.faces.cuts}
 	a.pending = nil
 	a.detected = 0
@@ -134,6 +138,22 @@ func (a *analysis) pause(on bool) {
 	} else {
 		a.paused--
 	}
+}
+
+// setEconomy asks the analysis to do less: the detector at its slowest allowed
+// pace and one mask at a time. Nothing about when a mask may be used changes, so
+// masks only get older and are refused sooner.
+func (a *analysis) setEconomy(on bool) {
+	a.mu.Lock()
+	a.economy = on
+	a.mu.Unlock()
+}
+
+// state is the analysis state now.
+func (a *analysis) state() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.stateLocked()
 }
 
 // shed switches the analysis off for a while because the preview cannot keep up.
@@ -204,6 +224,15 @@ func (a *analysis) observe(generation, seq uint64, at time.Time, img image.Image
 		a.gen = generation
 		a.resetLocked()
 	}
+	if seq <= a.lastSeq {
+		// Workers can finish two frames out of order. The tracker only moves
+		// forward: an older frame is described as having no faces rather than
+		// walking the tracks back, and its picture is not shown anyway.
+		a.late++
+		out.Revision, out.State = a.revision, a.stateLocked()
+		return out
+	}
+	a.lastSeq = seq
 	a.faces.advance(frame)
 	out.Revision = a.revision
 	out.List = a.faces.faces(a.limits)
@@ -211,6 +240,14 @@ func (a *analysis) observe(generation, seq uint64, at time.Time, img image.Image
 	out.State = a.stateLocked()
 	a.submitLocked(frame, img, orient)
 	return out
+}
+
+// current is the revision of what the analysis knows. A description made under
+// another one is out of date.
+func (a *analysis) current() uint64 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.revision
 }
 
 func (a *analysis) stateLocked() string {
@@ -240,6 +277,9 @@ func (a *analysis) submitLocked(frame *trackedFrame, img image.Image, orient int
 	}
 	// slower machines ask less often, so inference never takes a whole core's time
 	every := min(max(detectEvery, a.cost+a.cost/2), detectAtLeast)
+	if a.economy {
+		every = detectAtLeast
+	}
 	if now.Sub(a.last) < every {
 		return
 	}
@@ -352,10 +392,14 @@ func (a *analysis) run(ctx context.Context, req *analysisRequest) (err error) {
 	seen := a.faces.apply(req.frame, dets)
 	due := a.faces.stale(maskRefresh, a.limits)
 	largest := a.largestLocked()
+	economy := a.economy
+	if economy {
+		largest = largest[:min(1, len(largest))]
+	}
 	a.mu.Unlock()
 
 	budget := 1
-	if len(due) > 1 {
+	if len(due) > 1 && !economy {
 		budget = 2
 	}
 	for _, id := range due {
@@ -528,7 +572,14 @@ func (a *analysis) segment(ctx context.Context, req *analysisRequest, work *imag
 		a.stale++
 		return nil
 	}
-	m := &faceMask{face: seen.box, look: patchOf(req.frame.pyr[0], seen.box), source: req.frame.seq, capturedAt: req.frame.at, computedAt: now}
+	rot, known := t.rotAt(req.frame.seq)
+	if !known {
+		a.stale++ // the track did not exist in that frame: the mask has no pose to be compared with
+		return nil
+	}
+	m := &faceMask{face: seen.box, look: patchOf(req.frame.pyr[0], seen.box), source: req.frame.seq, capturedAt: req.frame.at, computedAt: now,
+		rot: rot, tone: region.Tone}
+	m.roll, m.rolled = rollOf(seen.box, t.marks)
 	if r := region.Alpha; r != nil {
 		m.alpha = r
 		m.place = Box{float64(r.Rect.Min.X), float64(r.Rect.Min.Y), float64(r.Rect.Dx()), float64(r.Rect.Dy())}.scaled(1/toWorkX, 1/toWorkY)

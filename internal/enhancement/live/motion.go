@@ -199,6 +199,7 @@ func follow(from, to *pyramid, p Point) (Point, bool) {
 type motion struct {
 	box     Box     // where the face is now
 	quality float64 // fraction of the points that could be followed there and back
+	rot     float64 // in-plane rotation of the face since the previous frame, radians
 }
 
 // medianFlow moves box from one frame to the next. ok is false when the picture
@@ -246,6 +247,7 @@ func medianFlow(from, to *pyramid, box Box) (motion, bool) {
 			a, b = append(a, start[i]), append(b, end[i])
 		}
 	}
+	m.rot = rotation(a, b)
 	var ratios []float64
 	for i := range a {
 		for j := i + 1; j < len(a); j++ {
@@ -261,6 +263,53 @@ func medianFlow(from, to *pyramid, box Box) (motion, bool) {
 	c := box.Center()
 	m.box = centred(Point{c.X + median(dx), c.Y + median(dy)}, box.W*s, box.H*s)
 	return m, true
+}
+
+// rotation is the turn, in radians, that best takes the points a to the points b
+// about their centres (least squares over the points). The picture is upright, so
+// it is a turn of the head towards a shoulder, which moves the face but does not
+// move the mask with it.
+func rotation(a, b []Point) float64 {
+	if len(a) < 6 || len(a) != len(b) {
+		return 0
+	}
+	var ca, cb Point
+	for i := range a {
+		ca.X, ca.Y, cb.X, cb.Y = ca.X+a[i].X, ca.Y+a[i].Y, cb.X+b[i].X, cb.Y+b[i].Y
+	}
+	n := float64(len(a))
+	ca, cb = Point{ca.X / n, ca.Y / n}, Point{cb.X / n, cb.Y / n}
+	var cross, dot float64
+	for i := range a {
+		ax, ay, bx, by := a[i].X-ca.X, a[i].Y-ca.Y, b[i].X-cb.X, b[i].Y-cb.Y
+		cross += ax*by - ay*bx
+		dot += ax*bx + ay*by
+	}
+	if cross == 0 && dot == 0 {
+		return 0
+	}
+	return math.Atan2(cross, dot)
+}
+
+// rollOf is the angle of the line through the eyes of a face, in radians: the
+// detector's own, independent evidence of how the head is tilted.
+func rollOf(box Box, marks [6]Point) (float64, bool) {
+	dx, dy := (marks[1].X-marks[0].X)*box.W, (marks[1].Y-marks[0].Y)*box.H
+	if math.Hypot(dx, dy) < 0.15*box.Size() {
+		return 0, false
+	}
+	return math.Atan2(dy, dx), true
+}
+
+// angleDiff is the smallest difference between two angles.
+func angleDiff(a, b float64) float64 {
+	d := math.Mod(a-b, 2*math.Pi)
+	if d > math.Pi {
+		d -= 2 * math.Pi
+	} else if d < -math.Pi {
+		d += 2 * math.Pi
+	}
+	return d
 }
 
 func median(v []float64) float64 {

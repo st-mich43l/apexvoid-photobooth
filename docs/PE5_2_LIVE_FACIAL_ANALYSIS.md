@@ -1,8 +1,9 @@
 # PE-5.2: live facial analysis, tracking and temporary skin masks
 
-Status: **experimental, operator-only, off by default.** Nothing in the booth, the saved photographs, the prints or the
-guest screens uses it. It exists so that PE-5.3 can retouch skin in the live preview without placing an effect on the
-wrong pixels. Measurements: [LIVE_FACE_TRACKING_BENCHMARKS.md](LIVE_FACE_TRACKING_BENCHMARKS.md). Checks on real hardware:
+Status: **experimental, operator-only diagnostic, off by default.** The analysis shows nothing to guests, and the saved
+photographs and prints never use it. Since PE-5.3 its masks are also the input of an experimental live skin retouch
+([PE5_3_LIVE_BEAUTY.md](PE5_3_LIVE_BEAUTY.md)), which is off by default too. Measurements:
+[LIVE_FACE_TRACKING_BENCHMARKS.md](LIVE_FACE_TRACKING_BENCHMARKS.md). Checks on real hardware:
 [HARDWARE_TESTS.md section N](HARDWARE_TESTS.md#n-pe-52-experimental-facial-analysis-real-camera-and-desktop-window)
 (none run).
 
@@ -147,39 +148,35 @@ same JPEG that the viewer is shown, so they match the displayed frame; there is 
 | A result arrives after the stream, configuration or camera changed | Discarded (`stale` counter) |
 | A panic in a model call | Recovered, counted as a failure |
 
-## Handing over to PE-5.3 (live beauty)
+## What PE-5.3 does with it
 
-PE-5.3 is **not** part of this change: there is no Live Beauty switch, no setting, no beauty pass, and nothing guests can
-see. What exists is the contract it would consume.
+PE-5.3 (live skin retouch, [PE5_3_LIVE_BEAUTY.md](PE5_3_LIVE_BEAUTY.md)) consumes this analysis. This section records how the
+PE-5.2 hand-over was used, and what changed.
 
-- **Input.** `Faces` from `Engine.SubscribeFaces()` for the frame being rendered. A frame's faces are those the tracker holds
-  at the moment it is rendered, so they are never older than the frame itself. For each face: `Box`, `Landmarks`,
-  `Confidence`, `Skin` (nil when held, with `Hold` saying why) and `Skin.Age`.
-- **Mask.** `Faces.SkinAlpha(dst *image.Gray)` writes the union of the carried masks into `dst`, in the orientation and at
-  the size of `dst`, so a renderer can ask for the mask at whatever resolution it works in. Values are 0–255 soft alpha;
-  eyes, brows, lips and nostrils are already held out.
-- **Recipe.** `Recipe.Beauty` is reserved and nothing sets it. The cache key includes it only when it is non-zero, so
-  colour-only keys do not change. A beauty-only recipe must still go through the same renderer; it cannot bypass the
-  authorisation, quality control or fallback of the colour path.
-- **Order.** Retouching belongs **before** colour grading, as in the still pipeline: smoothing and tone work on the camera's
-  own pixels, then the look (LUT, tone, grain) is applied to the result. The mask is an input to the retouch only; the
-  look applies to the whole frame as now.
-- **Operations a first live version could use**, each only inside the mask: edge-preserving smoothing with a texture
-  term added back so pores are not erased; local tone balancing and illumination evening; redness reduction; and a guard
-  that keeps skin colour inside plausible skin hues. Cheaper approximations to weigh against quality: working at half
-  resolution inside the face box and upsampling the correction, a box-filter or guided filter in place of a bilateral
-  filter, reusing a correction for several frames and only re-applying the mask position, and limiting the effect to the
-  two largest faces. None of this has been built or timed, and it has not been shown to fit, together with the analysis, on the target N100 booth
-  computer.
-- **When the mask is missing,** the face is left as the camera shows it. A temporarily unenhanced face is preferable to a
-  misplaced effect. PE-5.3 should treat `Hold` as a reason to fade the effect out over a few frames rather than switch it
-  off abruptly, but must never extend a mask beyond the limits above.
-- **No new models.** No new beauty model, face reshaping or generative step is needed or allowed by this contract.
+- **Input.** `Faces` for the frame being rendered. The retouch uses a face only if the camera stream, analysis revision, frame,
+  picture size and orientation all match, the analysis is running, the track is confirmed, the confidence is at least 0.5, the mask
+  is at most 500 ms old and the region lies inside the picture. The 500 ms limit was **not** raised.
+- **Mask.** `Faces.SkinAlpha` and the per-face `Skin` (alpha, place, the face's own median skin colour and a table of cells that no
+  longer look like the face). The retouch writes only inside the mask and only where the face's skin-colour test passes.
+- **Recipe.** `Recipe.Beauty` is now set by the application for a retouch mode; a beauty-only recipe goes through the same
+  renderer, authorisation, quality control and fallback as colour. The cache key adds the face count only when a retouch is
+  asked for, so colour-only keys do not change.
+- **Order.** Retouch, then colour look; the mask is an input to the retouch only.
+- **When the mask is missing,** the face is left as the camera shows it. **Changed from the PE-5.2 suggestion:** the effect is
+  *not* faded out over a few frames. A fade keeps an effect on pixels the mask no longer describes, so the retouch stops on that
+  face in that very frame and returns when the face is valid again.
+- **New in PE-5.3.** The tracker measures rotation, so a mask made before the head turned more than 8° (or the eye line more than
+  12°) is put on hold as `tilted`; the mask's patch is compared with the current frame over a 4×4 grid, and a cell that no longer
+  looks the same is cut out; a late frame cannot move the tracker. These apply to the diagnostic picture too (it shows `tilted`
+  as a hold reason and cuts out changed cells).
+- **Several consumers.** The diagnostic view and the retouch share the one analysis. Closing the diagnostic view no longer stops the
+  analysis if a retouch needs it; the last viewer leaving still stops it and clears everything.
+- **No new models.** No new beauty model, face reshaping or generative step was added.
 
 ## Known limits
 
 See the benchmarks document for numbers. In short: small, distant, profile and partly hidden faces are found less reliably
-than booth-distance frontal faces; crowds are tracked but few get masks; masks are not rotated for large head tilts until the next skin pass; all
+than booth-distance frontal faces; crowds are tracked but few get masks; a mask is not rotated for a head tilt: past 8° it is dropped (`tilted`) until the next skin pass; all
 measurements were made on a laptop with simulated cameras, not on the N100 booth computer or a real camera; and the
 accuracy numbers come from a handful of licensed clips and animations of licensed photographs, which describe the
 machinery and give no claim about production accuracy.

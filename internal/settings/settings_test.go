@@ -239,3 +239,44 @@ func TestGuestPolicyNormalize(t *testing.T) {
 		t.Fatalf("look not repaired: %+v", l)
 	}
 }
+
+// PE-5.3: settings written before the live retouch existed must keep meaning
+// what they meant, and nothing may switch the retouch on by itself.
+func TestLivePreviewSettingsFromBeforeTheRetouchStayColourOnly(t *testing.T) {
+	for name, live := range map[string]string{
+		"PE-5.1 file":        `{"enabled": true, "mode": "color", "quality": "quality", "adaptiveQuality": false}`,
+		"no mode at all":     `{"enabled": true}`,
+		"an unknown mode":    `{"enabled": true, "mode": "sparkle"}`,
+		"a bad face count":   `{"enabled": true, "mode": "both", "beauty": {"maxFaces": 40}}`,
+		"a negative count":   `{"enabled": true, "beauty": {"maxFaces": -1}}`,
+		"nothing is allowed": `{"beauty": {"allowInBooth": false}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.WriteFile(p, []byte(`{"enhancement": {"live": `+live+`}}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			m, err := Load(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			l := m.Get().Enhancement.Live
+			if name != "a bad face count" && l.Mode != "color" {
+				t.Fatalf("mode %q", l.Mode)
+			}
+			if l.Beauty.AllowInBooth || l.Beauty.MaxFaces < 1 || l.Beauty.MaxFaces > 2 {
+				t.Fatalf("beauty %+v", l.Beauty)
+			}
+		})
+	}
+	// a valid choice is kept
+	p := filepath.Join(t.TempDir(), "settings.json")
+	_ = os.WriteFile(p, []byte(`{"enhancement": {"live": {"enabled": true, "mode": "both", "beauty": {"allowInBooth": true, "maxFaces": 1}}}}`), 0o644)
+	m, _ := Load(p)
+	if l := m.Get().Enhancement.Live; l.Mode != "both" || !l.Beauty.AllowInBooth || l.Beauty.MaxFaces != 1 {
+		t.Fatalf("%+v", l)
+	}
+	if d := Default().Enhancement.Live; d.Enabled || d.Mode != "color" || d.Beauty.AllowInBooth {
+		t.Fatalf("defaults %+v", d)
+	}
+}

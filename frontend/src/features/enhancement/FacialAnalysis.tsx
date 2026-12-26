@@ -17,7 +17,7 @@ const STATES: Record<string, Key> = {
 const TRACKS: Record<string, Key> = { tentative: "facesTrackTentative", tracked: "facesTrackTracked", lost: "facesTrackLost" };
 const HOLDS: Record<string, Key> = {
   waiting: "facesHoldWaiting", tentative: "facesHoldTentative", lost: "facesHoldLost", overlap: "facesHoldOverlap", expired: "facesHoldExpired",
-  moved: "facesHoldMoved", changed: "facesHoldChanged", edge: "facesHoldEdge", not_skin: "facesHoldNotSkin",
+  moved: "facesHoldMoved", changed: "facesHoldChanged", edge: "facesHoldEdge", not_skin: "facesHoldNotSkin", tilted: "facesHoldTilted",
 };
 
 const whole = (v: number) => Math.round(v);

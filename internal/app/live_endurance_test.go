@@ -10,6 +10,7 @@ import (
 
 	"github.com/st-mich43l/apexvoid-photobooth/internal/capture"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/live"
 )
 
 // Opt-in endurance runs against a SIMULATED camera. They say nothing about a
@@ -17,6 +18,22 @@ import (
 //
 //	LIVE_ENDURANCE=1 LIVE_ENDURANCE_STREAM=30m LIVE_ENDURANCE_SESSIONS=100 \
 //	  go test ./internal/app/ -run LiveEndurance -v -timeout 90m
+//
+// With LIVE_ENDURANCE_BEAUTY=1 the live skin retouch is on for both runs (PE-5.3):
+// the stream also changes between colour, retouch and both every 10 s, the
+// sessions also change the mode and open and close the facial diagnostics, and
+// every session's photo is loaded. Where the face models are not built in, the
+// retouch stays unavailable and this exercises the mode and demand handling
+// only; on Windows with the models it also runs them.
+
+// beautyOn switches the live retouch on for an endurance run.
+func beautyOn(t *testing.T, s *Service) {
+	t.Helper()
+	patchEnhancement(t, s, map[string]any{
+		"beauty": map[string]any{"enabled": true, "profile": "soft", "protectSkinColors": true, "smoothing": 0.4, "toneBalance": 0.3, "illumination": 0.15, "texturePreservation": 0.75, "rednessCorrection": 0.2},
+		"live":   map[string]any{"mode": "both", "beauty": map[string]any{"allowInBooth": true}},
+	})
+}
 
 type resources struct {
 	goroutines   int
@@ -42,10 +59,14 @@ func TestLiveEnduranceStream(t *testing.T) {
 	d := newStreamDriver(t, 1280, 720, 30)
 	s := newStreamApp(t, d)
 	liveOn(t, s, "golden-film")
+	withBeauty := os.Getenv("LIVE_ENDURANCE_BEAUTY") != ""
+	if withBeauty {
+		beautyOn(t, s)
+	}
 	u := subscribe(t, liveURL(s))
 	defer u.close()
 	showsLook(t, u, false)
-	t.Logf("%s/%s, %d logical CPUs, 1280x720 at 30 fps (SIMULATED), %v", runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), total)
+	t.Logf("%s/%s, %d logical CPUs, 1280x720 at 30 fps (SIMULATED), %v, live retouch %v", runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), total, withBeauty)
 
 	begin := time.Now()
 	last, lastAt, lastCount := sampleResources(), begin, u.count()
@@ -58,7 +79,13 @@ func TestLiveEnduranceStream(t *testing.T) {
 			mono = !mono
 			at := time.Now()
 			patchEnhancement(t, s, map[string]any{"defaultPresetId": map[bool]string{true: "noir-glam", false: "golden-film"}[mono]})
-			showsLook(t, u, mono)
+			if withBeauty {
+				modes := []string{"both", "beauty", "color"}
+				patchEnhancement(t, s, map[string]any{"live": map[string]any{"mode": modes[switches%3]}})
+			}
+			if !withBeauty || switches%3 != 1 { // in retouch-only mode the colour is not shown
+				showsLook(t, u, mono)
+			}
 			slowest = max(slowest, time.Since(at))
 			switches++
 			nextSwitch = at.Add(10 * time.Second)
@@ -66,8 +93,9 @@ func TestLiveEnduranceStream(t *testing.T) {
 		if time.Now().After(nextSample) {
 			r, now, n, st := sampleResources(), time.Now(), u.count(), s.live.engine.Status()
 			el := now.Sub(lastAt).Seconds()
-			t.Logf("%5.1f min | out %.2f fps | process p95 %.0f ms | age p95 %.0f ms | level %s | errors %d fallbacks %d late %d | goroutines %d | heap %.1f MB | working set %.0f MB (peak %.0f) | CPU %.0f%% of one core",
+			t.Logf("%5.1f min | out %.2f fps | process p95 %.0f ms | age p95 %.0f ms | level %s | errors %d fallbacks %d late %d | beauty stage %d faces %d p95 %.1f ms rejected %d (%s) | goroutines %d | heap %.1f MB | working set %.0f MB (peak %.0f) | CPU %.0f%% of one core",
 				now.Sub(begin).Minutes(), float64(n-lastCount)/el, st.ProcessP95, st.AgeP95, st.Level.Name, st.Errors, st.Fallbacks, st.Late,
+				st.Beauty.Stage, st.Beauty.Faces, st.Beauty.P95, st.Beauty.Rejected, st.Beauty.Reason,
 				r.goroutines, r.heapMB, r.wsMB, r.peakMB, 100*(r.cpu-last.cpu).Seconds()/el)
 			last, lastAt, lastCount, nextSample = r, now, n, now.Add(every)
 		}
@@ -85,11 +113,15 @@ func TestLiveEnduranceSessions(t *testing.T) {
 	d := newStreamDriver(t, 1280, 720, 30)
 	s := newStreamApp(t, d)
 	guestPolicyOn(t, s, enhancement.GuestSelection)
+	withBeauty := os.Getenv("LIVE_ENDURANCE_BEAUTY") != ""
+	if withBeauty {
+		beautyOn(t, s)
+	}
 	u := subscribe(t, liveURL(s))
 	showsLook(t, u, false)
 	time.Sleep(2 * time.Second)
 	start := sampleResources()
-	t.Logf("%s/%s, %d logical CPUs, %d sessions", runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), sessions)
+	t.Logf("%s/%s, %d logical CPUs, %d sessions, live retouch %v", runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), sessions, withBeauty)
 	t.Logf("start: goroutines %d, heap %.1f MB, working set %.0f MB", start.goroutines, start.heapMB, start.wsMB)
 
 	flowing := func(v *subscriber, what string) bool {
@@ -103,7 +135,7 @@ func TestLiveEnduranceSessions(t *testing.T) {
 		}
 		return true
 	}
-	begin, replugs, failures, extra, toggles := time.Now(), 0, 0, 0, 0
+	begin, replugs, failures, extra, toggles, diagnostics, photos, photoFailures := time.Now(), 0, 0, 0, 0, 0, 0, 0
 	for i := 1; i <= sessions; i++ {
 		s.EnterBooth()
 		look := []string{"warm", "bw"}[i%2]
@@ -111,7 +143,15 @@ func TestLiveEnduranceSessions(t *testing.T) {
 			t.Fatal(i, err)
 		}
 		showsLook(t, u, look == "bw")
-		startBoothSession(t, s, look)
+		taken := startBoothSession(t, s, look)
+		if withBeauty { // a photograph must load however many sessions the retouch has been through
+			for _, p := range taken.Taken {
+				photos++
+				if code, _ := getStatus(t, s, "/media/"+p.MediaID+"/thumb", nil); code != 200 {
+					photoFailures++
+				}
+			}
+		}
 		if err := s.AcceptSelectedPhotos([]int{0, 1, 2, 3}); err != nil {
 			t.Fatal(i, err)
 		}
@@ -147,6 +187,22 @@ func TestLiveEnduranceSessions(t *testing.T) {
 				extra++
 			}
 		}
+		if withBeauty && i%4 == 0 {
+			// the operator opens the facial diagnostics and leaves them; the retouch goes on
+			diagnostics++
+			v := subscribe(t, facesURL(s))
+			flowing(v, "diagnostics")
+			v.close()
+			if !flowing(u, "after the diagnostics closed") {
+				failures++
+			}
+		}
+		if withBeauty && i%3 == 1 {
+			for _, mode := range []string{"beauty", "color", "both"} { // and back to the mode the sessions are shot in
+				patchEnhancement(t, s, map[string]any{"live": map[string]any{"mode": mode}})
+				flowing(u, "mode change")
+			}
+		}
 		if i%3 == 0 {
 			toggles++
 			patchEnhancement(t, s, map[string]any{"live": map[string]any{"enabled": false}})
@@ -169,6 +225,15 @@ func TestLiveEnduranceSessions(t *testing.T) {
 	st := s.live.engine.Status()
 	t.Logf("%d sessions in %v: %d replugs, %d recovery failures, %d extra viewers, %d off/on cycles; errors %d, fallbacks %d",
 		sessions, elapsed.Round(time.Second), replugs, failures, extra, toggles, st.Errors, st.Fallbacks)
+	if withBeauty {
+		t.Logf("retouch: %d diagnostics visits, %d photographs loaded, %d failed; frames retouched %d, masks not used %d %v", diagnostics, photos, photoFailures, st.Beauty.Frames, st.Beauty.Rejected, st.Beauty.Reasons)
+		if photoFailures > 0 {
+			t.Errorf("%d of %d photographs did not load", photoFailures, photos)
+		}
+		if st.Subscribers != 0 || s.live.engine.FaceStatus().State != live.FacesOff {
+			t.Errorf("after everything closed: %d viewers, analysis %s", st.Subscribers, s.live.engine.FaceStatus().State)
+		}
+	}
 	t.Logf("end, no viewer: goroutines %d (start %d), heap %.1f MB (start %.1f), working set %.0f MB, CPU %.0f%% of one core on average",
 		end.goroutines, start.goroutines, end.heapMB, start.heapMB, end.wsMB, 100*(end.cpu-start.cpu).Seconds()/elapsed.Seconds())
 	if end.goroutines > start.goroutines+10 {

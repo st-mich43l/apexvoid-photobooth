@@ -41,6 +41,7 @@ func (f *trackedFrame) size() (float64, float64) { return float64(f.pyr[0].w), f
 type position struct {
 	seq uint64
 	box Box
+	rot float64
 }
 
 type track struct {
@@ -61,13 +62,24 @@ type track struct {
 	mask     *faceMask
 	history  []position
 	smooth   [4]oneEuro
+	rot      float64 // in-plane rotation accumulated since the track began, radians
 }
 
 func (t *track) remember(seq uint64, box Box) {
 	if len(t.history) >= historyLen {
 		t.history = append(t.history[:0], t.history[1:]...)
 	}
-	t.history = append(t.history, position{seq, box})
+	t.history = append(t.history, position{seq, box, t.rot})
+}
+
+// rotAt is the track's accumulated rotation in a given frame.
+func (t *track) rotAt(seq uint64) (float64, bool) {
+	for i := len(t.history) - 1; i >= 0; i-- {
+		if t.history[i].seq == seq {
+			return t.history[i].rot, true
+		}
+	}
+	return 0, false
 }
 
 // was is where the track was in a given frame, if it existed then.
@@ -159,6 +171,7 @@ func (t *tracker) advance(f *trackedFrame) {
 			tr.quality = m.quality
 			if ok {
 				tr.box = m.box
+				tr.rot += m.rot
 			} else {
 				t.lose(tr, f.at)
 			}
@@ -215,7 +228,7 @@ func (t *tracker) apply(ref *trackedFrame, found []detection) map[int]sighting {
 			if !ok {
 				continue
 			}
-			tr.box, tr.state, tr.quality = box, TrackTracked, 1
+			tr.box, tr.state, tr.quality, tr.rot = box, TrackTracked, 1, 0
 			tr.look = patchOf(cur.pyr[0], box)
 			tr.resetSmoothing()
 			tr.show(1)
@@ -368,9 +381,13 @@ func (t *tracker) faces(limits MaskLimits) []Face {
 			face.Hold = HoldNoMask
 		default:
 			place, age, hold := tr.mask.carried(tr.box, &tr.look, f.at, limits)
+			if hold == HoldNone && tr.mask.tilted(tr, limits) {
+				hold = HoldTilt
+			}
 			if face.Hold = hold; hold == HoldNone {
 				face.Skin = &Skin{Alpha: tr.mask.alpha, Place: place.scaled(1/w, 1/h), Source: tr.mask.source,
-					CapturedAt: tr.mask.capturedAt, ComputedAt: tr.mask.computedAt, Age: age}
+					CapturedAt: tr.mask.capturedAt, ComputedAt: tr.mask.computedAt, Age: age, Tone: tr.mask.tone}
+				face.Skin.Keep, face.Skin.KeepBox = tr.mask.keep(&tr.look, tr.box.scaled(1/w, 1/h), limits)
 			}
 		}
 		out = append(out, face)

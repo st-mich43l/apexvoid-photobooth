@@ -73,7 +73,7 @@ func streamStatus(t *testing.T, url string) int {
 
 func TestLivePreviewIsOffByDefaultAndPassesTheCameraThrough(t *testing.T) {
 	s, _ := liveApp(t)
-	if s.GetSettings().Enhancement.Live != (settings.LivePreview{Mode: "color", Quality: "balanced", AdaptiveQuality: true}) {
+	if s.GetSettings().Enhancement.Live != (settings.LivePreview{Mode: "color", Quality: "balanced", AdaptiveQuality: true, Beauty: settings.LiveBeauty{MaxFaces: 2}}) {
 		t.Fatalf("%+v", s.GetSettings().Enhancement.Live)
 	}
 	// an enabled photo style alone changes nothing on screen

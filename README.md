@@ -80,10 +80,12 @@ The production-style CI build embeds both dependencies and Windows resources. Ru
 | [Skin enhancement (PE-2)](docs/SKIN_ENHANCEMENT.md) | Experimental, not release-ready; local vision models, profile controls, and current acceptance gaps |
 | [Guest choice of look (PE-4)](docs/GUEST_ENHANCEMENT.md) | Booth look selection, approval, session isolation and limits; not yet accepted on hardware |
 | [Enhancement Studio](docs/PE3_1_ENHANCEMENT_STUDIO.md) | The operator workspace: comparison, draft and apply, inspector, reproducibility |
-| [Live colour preview (PE-5)](docs/PE5_LIVE_ENHANCEMENT.md) | The styled camera preview: setup, architecture, adapting, fallback, access, limits and the live-beauty design |
+| [Live colour preview (PE-5)](docs/PE5_LIVE_ENHANCEMENT.md) | The styled camera preview: setup, architecture, adapting, fallback, access and limits |
 | [Live preview benchmarks](docs/LIVE_ENHANCEMENT_BENCHMARKS.md) | Simulated-camera measurements and endurance, and what is not measured |
-| [Live facial analysis (PE-5.2)](docs/PE5_2_LIVE_FACIAL_ANALYSIS.md) | Experimental operator-only face tracking and temporary skin masks: design, privacy, failure behaviour and the contract for live beauty |
+| [Live facial analysis (PE-5.2)](docs/PE5_2_LIVE_FACIAL_ANALYSIS.md) | Experimental operator-only face tracking and temporary skin masks: design, privacy, failure behaviour and the contract the live retouch (PE-5.3) uses |
 | [Face tracking benchmarks](docs/LIVE_FACE_TRACKING_BENCHMARKS.md) | Moving-subject evaluation, cost on the whole application, endurance, and what is not measured |
+| [Live skin retouch (PE-5.3)](docs/PE5_3_LIVE_BEAUTY.md) | Experimental, off by default: the live retouch, mask safety, several faces, adapting to load, Booth rules, privacy and limits |
+| [Live retouch benchmarks](docs/LIVE_BEAUTY_BENCHMARKS.md) | Filter choice, cost, pixel-spill measurements on licensed photographs, endurance, and what is not measured |
 | [Enhancement presets](docs/ENHANCEMENT_PRESETS.md) | The built-in styles, quality guards and versioning |
 | [Enhancement benchmarks](docs/ENHANCEMENT_BENCHMARKS.md) | Measured latency and memory, and what is not yet measured |
 | [Hardware tests](docs/HARDWARE_TESTS.md) | Device, touchscreen, filesystem and endurance test procedures |

@@ -54,6 +54,8 @@ type Status struct {
 	Late      uint64 `json:"late"`     // finished after a newer one, or for an old look or camera
 	Errors    uint64 `json:"errors"`
 	Fallbacks uint64 `json:"fallbacks"` // times the preview fell back to raw
+
+	Beauty BeautyStatus `json:"beauty"`
 }
 
 const (
@@ -117,6 +119,29 @@ func (r *ring) totals() []time.Duration {
 	d := make([]time.Duration, r.n)
 	for i := range d {
 		d[i] = r.s[i].total
+	}
+	slices.Sort(d)
+	return d
+}
+
+// beautyP95 is the 95th percentile of the retouch over the recent frames that had
+// one, and how many there were.
+func (r *ring) beautyP95() (time.Duration, int) {
+	d := r.beautyDurations()
+	return percentile(d, .95), len(d)
+}
+
+func (r *ring) beautyPercentiles() (p50, p95 float64) {
+	d := r.beautyDurations()
+	return ms(percentile(d, .5)), ms(percentile(d, .95))
+}
+
+func (r *ring) beautyDurations() []time.Duration {
+	var d []time.Duration
+	for i := 0; i < r.n; i++ {
+		if r.s[i].enhanced > 0 {
+			d = append(d, r.s[i].beauty)
+		}
 	}
 	slices.Sort(d)
 	return d

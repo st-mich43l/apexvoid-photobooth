@@ -84,15 +84,38 @@ type Enhancement struct {
 }
 
 // LivePreview configures the enhanced camera preview.
+//
+// Mode is what the preview shows when it is on; the camera as it is (Original) is
+// "not enabled". There is no second switch for the skin retouch: the modes that
+// include it are the switch, and what it does comes from Enhancement.Beauty (or,
+// in a session, from the session's frozen look).
 type LivePreview struct {
 	Enabled         bool   `json:"enabled"`
-	Mode            string `json:"mode"`    // color
+	Mode            string `json:"mode"`    // color | beauty | both
 	Quality         string `json:"quality"` // performance | balanced | quality
 	AdaptiveQuality bool   `json:"adaptiveQuality"`
+	// Beauty configures the live skin retouch (PE-5.3, experimental).
+	Beauty LiveBeauty `json:"beauty"`
+}
+
+// LiveBeauty is what is specific to the live retouch.
+type LiveBeauty struct {
+	// AllowInBooth lets Booth Mode show the retouch on the guest's preview. Off
+	// by default: the retouch is experimental until it has been accepted on the
+	// real hardware.
+	AllowInBooth bool `json:"allowInBooth"`
+	MaxFaces     int  `json:"maxFaces"` // 1 or 2
 }
 
 func (l *LivePreview) normalize() {
-	l.Mode = "color" // other modes are reserved; none exists yet
+	switch l.Mode {
+	case "color", "beauty", "both":
+	default:
+		l.Mode = "color" // settings from before the retouch existed say "color" or nothing
+	}
+	if l.Beauty.MaxFaces < 1 || l.Beauty.MaxFaces > 2 {
+		l.Beauty.MaxFaces = 2
+	}
 	switch l.Quality {
 	case "performance", "balanced", "quality":
 	default:
@@ -232,7 +255,7 @@ func Default() Settings {
 		PrintOrientation: "auto", PrintFit: "fit", PrintCopies: 1, PrintTwoUp: "auto",
 		Video: Video{Width: 1280, Height: 720, FPS: 30, MaxSeconds: 30},
 		Enhancement: Enhancement{DefaultPresetID: DefaultEnhancementPreset, DefaultIntensity: DefaultEnhancementIntensity,
-			Live:  LivePreview{Mode: "color", Quality: "balanced", AdaptiveQuality: true},
+			Live:  LivePreview{Mode: "color", Quality: "balanced", AdaptiveQuality: true, Beauty: LiveBeauty{MaxFaces: 2}},
 			Guest: GuestPolicy{Mode: enhancement.GuestLocked, Looks: []GuestLook{}, AllowOriginal: true, ShowEnhancedThumbnails: true}},
 	}
 }

@@ -126,9 +126,14 @@ func (m skinModel) protection(y, cb, cr float64) float64 {
 // softEllipse is 1 outside the ellipse's outer edge and 0 inside its inner edge,
 // with a smooth ramp in between (the PE-2 holes were binary).
 func softEllipse(dx, dy float64) float64 {
-	d := math.Hypot(dx, dy)
-	return ramp(d, 0.75, 1.25)
+	return ProtectedKeep(math.Hypot(dx, dy))
 }
+
+// ProtectedKeep is how much of an effect may reach a point that is d away from a
+// landmark, in units of that landmark's ProtectedRadii ellipse: none inside it,
+// all of it from a quarter beyond, a linear ramp in between. It is the same edge
+// refineFaceMask gives the still pipeline's mask.
+func ProtectedKeep(d float64) float64 { return ramp(d, 0.75, 1.25) }
 
 // ProtectedRadii is the ellipse kept out of the skin mask around landmark i, as
 // fractions of the face box. Landmark order: left eye, right eye, nose, mouth,
@@ -190,17 +195,33 @@ func faceROI(face, crop image.Rectangle) image.Rectangle {
 // refineFaceMask writes one face's final alpha into mask (the largest value wins
 // where faces overlap). img is the photograph the confidence was computed for.
 func refineFaceMask(mask *image.Gray, img *image.NRGBA, crop image.Rectangle, f Face, confidence []float32) error {
+	_, err := refineFaceMaskTone(mask, img, crop, f, confidence)
+	return err
+}
+
+// SkinTone is a face's own skin colour: the median 8-bit Y, Cb and Cr of the
+// pixels the segmenter is sure about. A live retouch checks the current frame
+// against it, with the same limits that kept the mask off dark, bright and
+// differently coloured pixels. OK is false when too few pixels could say.
+type SkinTone struct {
+	Y, Cb, Cr float64
+	OK        bool
+}
+
+// refineFaceMaskTone is refineFaceMask that also returns the skin colour it used.
+func refineFaceMaskTone(mask *image.Gray, img *image.NRGBA, crop image.Rectangle, f Face, confidence []float32) (SkinTone, error) {
 	if f.Bounds.Empty() || len(f.Landmarks) != 6 || crop.Empty() {
-		return nil
+		return SkinTone{}, nil
 	}
 	if len(confidence) != segmenterWidth*segmenterHeight {
-		return errors.New("vision: invalid skin confidence")
+		return SkinTone{}, errors.New("vision: invalid skin confidence")
 	}
 	roi := faceROI(f.Bounds, crop).Intersect(mask.Bounds())
 	if roi.Empty() {
-		return nil
+		return SkinTone{}, nil
 	}
 	model, haveModel := modelSkin(img, crop, f.Bounds, confidence)
+	tone := SkinTone{Y: model.y, Cb: model.cb, Cr: model.cr, OK: haveModel}
 	// Fade the alpha over a band at every ROI side that is not the edge of the
 	// segmented crop, so skin that continues past the ROI (a bald forehead) does not
 	// end in a straight seam.
@@ -212,7 +233,7 @@ func refineFaceMask(mask *image.Gray, img *image.NRGBA, crop image.Rectangle, f 
 				(float64(x-crop.Min.X)+0.5)*segmenterWidth/float64(crop.Dx())-0.5,
 				(float64(y-crop.Min.Y)+0.5)*segmenterHeight/float64(crop.Dy())-0.5)
 			if !ok {
-				return errors.New("vision: invalid skin confidence")
+				return SkinTone{}, errors.New("vision: invalid skin confidence")
 			}
 			alpha := c * softProtectedFeature(float64(x)+0.5, float64(y)+0.5, f) * roiFade(x, y, roi, crop, band)
 			if haveModel && alpha > 0 {
@@ -231,7 +252,7 @@ func refineFaceMask(mask *image.Gray, img *image.NRGBA, crop image.Rectangle, f 
 			}
 		}
 	}
-	return nil
+	return tone, nil
 }
 
 // roiFade is 1 inside the ROI and falls to 0 at a side of the ROI that is not also

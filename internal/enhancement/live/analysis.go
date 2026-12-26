@@ -63,6 +63,7 @@ const (
 	HoldChanged   = "changed"   // it no longer looks like the face that was segmented (a hand, a turn)
 	HoldEdge      = "edge"      // mostly out of the picture
 	HoldNotSkin   = "not_skin"  // the segmenter does not see a face's skin there
+	HoldTilt      = "tilted"    // the head turned towards a shoulder since the mask was computed
 )
 
 // Faces is what is known about the faces in one preview frame. It is immutable.
@@ -99,6 +100,12 @@ type Skin struct {
 	CapturedAt time.Time   // of that frame
 	ComputedAt time.Time   // when the segmentation finished
 	Age        time.Duration
+	Tone       vision.SkinTone // the face's own skin colour then
+	// Keep is a 4×4 grid over KeepBox (upright, normalised) of the parts of the
+	// face that still look as they did when the mask was computed: 0 is a part
+	// that changed, which has no skin now. KeepBox.W == 0: all of them are fine.
+	Keep    [16]uint8
+	KeepBox Box
 }
 
 // Skinned counts the faces with a usable region.
@@ -115,41 +122,50 @@ func (f *Faces) Skinned() int {
 }
 
 // SkinAlpha writes the union of the usable skin regions into dst, which is the
-// frame in stored orientation at whatever size it is processed. This is what a
-// live retouch reads (PE-5.3).
+// frame in stored orientation at whatever size it is processed.
 func (f *Faces) SkinAlpha(dst *image.Gray) {
 	clear(dst.Pix)
 	if f == nil {
 		return
 	}
-	w, h := dst.Rect.Dx(), dst.Rect.Dy()
 	for _, face := range f.List {
-		s := face.Skin
-		if s == nil || s.Place.W <= 0 || s.Place.H <= 0 {
-			continue
-		}
-		// the region's rectangle in dst pixels
-		a := storedFromUpright(f.Orientation, Point{s.Place.X, s.Place.Y})
-		b := storedFromUpright(f.Orientation, Point{s.Place.X + s.Place.W, s.Place.Y + s.Place.H})
-		x0, x1 := max(0, int(min(a.X, b.X)*float64(w))), min(w, int(max(a.X, b.X)*float64(w))+1)
-		y0, y1 := max(0, int(min(a.Y, b.Y)*float64(h))), min(h, int(max(a.Y, b.Y)*float64(h))+1)
-		mw, mh := s.Alpha.Rect.Dx(), s.Alpha.Rect.Dy()
-		src := gray{s.Alpha.Pix, mw, mh}
-		if s.Alpha.Stride != mw {
-			continue
-		}
-		for y := y0; y < y1; y++ {
-			row := dst.Pix[y*dst.Stride:]
-			for x := x0; x < x1; x++ {
-				p := uprightFromStored(f.Orientation, Point{(float64(x) + 0.5) / float64(w), (float64(y) + 0.5) / float64(h)})
-				u := (p.X-s.Place.X)/s.Place.W*float64(mw) - 0.5
-				v := (p.Y-s.Place.Y)/s.Place.H*float64(mh) - 0.5
-				if u < -0.5 || v < -0.5 || u > float64(mw)-0.5 || v > float64(mh)-0.5 {
+		f.writeSkin(dst, face.Skin)
+	}
+}
+
+// writeSkin adds one region to dst (the larger alpha wins where regions meet).
+func (f *Faces) writeSkin(dst *image.Gray, s *Skin) {
+	if s == nil || s.Place.W <= 0 || s.Place.H <= 0 || s.Alpha == nil {
+		return
+	}
+	w, h := dst.Rect.Dx(), dst.Rect.Dy()
+	// the region's rectangle in dst pixels
+	a := storedFromUpright(f.Orientation, Point{s.Place.X, s.Place.Y})
+	b := storedFromUpright(f.Orientation, Point{s.Place.X + s.Place.W, s.Place.Y + s.Place.H})
+	x0, x1 := max(0, int(min(a.X, b.X)*float64(w))), min(w, int(max(a.X, b.X)*float64(w))+1)
+	y0, y1 := max(0, int(min(a.Y, b.Y)*float64(h))), min(h, int(max(a.Y, b.Y)*float64(h))+1)
+	mw, mh := s.Alpha.Rect.Dx(), s.Alpha.Rect.Dy()
+	src := gray{s.Alpha.Pix, mw, mh}
+	if s.Alpha.Stride != mw {
+		return
+	}
+	for y := y0; y < y1; y++ {
+		row := dst.Pix[y*dst.Stride:]
+		for x := x0; x < x1; x++ {
+			p := uprightFromStored(f.Orientation, Point{(float64(x) + 0.5) / float64(w), (float64(y) + 0.5) / float64(h)})
+			u := (p.X-s.Place.X)/s.Place.W*float64(mw) - 0.5
+			v := (p.Y-s.Place.Y)/s.Place.H*float64(mh) - 0.5
+			if u < -0.5 || v < -0.5 || u > float64(mw)-0.5 || v > float64(mh)-0.5 {
+				continue
+			}
+			if s.KeepBox.W > 0 {
+				cu, cv := (p.X-s.KeepBox.X)/s.KeepBox.W*cellsPerSide, (p.Y-s.KeepBox.Y)/s.KeepBox.H*cellsPerSide
+				if cu >= 0 && cv >= 0 && cu < cellsPerSide && cv < cellsPerSide && s.Keep[int(cv)*cellsPerSide+int(cu)] == 0 {
 					continue
 				}
-				if a := uint8(src.at(float32(u), float32(v)) + 0.5); a > row[x] {
-					row[x] = a
-				}
+			}
+			if a := uint8(src.at(float32(u), float32(v)) + 0.5); a > row[x] {
+				row[x] = a
 			}
 		}
 	}

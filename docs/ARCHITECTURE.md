@@ -87,7 +87,9 @@ internal/storage      layout, SQLite, atomic writes
 internal/media        EXIF orientation, thumbnails, non-destructive edits
 internal/templates    frames: layout geometry + style, the single renderer, snapshots (docs/FRAMES.md)
 internal/enhancement  photo colour grading (PE-1): engine, .cube LUTs, styles, preview cache (docs/PHOTO_ENHANCEMENT.md)
-  enhancement/live    the same colour recipes on the camera preview: one-slot scheduler, adaptive size (docs/PE5_LIVE_ENHANCEMENT.md)
+  enhancement/live    the same colour recipes on the camera preview: one-slot scheduler, adaptive size (docs/PE5_LIVE_ENHANCEMENT.md);
+                      face tracking and temporary skin masks (docs/PE5_2_LIVE_FACIAL_ANALYSIS.md); an experimental, off-by-default
+                      live skin retouch, a stage of the same renderer that is given up before colour under load (docs/PE5_3_LIVE_BEAUTY.md)
 internal/printing     printer discovery, paper validation, job tracking, bounded reprint
 internal/settings     JSON settings
 frontend/             React UI: Studio (operator) and Booth (guest)

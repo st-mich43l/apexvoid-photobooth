@@ -30,6 +30,8 @@ type SkinRegion struct {
 	Alpha *image.Gray // nil when the box does not hold enough skin to be a face
 	// Support is the part of the middle of the box the segmenter calls face skin.
 	Support float64
+	// Tone is the colour of the face's skin when the mask was computed.
+	Tone SkinTone
 }
 
 // LiveModel holds one detector and one segmenter. It is not safe for concurrent
@@ -129,9 +131,11 @@ func (m *LiveModel) Skin(ctx context.Context, img *image.NRGBA, face Face) (Skin
 		return out, nil
 	}
 	mask := image.NewGray(roi)
-	if err := refineFaceMask(mask, img, crop, face, confidence); err != nil {
+	tone, err := refineFaceMaskTone(mask, img, crop, face, confidence)
+	if err != nil {
 		return SkinRegion{}, err
 	}
+	out.Tone = tone
 	out.Alpha = mask
 	return out, nil
 }

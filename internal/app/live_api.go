@@ -12,6 +12,7 @@ import (
 	"github.com/st-mich43l/apexvoid-photobooth/internal/capture"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement"
 	"github.com/st-mich43l/apexvoid-photobooth/internal/enhancement/live"
+	"github.com/st-mich43l/apexvoid-photobooth/internal/settings"
 )
 
 // The live preview shows the camera with the colour look the photographs will
@@ -22,8 +23,10 @@ import (
 //	                                        else the operator's default one
 //	otherwise                            -> the operator's current style
 //
-// Skin enhancement and film grain are not shown live. The preview is a display
-// derivative: capture, storage, composition and printing never read it.
+// Film grain is never shown live. Skin retouch is, when the operator's live mode
+// includes it (PE-5.3, experimental, and in Booth Mode only when allowed). The
+// preview is a display derivative: capture, storage, composition and printing
+// never read it.
 
 // cameraSource lets the live engine follow the camera manager.
 type cameraSource struct{ m *camera.Manager }
@@ -46,6 +49,8 @@ func (c cameraSource) Wait(ctx context.Context, after uint64) (live.Frame, error
 
 type liveState struct {
 	engine *live.Engine
+
+	colour, retouch bool // what the look now applied asks for; under mu
 
 	apply sync.Mutex // one resolution of the look at a time, so an older one cannot win
 
@@ -139,8 +144,11 @@ func (s *Service) applyLive() {
 	s.live.engine.SetQuality(cfg.Quality, cfg.AdaptiveQuality)
 	recipe := live.Recipe{}
 	if cfg.Enabled {
-		recipe = s.liveRecipe(s.liveLook())
+		recipe = s.liveRecipe(s.liveLook(), cfg)
 	}
+	s.live.mu.Lock()
+	s.live.colour, s.live.retouch = !recipe.Config.IsIdentity() && recipe.Enabled, recipe.Enabled && !recipe.Beauty.IsIdentity()
+	s.live.mu.Unlock()
 	s.live.engine.SetRecipe(recipe)
 }
 
@@ -176,25 +184,38 @@ func (s *Service) liveLook() enhancement.Snapshot {
 		}
 	}
 	st := s.settings.Get().Enhancement
-	return s.effectiveSnapshot(st.Enabled, st.DefaultPresetID, st.DefaultIntensity, enhancement.BeautyConfig{})
+	return s.effectiveSnapshot(st.Enabled, st.DefaultPresetID, st.DefaultIntensity, st.Beauty)
 }
 
-// liveRecipe is the colour part of a look.
-func (s *Service) liveRecipe(snap enhancement.Snapshot) live.Recipe {
+// liveRecipe is what the preview is to show of a look: its colour, its skin
+// retouch, both or neither, as the operator's live mode says. The look itself
+// (a session's frozen recipe, a guest's choice, the operator's style) was
+// chosen by liveLook; nothing here can change it, and nothing here is stored.
+func (s *Service) liveRecipe(snap enhancement.Snapshot, mode settings.LivePreview) live.Recipe {
 	r := live.Recipe{Enabled: true}
-	if !snap.Enabled || snap.Intensity <= 0 {
+	if !snap.Enabled {
 		return r // Original: the camera as it is
 	}
-	cfg := snap.Config(0, nil)
-	cfg.Beauty = enhancement.BeautyConfig{}
-	cfg.Adjustments.Grain = enhancement.Grain{}
-	if snap.LUT != nil {
-		// A missing LUT leaves the table empty: the engine reports the failure
-		// and shows the camera instead of a different look.
-		cfg.LUTTable, _ = s.presets.Table(snap.LUT.SHA256)
+	if mode.Mode != "beauty" && snap.Intensity > 0 {
+		cfg := snap.Config(0, nil)
+		cfg.Beauty = enhancement.BeautyConfig{}
+		cfg.Adjustments.Grain = enhancement.Grain{}
+		if snap.LUT != nil {
+			// A missing LUT leaves the table empty: the engine reports the failure
+			// and shows the camera instead of a different look.
+			cfg.LUTTable, _ = s.presets.Table(snap.LUT.SHA256)
+		}
+		if !cfg.IsIdentity() {
+			r.Config, r.Name = cfg, snap.PresetID
+		}
 	}
-	if !cfg.IsIdentity() {
-		r.Config, r.Name = cfg, snap.PresetID
+	// The retouch is experimental: Booth Mode shows it only when the operator has
+	// said so, and only the retouch the look itself carries.
+	if mode.Mode != "color" && (!s.inBooth() || mode.Beauty.AllowInBooth) && snap.Beauty.Enabled && !snap.Beauty.IsIdentity() {
+		r.Beauty, r.MaxFaces = snap.Beauty, mode.Beauty.MaxFaces
+		if r.Name == "" {
+			r.Name = "beauty"
+		}
 	}
 	return r
 }
@@ -228,20 +249,42 @@ type LiveStatus struct {
 	Fallback   string `json:"fallback"`   // "" | overload | error: the camera is shown instead
 
 	// Studio only.
-	Metrics      *live.Status `json:"metrics,omitempty"`
-	CPUPercent   float64      `json:"cpuPercent,omitempty"` // of one core, the whole application
-	WorkingSetMB uint64       `json:"workingSetMb,omitempty"`
-	PeakMB       uint64       `json:"peakMb,omitempty"`
+	// RequestedMode is what the operator chose (original | color | beauty | both);
+	// EffectiveMode is what frames show now, after any fallback.
+	RequestedMode string       `json:"requestedMode,omitempty"`
+	EffectiveMode string       `json:"effectiveMode,omitempty"`
+	Metrics       *live.Status `json:"metrics,omitempty"`
+	CPUPercent    float64      `json:"cpuPercent,omitempty"` // of one core, the whole application
+	WorkingSetMB  uint64       `json:"workingSetMb,omitempty"`
+	PeakMB        uint64       `json:"peakMb,omitempty"`
 }
 
 // LivePreviewStatus reports the preview. In Booth Mode it carries no diagnostics.
 func (s *Service) LivePreviewStatus() LiveStatus {
 	st := s.live.engine.Status()
-	out := LiveStatus{Enabled: s.settings.Get().Enhancement.Live.Enabled, Look: st.Look, Processing: st.Processing, Fallback: st.Fallback}
+	cfg := s.settings.Get().Enhancement.Live
+	out := LiveStatus{Enabled: cfg.Enabled, Look: st.Look, Processing: st.Processing, Fallback: st.Fallback}
 	if s.inBooth() {
-		return out
+		return out // a guest's screen gets nothing about faces, masks or models
 	}
 	out.Metrics = &st
+	out.RequestedMode, out.EffectiveMode = "original", "original"
+	if cfg.Enabled {
+		out.RequestedMode = cfg.Mode
+		s.live.mu.Lock()
+		colour, retouch := s.live.colour, s.live.retouch
+		s.live.mu.Unlock()
+		colour = colour && st.Processing
+		retouch = retouch && st.Beauty.Active
+		switch {
+		case colour && retouch:
+			out.EffectiveMode = "both"
+		case colour:
+			out.EffectiveMode = "color"
+		case retouch:
+			out.EffectiveMode = "beauty"
+		}
+	}
 	if cpu, ws, peak, ok := processUsage(); ok {
 		out.WorkingSetMB, out.PeakMB = ws>>20, peak>>20
 		s.live.mu.Lock()
@@ -267,7 +310,9 @@ func (s *Service) logLive() {
 		"process_p50_ms", round1(st.ProcessP50), "process_p95_ms", round1(st.ProcessP95), "age_p95_ms", round1(st.AgeP95),
 		"decode_ms", round1(st.DecodeMS), "encode_ms", round1(st.EncodeMS), "dropped", st.Dropped, "errors", st.Errors,
 		"fallbacks", st.Fallbacks, "fallback", st.Fallback, "busy", st.Busy, "viewers", st.Subscribers, "stream", st.Generation, "revision", st.Revision,
-		"source", fmt.Sprintf("%dx%d", st.SourceWidth, st.SourceHeight), "shown", fmt.Sprintf("%dx%d", st.Width, st.Height), "replaced", st.Replaced, "late", st.Late)
+		"source", fmt.Sprintf("%dx%d", st.SourceWidth, st.SourceHeight), "shown", fmt.Sprintf("%dx%d", st.Width, st.Height), "replaced", st.Replaced, "late", st.Late,
+		"beauty", st.Beauty.Active, "beauty_stage", st.Beauty.Stage, "beauty_reason", st.Beauty.Reason, "beauty_faces", st.Beauty.Faces,
+		"beauty_p95_ms", round1(st.Beauty.P95), "beauty_frames", st.Beauty.Frames, "masks_rejected", st.Beauty.Rejected)
 }
 
 func round1(v float64) float64 { return float64(int64(v*10+0.5)) / 10 }

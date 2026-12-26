@@ -63,12 +63,21 @@ export interface EnhancementSettings { enabled: boolean; defaultPresetId: string
 
 export type LiveQuality = "performance" | "balanced" | "quality";
 /** The colour style shown on the camera preview (PE-5.1). Display only: it changes no photograph. */
-export interface LivePreviewSettings { enabled: boolean; mode: "color"; quality: LiveQuality; adaptiveQuality: boolean }
+export type LiveMode = "color" | "beauty" | "both";
+/** The live skin retouch (PE-5.3, experimental). Its strengths are the operator's Beauty settings. */
+export interface LiveBeautySettings { allowInBooth: boolean; maxFaces: 1 | 2 }
+export interface LivePreviewSettings { enabled: boolean; mode: LiveMode; quality: LiveQuality; adaptiveQuality: boolean; beauty: LiveBeautySettings }
+/** Counts and timings of the live retouch: no positions, masks or images. */
+export interface LiveBeautyMetrics {
+  requested: boolean; active: boolean; available: boolean; reason?: string; stage: number; maxFaces: number; faces: number;
+  p50: number; p95: number; frames: number; facesEnhanced: number; rejected: number; reasons: Record<string, number>; steps: number;
+}
 export interface LiveMetrics {
   running: boolean; subscribers: number; level: { name: string; maxShort: number; maxFps: number }; yielding: boolean; workers: number; busy: number;
   inputFps: number; outputFps: number; processP50: number; processP95: number; ageP50: number; ageP95: number;
   decodeMs: number; scaleMs: number; gradeMs: number; encodeMs: number; dropped: number; errors: number; fallbacks: number;
   sourceWidth: number; sourceHeight: number; width: number; height: number;
+  beauty?: LiveBeautyMetrics;
 }
 /** fallback: the camera is shown instead of the style. metrics and the figures after it are absent in Booth Mode. */
 export interface FaceTrack { track: number; state: string; confidence: number; maskAgeMs: number; hold?: string }
@@ -80,6 +89,8 @@ export interface FaceStatus {
 }
 export interface LiveStatus {
   enabled: boolean; look: string; processing: boolean; fallback: "" | "overload" | "error";
+  /** Operator only: what was chosen, and what the frames show now after any fallback. */
+  requestedMode?: "original" | LiveMode; effectiveMode?: "original" | LiveMode;
   metrics?: LiveMetrics; cpuPercent?: number; workingSetMb?: number; peakMb?: number;
 }
 
@@ -92,7 +103,7 @@ export interface GuestOptions { mode: GuestMode; looks: GuestLook[]; defaultLook
 export interface GuestSessionLook { sessionId: string; mode: GuestMode; lookId: string; revision: number; looks: GuestLook[]; canChange: boolean; processed: boolean; thumbnails: boolean; requirePreviews: boolean; sample: string }
 export interface CompositionPreview { key: string; revision: number; lookId: string; width: number; height: number; status: "applied" | "color_only" | "no_face" | "original" | "unprocessed" }
 /** A settings patch: top-level keys replace, except `enhancement`, whose fields the backend merges one by one. */
-export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<Omit<EnhancementSettings, "live">> & { live?: Partial<LivePreviewSettings> } };
+export type SettingsPatch = Omit<Partial<Settings>, "enhancement"> & { enhancement?: Partial<Omit<EnhancementSettings, "live">> & { live?: Partial<Omit<LivePreviewSettings, "beauty">> & { beauty?: Partial<LiveBeautySettings> } } };
 /** Enhancement Studio (operator): the booth's look as edited in the studio; names match the settings object. */
 export type StudioLook = Pick<EnhancementSettings, "enabled" | "defaultPresetId" | "defaultIntensity" | "beauty">;
 /** One rendered comparison. Everything here describes exactly the two images behind beforeKey and afterKey. */
