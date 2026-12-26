@@ -99,11 +99,32 @@ func (c *cube) at(r, g, b uint8) (y, cb, cr int32) {
 // timings of one frame, and its size before and after.
 type timings struct {
 	decode, scale, grade, encode time.Duration
+	beauty                       time.Duration // the retouch of the skin, when there was one
+	enhanced                     int           // faces retouched
 	srcW, srcH, outW, outH       int
 }
 
-// renderFunc grades a frame. tap, if not nil, is shown the decoded frame.
-type renderFunc func(src []byte, c *cube, maxShort int, tap func(image.Image)) ([]byte, timings, error)
+// renderJob is one frame to make.
+type renderJob struct {
+	src      []byte
+	cube     *cube // nil: the colour is left as it is
+	maxShort int
+	// tap is shown the decoded frame and returns what is known about its faces.
+	// It may be nil.
+	tap    func(image.Image) *Faces
+	beauty *beautyJob // nil: no retouch
+}
+
+// beautyJob is what the retouch of one frame needs from the engine.
+type beautyJob struct {
+	params retouchParams
+	// choose returns the faces that may be retouched, given the frame's facts
+	// (its size and orientation, which only the decoder knows).
+	choose func(f *Faces, w, h, orient int) []Face
+}
+
+// renderFunc makes a frame: skin retouch first, then the colour look.
+type renderFunc func(renderJob) ([]byte, timings, error)
 
 // decodeFrame decodes a camera frame of a plausible size.
 func decodeFrame(src []byte) (image.Image, error) {
@@ -124,6 +145,12 @@ type renderer struct {
 	scaler    scaler
 	buf       bytes.Buffer
 	quality   int
+
+	// retouch: working copies of the planes (the decoded and the scaled planes
+	// are never written to), the mask at the shown size, and the scratch memory
+	wy, wcb, wcr []byte
+	alpha        *image.Gray
+	rt           retoucher
 }
 
 func newRenderer() *renderer { return &renderer{quality: 85} }
@@ -131,14 +158,15 @@ func newRenderer() *renderer { return &renderer{quality: 85} }
 var errTooLarge = errors.New("live: the frame is too large")
 var errFormat = errors.New("live: unsupported JPEG colour format")
 
-// render grades one frame. The result is a new slice; src is only read.
-func (r *renderer) render(src []byte, c *cube, maxShort int, tap func(image.Image)) ([]byte, timings, error) {
+// render makes one frame. The result is a new slice; the source is only read.
+func (r *renderer) render(j renderJob) ([]byte, timings, error) {
 	var tm timings
 	mark := time.Now()
 	lap := func(d *time.Duration) {
 		now := time.Now()
 		*d, mark = now.Sub(mark), now
 	}
+	src := j.src
 	img, err := decodeFrame(src)
 	if err != nil {
 		return nil, tm, err
@@ -148,22 +176,38 @@ func (r *renderer) render(src []byte, c *cube, maxShort int, tap func(image.Imag
 		return nil, tm, err
 	}
 	lap(&tm.decode)
-	if tap != nil {
-		tap(img)
+	var faces *Faces
+	if j.tap != nil {
+		faces = j.tap(img)
 		mark = time.Now() // following faces is measured on its own
 	}
 
 	tm.srcW, tm.srcH = yp.w, yp.h
-	w, h := fit(yp.w, yp.h, maxShort)
+	w, h := fit(yp.w, yp.h, j.maxShort)
 	tm.outW, tm.outH = w, h
 	cw, ch := (w+1)/2, (h+1)/2
+	sw, sh := yp.w, yp.h
 	yp = r.scaler.resize(yp, w, h, &r.y)
 	cbp = r.scaler.resize(cbp, cw, ch, &r.cb)
 	crp = r.scaler.resize(crp, cw, ch, &r.cr)
 	lap(&tm.scale)
 
+	if j.beauty != nil && faces != nil {
+		if chosen := j.beauty.choose(faces, sw, sh, orientationOf(src)); len(chosen) > 0 {
+			yp, cbp, crp = r.retouch(faces, chosen, yp, cbp, crp, j.beauty.params)
+			tm.enhanced = len(chosen)
+		}
+		lap(&tm.beauty)
+	}
+
 	r.prepare(w, h)
-	grade(&r.out, yp, cbp, crp, c)
+	if j.cube != nil {
+		grade(&r.out, yp, cbp, crp, j.cube)
+	} else {
+		copyPlane(r.out.Y, r.out.YStride, yp)
+		copyPlane(r.out.Cb, r.out.CStride, cbp)
+		copyPlane(r.out.Cr, r.out.CStride, crp)
+	}
 	lap(&tm.grade)
 
 	r.buf.Reset()
@@ -176,6 +220,40 @@ func (r *renderer) render(src []byte, c *cube, maxShort int, tap func(image.Imag
 	out = append(append(append(out, enc[:2]...), exif...), enc[2:]...)
 	lap(&tm.encode)
 	return out, tm, nil
+}
+
+// retouch works on copies of the planes, which it returns. The planes it is given
+// may be the decoded frame itself (when nothing was scaled), which the facial
+// analysis still reads, so they are never written to.
+func (r *renderer) retouch(faces *Faces, chosen []Face, yp, cbp, crp plane, p retouchParams) (plane, plane, plane) {
+	w, h := yp.w, yp.h
+	if r.alpha == nil || r.alpha.Rect.Dx() != w || r.alpha.Rect.Dy() != h {
+		r.alpha = image.NewGray(image.Rect(0, 0, w, h))
+	}
+	regions := regionsOf(faces, chosen, w, h, r.alpha)
+	work := [3]plane{
+		copyOf(yp, &r.wy), copyOf(cbp, &r.wcb), copyOf(crp, &r.wcr),
+	}
+	r.rt.retouch(work, [3]plane{yp, cbp, crp}, r.alpha, regions, p)
+	return work[0], work[1], work[2]
+}
+
+// copyOf returns a tightly packed copy of p in *buf.
+func copyOf(p plane, buf *[]byte) plane {
+	if cap(*buf) < p.w*p.h {
+		*buf = make([]byte, p.w*p.h)
+	}
+	d := (*buf)[:p.w*p.h]
+	for y := 0; y < p.h; y++ {
+		copy(d[y*p.w:(y+1)*p.w], p.pix[y*p.stride:y*p.stride+p.w])
+	}
+	return plane{pix: d, stride: p.w, w: p.w, h: p.h}
+}
+
+func copyPlane(dst []byte, stride int, p plane) {
+	for y := 0; y < p.h; y++ {
+		copy(dst[y*stride:y*stride+p.w], p.pix[y*p.stride:y*p.stride+p.w])
+	}
 }
 
 func (r *renderer) prepare(w, h int) {

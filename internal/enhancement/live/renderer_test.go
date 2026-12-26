@@ -155,7 +155,7 @@ func TestPreviewFrameLooksLikeThePhotograph(t *testing.T) {
 		if err != nil {
 			t.Fatal(id, err)
 		}
-		out, _, err := r.render(src, c, 1080, nil)
+		out, _, err := r.gradeFrame(src, c, 1080)
 		if err != nil {
 			t.Fatal(id, err)
 		}
@@ -173,7 +173,7 @@ func TestMonochromeStaysNeutral(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := newRenderer().render(encode(t, scene(320, 240)), c, 1080, nil)
+	out, _, err := newRenderer().gradeFrame(encode(t, scene(320, 240)), c, 1080)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,13 +193,13 @@ func TestRenderingIsRepeatableAndLeavesTheCameraBytesAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, _, err := newRenderer().render(src, c, 480, nil)
+	a, _, err := newRenderer().gradeFrame(src, c, 480)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := newRenderer()
-	_, _, _ = r.render(encode(t, scene(320, 200)), c, 480, nil) // used buffers must not matter
-	b, _, err := r.render(src, c, 480, nil)
+	_, _, _ = r.gradeFrame(encode(t, scene(320, 200)), c, 480) // used buffers must not matter
+	b, _, err := r.gradeFrame(src, c, 480)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestSizesKeepTheAspectAndNeverGrow(t *testing.T) {
 		{1920, 1080, 1080, 1920, 1080}, {1920, 1080, 720, 1280, 720}, {1920, 1080, 480, 853, 480},
 		{1080, 1920, 720, 720, 1280}, {640, 427, 720, 640, 427}, {641, 479, 480, 641, 479}, {333, 1001, 111, 111, 334},
 	} {
-		out, _, err := r.render(encode(t, scene(s.w, s.h)), c, s.max, nil)
+		out, _, err := r.gradeFrame(encode(t, scene(s.w, s.h)), c, s.max)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -261,7 +261,7 @@ func TestOtherChromaLayouts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, _, err := newRenderer().render(src, c, 1080, nil)
+		out, _, err := newRenderer().gradeFrame(src, c, 1080)
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -278,7 +278,7 @@ func TestOtherChromaLayouts(t *testing.T) {
 	for i := range gray.Pix {
 		gray.Pix[i] = 90
 	}
-	out, _, err := newRenderer().render(encode(t, gray), c, 1080, nil)
+	out, _, err := newRenderer().gradeFrame(encode(t, gray), c, 1080)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,14 +292,14 @@ func TestBadFramesAreRefused(t *testing.T) {
 	r := newRenderer()
 	good := encode(t, scene(64, 48))
 	for name, b := range map[string][]byte{"empty": nil, "not a picture": []byte("hello"), "truncated": good[:len(good)/2]} {
-		if _, _, err := r.render(b, c, 720, nil); err == nil {
+		if _, _, err := r.gradeFrame(b, c, 720); err == nil {
 			t.Error(name, "accepted")
 		}
 	}
-	if _, _, err := r.render(encode(t, image.NewGray(image.Rect(0, 0, maxSide+1, 8))), c, 720, nil); !errors.Is(err, errTooLarge) {
+	if _, _, err := r.gradeFrame(encode(t, image.NewGray(image.Rect(0, 0, maxSide+1, 8))), c, 720); !errors.Is(err, errTooLarge) {
 		t.Error("an oversized frame was accepted:", err)
 	}
-	if _, _, err := r.render(good, c, 720, nil); err != nil {
+	if _, _, err := r.gradeFrame(good, c, 720); err != nil {
 		t.Fatal("the renderer must survive bad frames:", err)
 	}
 }
@@ -314,7 +314,7 @@ func TestOrientationMarkIsKept(t *testing.T) {
 	plain := encode(t, scene(120, 80))
 	src := append(append(append([]byte{}, plain[:2]...), app1...), plain[2:]...)
 	c, _ := bake(warm(1).Config)
-	out, _, err := newRenderer().render(src, c, 720, nil)
+	out, _, err := newRenderer().gradeFrame(src, c, 720)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func BenchmarkFrame(b *testing.B) {
 			var sum timings
 			b.ReportAllocs()
 			for b.Loop() {
-				_, tm, err := r.render(src, c, s.ceil, nil)
+				_, tm, err := r.gradeFrame(src, c, s.ceil)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -368,4 +368,9 @@ func BenchmarkBake(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+// gradeFrame renders a frame with the colour look only, the PE-5.1 pass.
+func (r *renderer) gradeFrame(src []byte, c *cube, maxShort int) ([]byte, timings, error) {
+	return r.render(renderJob{src: src, cube: c, maxShort: maxShort})
 }

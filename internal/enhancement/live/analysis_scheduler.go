@@ -54,6 +54,7 @@ type analysis struct {
 	started  bool
 	closed   bool
 	paused   int
+	economy  bool // the preview is short of time: fewer, later model runs (never a looser mask)
 	revision uint64
 	gen      uint64
 	faces    tracker
@@ -137,6 +138,22 @@ func (a *analysis) pause(on bool) {
 	} else {
 		a.paused--
 	}
+}
+
+// setEconomy asks the analysis to do less: the detector at its slowest allowed
+// pace and one mask at a time. Nothing about when a mask may be used changes, so
+// masks only get older and are refused sooner.
+func (a *analysis) setEconomy(on bool) {
+	a.mu.Lock()
+	a.economy = on
+	a.mu.Unlock()
+}
+
+// state is the analysis state now.
+func (a *analysis) state() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.stateLocked()
 }
 
 // shed switches the analysis off for a while because the preview cannot keep up.
@@ -260,6 +277,9 @@ func (a *analysis) submitLocked(frame *trackedFrame, img image.Image, orient int
 	}
 	// slower machines ask less often, so inference never takes a whole core's time
 	every := min(max(detectEvery, a.cost+a.cost/2), detectAtLeast)
+	if a.economy {
+		every = detectAtLeast
+	}
 	if now.Sub(a.last) < every {
 		return
 	}
@@ -372,10 +392,14 @@ func (a *analysis) run(ctx context.Context, req *analysisRequest) (err error) {
 	seen := a.faces.apply(req.frame, dets)
 	due := a.faces.stale(maskRefresh, a.limits)
 	largest := a.largestLocked()
+	economy := a.economy
+	if economy {
+		largest = largest[:min(1, len(largest))]
+	}
 	a.mu.Unlock()
 
 	budget := 1
-	if len(due) > 1 {
+	if len(due) > 1 && !economy {
 		budget = 2
 	}
 	for _, id := range due {

@@ -1,6 +1,7 @@
 package live
 
 import (
+	"fmt"
 	"runtime"
 	"time"
 
@@ -44,11 +45,32 @@ func levelIndex(quality string) int {
 type Recipe struct {
 	Enabled bool               // false: show the camera's frames as they are
 	Config  enhancement.Config // colour only; its Beauty and grain are not applied live
-	// Beauty is the live retouch asked for. It is reserved for PE-5.3: nothing
-	// sets it and no stage applies it yet. It is separate from Config so that a
-	// retouch with the Original colour is not mistaken for nothing to do.
+	// Beauty is the live retouch asked for (PE-5.3): skin only, before the colour
+	// look. It is separate from Config so that a retouch with the Original colour
+	// is not mistaken for nothing to do.
 	Beauty enhancement.BeautyConfig
-	Name   string // for status, e.g. a style id
+	// MaxFaces is how many faces are retouched at most (default 2, at most 2).
+	MaxFaces int
+	Name     string // for status, e.g. a style id
+}
+
+// Faces retouched at most. Two is what a booth shows; more would cost every
+// viewer's frame rate for faces nobody is looking at.
+const maxBeautyFaces = 2
+
+func (r Recipe) maxFaces() int {
+	if r.MaxFaces <= 0 {
+		return maxBeautyFaces
+	}
+	return min(r.MaxFaces, maxBeautyFaces)
+}
+
+// params are the strengths of the retouch: the same five controls as the still
+// pass, with the same meaning.
+func (r Recipe) params() retouchParams {
+	b := r.Beauty
+	return retouchParams{smoothing: float32(b.Smoothing), tone: float32(b.ToneBalance), light: float32(b.Illumination),
+		texture: float32(b.TexturePreservation), redness: float32(b.RednessCorrection)}
 }
 
 // colour reports that frames are to be graded.
@@ -72,6 +94,7 @@ func (r Recipe) key() string {
 	c.Beauty = enhancement.BeautyConfig{}
 	if r.retouch() {
 		c.Beauty = r.Beauty
+		return c.Hash() + fmt.Sprintf("+faces%d", r.maxFaces())
 	}
 	return c.Hash()
 }
