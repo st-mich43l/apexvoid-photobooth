@@ -11,11 +11,11 @@ export const beautyProfiles = {
   studio: { enabled: true, profile: "studio" as const, protectSkinColors: true, smoothing: .15, toneBalance: .25, illumination: .20, texturePreservation: .95, rednessCorrection: .15 },
 } as const;
 export const guestPolicyDefaults: GuestPolicy = { mode: "operator_locked", looks: [], defaultLookId: "", allowOriginal: true, showEnhancedThumbnails: true, requirePreviews: false };
-export const livePreviewDefaults: LivePreviewSettings = { enabled: false, mode: "color", quality: "balanced", adaptiveQuality: true };
+export const livePreviewDefaults: LivePreviewSettings = { enabled: false, mode: "color", quality: "balanced", adaptiveQuality: true, beauty: { allowInBooth: false, maxFaces: 2 } };
 export const enhancementDefaults: EnhancementSettings = { enabled: false, defaultPresetId: "seoul-soft", defaultIntensity: 0.8, beauty: beautyDefaults, guest: guestPolicyDefaults, live: livePreviewDefaults };
 
 /** The saved enhancement settings with any missing field filled (settings saved before PE-1 have none). */
-export const enhancementOf = (s?: Pick<Settings, "enhancement"> | null): EnhancementSettings => ({ ...enhancementDefaults, ...s?.enhancement, beauty: { ...beautyDefaults, ...s?.enhancement?.beauty }, guest: { ...guestPolicyDefaults, ...s?.enhancement?.guest }, live: { ...livePreviewDefaults, ...s?.enhancement?.live } });
+export const enhancementOf = (s?: Pick<Settings, "enhancement"> | null): EnhancementSettings => ({ ...enhancementDefaults, ...s?.enhancement, beauty: { ...beautyDefaults, ...s?.enhancement?.beauty }, guest: { ...guestPolicyDefaults, ...s?.enhancement?.guest }, live: { ...livePreviewDefaults, ...s?.enhancement?.live, beauty: { ...livePreviewDefaults.beauty, ...s?.enhancement?.live?.beauty } } });
 
 /** A style's display name: built-ins are translated, custom names are shown as the operator typed them. */
 export function presetName(p: EnhancementPreset, language?: string): string {

@@ -686,6 +686,12 @@ label.inline { display: flex; align-items: center; gap: 10px; cursor: pointer; f
 .live-panel h3 { margin: 0; font-size: 16px; }
 .live-panel > p { margin: 0; }
 .live-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
+/* The live panel is shown on the Enhancement page and inside the Studio: its mode buttons do not depend on the Studio's stylesheet. */
+.live-panel .es-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.live-panel .es-seg button { min-height: 44px; padding: 6px 14px; }
+.live-panel .es-seg button.on { border-color: var(--rose); box-shadow: 0 0 0 1px var(--rose) inset; }
+.live-beauty { display: grid; gap: 8px; }
+.live-beauty p { margin: 0; }
 .live-compare { width: 100%; max-width: 820px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .live-compare figure { margin: 0; min-width: 0; }
 .live-compare figcaption { margin-top: 4px; color: var(--muted); font-size: 12.5px; }
