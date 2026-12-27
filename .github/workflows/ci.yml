@@ -117,7 +117,7 @@ jobs:
         run: python scripts/release/fetch_ffmpeg.py
       - name: Go tests on Windows (portable packages)
         shell: bash
-        run: go test -count=1 ./internal/... ./cmd/photobooth
+        run: go test -count=1 -timeout 20m ./internal/... ./cmd/photobooth
       - name: GIF-1 boomerang GIF with the FFmpeg built into the release (encoder, palette filters, timings; CI runner measurements, not booth evidence)
         shell: bash
         run: |

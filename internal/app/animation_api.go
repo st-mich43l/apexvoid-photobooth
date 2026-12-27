@@ -74,13 +74,14 @@ type animationHub struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	encode func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) // tests replace it
+	locate func(configured string) (string, error)                                                              // tests replace it
 }
 
 func (s *Service) newAnimation() *animationHub {
 	ctx, cancel := context.WithCancel(context.Background())
 	a := &animationHub{
 		s: s, states: map[string]AnimationState{}, jobs: make(chan animationJob, animationQueue),
-		ctx: ctx, cancel: cancel, done: make(chan struct{}), encode: animation.Encode,
+		ctx: ctx, cancel: cancel, done: make(chan struct{}), encode: animation.Encode, locate: video.Locate,
 	}
 	a.rec = animation.New(s.mgr, animation.Options{
 		Enabled: func() bool { return s.settings.Get().Animation.Enabled },
@@ -222,7 +223,7 @@ func (a *animationHub) make(job animationJob) {
 		log.Warn("boomerang: none", attrs...)
 		a.set(AnimationState{SessionID: job.sessionID, State: AnimationUnavailable})
 	}
-	ffmpeg, err := video.Locate(a.s.settings.Get().FFmpegPath)
+	ffmpeg, err := a.locate(a.s.settings.Get().FFmpegPath)
 	if err != nil {
 		fail("ffmpeg is not available", err)
 		return

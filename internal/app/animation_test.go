@@ -70,8 +70,9 @@ func (e *animEvents) wait(t *testing.T, session, state string) AnimationState {
 	return AnimationState{}
 }
 
-// boomerangTick makes a countdown of three seconds last 0.75 s: about eleven live-view frames from the simulated camera.
-const boomerangTick = 250 * time.Millisecond
+// boomerangTick makes a countdown of three seconds last 1.2 s: about fifteen live-view frames from the simulated camera.
+// A shorter one gave too few frames (the minimum is eight, 80 ms apart) on a hosted Windows runner, whose timers are coarser.
+const boomerangTick = 400 * time.Millisecond
 
 type boomerangRig struct {
 	*Service
@@ -95,8 +96,26 @@ func newBoomerangApp(t *testing.T, enabled bool) *boomerangRig {
 	if err := s.StartPreview(); err != nil {
 		t.Fatal(err)
 	}
+	// a failed test shows why the boomerang was made or not: the log lines about it
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		entries, _ := os.ReadDir(s.db.Layout.LogsDir())
+		for _, e := range entries {
+			b, _ := os.ReadFile(filepath.Join(s.db.Layout.LogsDir(), e.Name()))
+			for _, line := range strings.Split(string(b), "\n") {
+				if strings.Contains(line, "boomerang") {
+					t.Log("app log: " + line)
+				}
+			}
+		}
+	})
 	return &boomerangRig{Service: s, root: root, ev: ev}
 }
+
+// stubFFmpeg lets a test that replaces the encoder run on a machine without FFmpeg (the hosted Windows runner has none).
+func stubFFmpeg(string) (string, error) { return "ffmpeg-is-replaced-in-this-test", nil }
 
 func needFFmpeg(t *testing.T) {
 	t.Helper()
@@ -225,7 +244,7 @@ func TestACompletedSessionGetsItsGIFInTheLibrary(t *testing.T) {
 		t.Fatalf("the first event must be 'making': %v", got)
 	}
 	st := r.ev.wait(t, sn.SessionID, AnimationReady)
-	// the simulated camera shows about fifteen pictures a second, so a 0.75 s countdown gives 8 to 12 of them
+	// the simulated camera shows about fifteen pictures a second, so a 1.2 s countdown gives 8 to 19 of them
 	frames := int(st.DurationMs / 80)
 	if st.MediaID == "" || st.Width == 0 || st.DurationMs%80 != 0 || frames < 2*animation.MinFrames-2 || frames > 38 {
 		t.Fatalf("%+v", st)
@@ -348,6 +367,7 @@ func TestTheGIFComesFromTheFirstChosenPhotosCountdown(t *testing.T) {
 	r := newBoomerangApp(t, true)
 	var mu sync.Mutex
 	var seen []*animation.Clip
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		mu.Lock()
 		seen = append(seen, clip)
@@ -377,6 +397,7 @@ func TestTheGIFComesFromTheFirstChosenPhotosCountdown(t *testing.T) {
 func TestIfTheFirstClipCannotBeUsedTheNextChosenPhotosClipIsTried(t *testing.T) {
 	r := newBoomerangApp(t, true)
 	var tried []int
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		tried = append(tried, clip.Slot)
 		if len(tried) == 1 {
@@ -395,6 +416,7 @@ func TestTheGIFHasTheLookTheSessionEndedWith(t *testing.T) {
 	r := newBoomerangApp(t, true)
 	var look *enhancement.ColorTransform
 	var mu sync.Mutex
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		mu.Lock()
 		look = o.Look
@@ -510,6 +532,7 @@ func TestAnFFmpegThatDiesLosesNothing(t *testing.T) {
 
 func TestAFullDiskLosesNothingAndEndsAsUnavailable(t *testing.T) {
 	r := newBoomerangApp(t, true)
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		// the library's exports folder becomes unwritable before the GIF is stored
 		_ = os.RemoveAll(filepath.Join(r.root, "sessions", clip.SessionID, "exports"))
@@ -579,6 +602,7 @@ func TestTheNextSessionNeverWaitsForAGIFStillBeingMade(t *testing.T) {
 	release := make(chan struct{})
 	var once sync.Once
 	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		select {
 		case <-release:
@@ -615,6 +639,7 @@ func TestMakingANewDesignAfterwardsDoesNotMakeASecondGIF(t *testing.T) {
 	r := newBoomerangApp(t, true)
 	var n int
 	var mu sync.Mutex
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		mu.Lock()
 		n++
@@ -641,6 +666,7 @@ func TestMakingANewDesignAfterwardsDoesNotMakeASecondGIF(t *testing.T) {
 func TestShuttingDownWhileAGIFIsBeingMadeStopsItAtOnce(t *testing.T) {
 	r := newBoomerangApp(t, true)
 	entered := make(chan struct{})
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		close(entered)
 		<-ctx.Done()
@@ -682,6 +708,7 @@ func boothGet(t *testing.T, s *Service, path string) int {
 
 func TestAGuestSeesTheGIFOfTheSessionOnScreenOnlyAndOnlyAsPreviewAndThumb(t *testing.T) {
 	r := newBoomerangApp(t, true)
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		return animation.Result{GIF: []byte("GIF89a....."), Thumb: []byte("\xff\xd8\xff\xd9"), Width: 4, Height: 4, Frames: 38, Duration: 3040 * time.Millisecond}, nil
 	}
@@ -752,6 +779,7 @@ func TestThirtySimulatedSessionsReturnMemoryAndGoroutinesToTheStart(t *testing.T
 		t.Skip("about a minute")
 	}
 	r := newBoomerangApp(t, true)
+	r.anim.locate = stubFFmpeg
 	r.anim.encode = func(ctx context.Context, clip *animation.Clip, o animation.EncodeOptions) (animation.Result, error) {
 		return animation.Result{GIF: []byte("GIF89a....."), Thumb: []byte("\xff\xd8\xff\xd9"), Width: 4, Height: 4, Frames: 38, Duration: 3040 * time.Millisecond}, nil
 	}
