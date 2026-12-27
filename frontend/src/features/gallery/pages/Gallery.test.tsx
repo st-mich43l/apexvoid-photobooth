@@ -14,6 +14,7 @@ const card = { id: "S001", createdAt: "2026-01-02T12:00:00Z", updatedAt: "2026-0
 const item = { id: "M1", sessionId: "S001", kind: "photo", slot: 0, relPath: "", thumbRel: "thumb", previewRel: "", editedRel: "", edits: "", width: 100, height: 100, sizeBytes: 1, sha256: "", durationMs: 0, simulated: false, source: "camera", status: "active", capturedAt: "2026-01-02T12:00:00Z", frameId: "", frameName: "", variantId: "", frameRev: 0, frameDir: "" };
 const strip = (id: string, w: number, h: number, frameName = "Lavender") => ({ ...item, id, kind: "strip", width: w, height: h, frameId: "lavender.sheet4", frameName });
 const video = (id: string, extra = {}) => ({ ...item, id, kind: "video", width: 1920, height: 1080, durationMs: 24_500, ...extra });
+const gif = (id: string, extra = {}) => ({ ...item, id, kind: "animation", width: 480, height: 320, durationMs: 3040, source: "boomerang", ...extra });
 const job = { id: "J1", requestId: "r", parentId: "", kind: "print", mediaId: "C1", renderedMediaId: "", sessionId: "S001", templateId: "", file: "", printer: "Lab", paperName: "4x6 in", paperId: 1, orientation: "portrait", fit: "fit", copies: 2, status: "completed", detail: "", nativeId: "1", attempt: 1, createdAt: "2026-01-02T12:05:00Z", updatedAt: "2026-01-02T12:05:00Z" };
 beforeEach(() => { for (const f of Object.values(h.api)) f.mockReset(); h.state.toast.mockReset(); h.state.bumpLibrary.mockReset(); h.api.querySessions.mockResolvedValue({ items: [card], nextCursor: "next", hasMore: true }); h.api.querySessionMedia.mockResolvedValue({ items: [item], nextOffset: 1, hasMore: false }); h.api.listSessionPrintJobs.mockResolvedValue([]); });
 afterEach(cleanup);
@@ -173,6 +174,40 @@ describe("session detail media", () => {
     await openSession();
     expect(within(region("Original photos")).getAllByText("file missing").length).toBeGreaterThan(0);
     expect(within(region("Original photos")).getByText("partial recording")).toBeTruthy();
+  });
+  it("lists a boomerang GIF in its own group, never as an original or a composition", async () => {
+    h.api.querySessionMedia.mockResolvedValue({ items: [item, strip("C1", 600, 1800), gif("G1")], nextOffset: 3, hasMore: false });
+    await openSession({ ...card, hasStrip: true });
+    const originals = region("Original photos");
+    expect(within(originals).getAllByRole("button", { name: /Open photo/ })).toHaveLength(1);
+    expect(within(originals).getByRole("heading", { name: "GIFs" })).toBeTruthy();
+    expect(within(originals).getByRole("button", { name: "Play GIF 1" })).toBeTruthy();
+    const panel = region("Final composition");
+    expect(within(panel).getAllByRole("button", { name: /Open composition/ })).toHaveLength(1);
+  });
+  it("opens a GIF in the viewer with export but without print, edit, change design or zoom", async () => {
+    h.api.querySessionMedia.mockResolvedValue({ items: [item, gif("G1")], nextOffset: 2, hasMore: false });
+    await openSession();
+    fireEvent.click(screen.getByRole("button", { name: "Play GIF 1" }));
+    const dialog = screen.getByRole("dialog", { name: "Boomerang GIF" });
+    expect((within(dialog).getByAltText("Your boomerang GIF") as HTMLImageElement).src).toContain("/media/G1/preview");
+    expect(within(dialog).getByRole("button", { name: "Export original" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /^Print/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Change frame|Change design/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Zoom in" })).toBeNull();
+  });
+  it("shows the still thumbnail with a play button for a GIF when the system asks for reduced motion", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      h.api.querySessionMedia.mockResolvedValue({ items: [item, gif("G1")], nextOffset: 2, hasMore: false });
+      await openSession();
+      fireEvent.click(screen.getByRole("button", { name: "Play GIF 1" }));
+      const dialog = screen.getByRole("dialog", { name: "Boomerang GIF" });
+      expect((within(dialog).getByAltText("Your boomerang GIF") as HTMLImageElement).src).toContain("/media/G1/thumb");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Play the GIF" }));
+      expect((within(dialog).getByAltText("Your boomerang GIF") as HTMLImageElement).src).toContain("/media/G1/preview");
+    } finally { vi.unstubAllGlobals(); }
   });
   it("opens the composition in the viewer and prints from the panel", async () => {
     h.api.querySessionMedia.mockResolvedValue({ items: [item, strip("C1", 600, 1800)], nextOffset: 2, hasMore: false });

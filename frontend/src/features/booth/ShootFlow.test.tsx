@@ -1,13 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Frame, FrameChoice, ShootSnapshot } from "../../shared/types";
 
 const h = vi.hoisted(() => ({
-  api: { startPreview: vi.fn(), startShooting: vi.fn(), cancelShooting: vi.fn(), resetShooting: vi.fn(), recoverShooting: vi.fn(), retake: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), setSessionFrame: vi.fn(), composeSession: vi.fn(), printResult: vi.fn(), stopLiveView: vi.fn(), shootingArea: vi.fn(), sessionEnhancement: vi.fn(), compositionPreview: vi.fn(), confirmComposition: vi.fn() },
+  api: { startPreview: vi.fn(), startShooting: vi.fn(), cancelShooting: vi.fn(), resetShooting: vi.fn(), recoverShooting: vi.fn(), retake: vi.fn(), accept: vi.fn(), listFrames: vi.fn(), setSessionFrame: vi.fn(), composeSession: vi.fn(), printResult: vi.fn(), stopLiveView: vi.fn(), shootingArea: vi.fn(), sessionEnhancement: vi.fn(), compositionPreview: vi.fn(), confirmComposition: vi.fn(), animationStatus: vi.fn() },
+  /** listeners of app events, so a test can send "animation:state" the way the backend does */
+  listeners: new Map<string, Set<(d: unknown) => void>>(),
   S: {} as Record<string, unknown>,
 }));
 vi.mock("../../app/state", () => ({ useApp: () => h.S }));
-vi.mock("../../shared/api", () => ({ api: h.api, toAppError: (e: unknown) => Object.assign(new Error(e instanceof Error ? e.message : String(e)), { action: (e as { action?: string })?.action ?? "" }) }));
+vi.mock("../../shared/api", () => ({ api: h.api, on: (name: string, cb: (d: unknown) => void) => { const set = h.listeners.get(name) ?? new Set(); set.add(cb); h.listeners.set(name, set); return () => { set.delete(cb); }; }, toAppError: (e: unknown) => Object.assign(new Error(e instanceof Error ? e.message : String(e)), { action: (e as { action?: string })?.action ?? "" }) }));
 vi.mock("./SourceChip", () => ({ SourceChip: () => null }));
 vi.mock("../printer/PrintPanel", () => ({ PrintPanel: () => <div data-testid="print-panel" /> }));
 vi.mock("../../shared/ui", async (orig) => ({ ...(await orig<typeof import("../../shared/ui")>()), LivePreview: () => <div data-testid="live" />, SimulatedRibbon: () => null }));
@@ -22,7 +25,7 @@ const taken = (n: number) => Array.from({ length: n }, (_, i) => ({ slot: i, med
 const fr = (id: string, photos: number): Frame => ({ id, name: id, kind: "strip", category: "Classic", order: 1, revision: 1, enabled: true, widthIn: 2, heightIn: 6, dpi: 300, slots: [], background: "#fff", photos, format: "2×6 strip", pixelW: 600, pixelH: 1800 });
 
 beforeEach(() => {
-  sessionGate._forget();
+  sessionGate._forget(); h.listeners.clear();
   h.S = { shoot: snap("PREVIEW"), camera: { device: { id: "c", name: "C" }, state: "connected", reconnecting: false, liveView: true }, settings: { templateId: "", printerName: "Lab" },
     mediaUrl: (id: string) => `/m/${id}`, frameUrl: (id: string) => `/f/${id}`, toast: vi.fn() };
   for (const k of Object.keys(h.api)) (h.api as Record<string, ReturnType<typeof vi.fn>>)[k].mockReset().mockResolvedValue(undefined);
@@ -475,5 +478,93 @@ describe("choosing photos (Booth and Studio share one model)", () => {
   it("the Booth review has no retake button at all", () => {
     render(<ShootFlow variant="booth" frame={FRAME} />);
     expect(screen.queryByRole("button", { name: /retake/i })).toBeNull();
+  });
+});
+
+describe("the boomerang GIF on the result screen (GIF-1)", () => {
+  const send = (d: unknown) => act(() => { for (const f of h.listeners.get("animation:state") ?? []) f(d); });
+  const ready = (sessionId: string, mediaId = "G1") => ({ sessionId, state: "ready", mediaId, width: 480, height: 320, durationMs: 3040 });
+  beforeEach(() => { h.S.shoot = snap("COMPLETED", { taken: taken(4), resultId: "R1" }); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("shows nothing for the GIF until it is ready, and the finished picture stays the main thing", () => {
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    expect(screen.queryByRole("img", { name: "Your boomerang GIF" })).toBeNull();
+    expect(screen.queryByText("Making your GIF…")).toBeNull();
+    expect(screen.getByAltText("Your photo strip")).toBeTruthy();
+  });
+
+  it("shows a quiet 'making' line, then the GIF through the guest-safe preview URL", async () => {
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    send({ sessionId: "S1", state: "making" });
+    expect(screen.getByText("Making your GIF…").textContent).toBe("Making your GIF…");
+    send(ready("S1"));
+    const gif = screen.getByAltText("Your boomerang GIF") as HTMLImageElement;
+    expect(gif.getAttribute("src")).toBe("/m/G1");
+    expect(screen.queryByText("Making your GIF…")).toBeNull();
+    expect(screen.getByAltText("Your photo strip")).toBeTruthy(); // the picture is still there
+    expect(screen.queryByRole("button", { name: /print gif/i })).toBeNull();
+  });
+
+  it("ignores a late event that belongs to another session", () => {
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    send(ready("S0", "OLD"));
+    send({ sessionId: "S0", state: "making" });
+    expect(screen.queryByAltText("Your boomerang GIF")).toBeNull();
+    expect(screen.queryByText("Making your GIF…")).toBeNull();
+    send(ready("S1", "NEW"));
+    expect((screen.getByAltText("Your boomerang GIF") as HTMLImageElement).getAttribute("src")).toBe("/m/NEW");
+  });
+
+  it("shows nothing when the GIF is off or unavailable, and never an error", () => {
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    send({ sessionId: "S1", state: "making" });
+    send({ sessionId: "S1", state: "unavailable" });
+    expect(screen.queryByText("Making your GIF…")).toBeNull();
+    expect(screen.queryByAltText("Your boomerang GIF")).toBeNull();
+    expect(screen.queryByText(/ffmpeg|error|failed/i)).toBeNull();
+    send({ sessionId: "S1", state: "off" });
+    expect(screen.queryByAltText("Your boomerang GIF")).toBeNull();
+  });
+
+  it("asks once for a state that was sent before the screen opened, and an event is newer than that answer", async () => {
+    h.api.animationStatus.mockResolvedValue(ready("S1", "EARLY"));
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    await waitFor(() => expect((screen.getByAltText("Your boomerang GIF") as HTMLImageElement).getAttribute("src")).toBe("/m/EARLY"));
+    expect(h.api.animationStatus).toHaveBeenCalledWith("S1");
+  });
+
+  it("a status call that fails is simply no GIF", async () => {
+    h.api.animationStatus.mockRejectedValue(new Error("booth restricted"));
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    await Promise.resolve();
+    expect(screen.queryByAltText("Your boomerang GIF")).toBeNull();
+  });
+
+  it("the Studio test shoot does not ask for or show a GIF", () => {
+    render(<ShootFlow variant="studio" frame={FRAME} />);
+    send(ready("S1"));
+    expect(h.api.animationStatus).not.toHaveBeenCalled();
+    expect(screen.queryByAltText("Your boomerang GIF")).toBeNull();
+  });
+
+  it("with prefers-reduced-motion it shows the still thumbnail and a play button, and the GIF only on request", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), addEventListener: () => {}, removeEventListener: () => {} }));
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    send(ready("S1"));
+    const img = () => screen.getByAltText("Your boomerang GIF") as HTMLImageElement;
+    expect(img().getAttribute("src")).toBe("/m/G1"); // the test's mediaUrl ignores the kind; the still/animated switch is tested below
+    const play = screen.getByRole("button", { name: "Play the GIF" });
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(play);
+    expect(screen.getByRole("button", { name: "Show the still picture" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("speaks Vietnamese", () => {
+    h.S.settings = { ...(h.S.settings as object), guestLanguage: "vi", language: "vi" };
+    render(<ShootFlow variant="booth" frame={FRAME} />);
+    send({ sessionId: "S1", state: "making" });
+    expect(screen.queryByText("Making your GIF…")).toBeNull();
+    expect(screen.getByText("Đang tạo ảnh GIF của bạn…")).toBeTruthy();
   });
 });

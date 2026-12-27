@@ -72,7 +72,7 @@ type FrameRef struct {
 type Media struct {
 	ID         string `json:"id"`
 	SessionID  string `json:"sessionId"`
-	Kind       string `json:"kind"` // photo | video | strip
+	Kind       string `json:"kind"` // photo | video | strip | print | animation
 	Slot       int    `json:"slot"`
 	RelPath    string `json:"relPath"`
 	ThumbRel   string `json:"thumbRel"`
@@ -559,6 +559,75 @@ func (s *Store) AddVideo(sessionID, id string, in VideoInput) (Media, error) {
 	return m, nil
 }
 
+// KindAnimation is the media kind of a boomerang GIF.
+const KindAnimation = "animation"
+
+// ErrAnimationExists is returned when the session already has a GIF.
+var ErrAnimationExists = errors.New("this session already has a GIF")
+
+// AnimationInput is a finished boomerang GIF to store.
+type AnimationInput struct {
+	GIF        []byte
+	Thumb      []byte // JPEG still of the GIF, shown where it cannot play
+	Width      int
+	Height     int
+	DurationMs int64
+	Simulated  bool
+	Source     string
+}
+
+// AddAnimation stores a boomerang GIF as exports/GIF_<id>.gif with its thumbnail. The file is written
+// completely (temporary file, fsync, rename) before the row is inserted, and is removed again if the row
+// cannot be inserted, so a half-written GIF is never listed. A session has at most one.
+func (s *Store) AddAnimation(sessionID string, in AnimationInput) (Media, error) {
+	if len(in.GIF) == 0 {
+		return Media{}, errors.New("an empty GIF cannot be stored")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.checkWritableSession(sessionID); err != nil {
+		return Media{}, err
+	}
+	var have int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM media WHERE session_id=? AND kind=? AND status IN ('active','partial','missing')`, sessionID, KindAnimation).Scan(&have); err != nil {
+		return Media{}, err
+	}
+	if have > 0 {
+		return Media{}, ErrAnimationExists
+	}
+	id := "M" + randHex(6)
+	l := s.db.Layout
+	abs := filepath.Join(l.SessionDir(sessionID), "exports", "GIF_"+id+".gif")
+	if err := storage.WriteNew(abs, in.GIF); err != nil {
+		return Media{}, err
+	}
+	sum := sha256.Sum256(in.GIF)
+	m := Media{ID: id, SessionID: sessionID, Kind: KindAnimation, Width: in.Width, Height: in.Height, SizeBytes: int64(len(in.GIF)), DurationMs: in.DurationMs,
+		SHA256: hex.EncodeToString(sum[:]), Simulated: in.Simulated, Source: in.Source, Status: MediaActive, CapturedAt: s.ts()}
+	var err error
+	if m.RelPath, err = l.Rel(abs); err != nil {
+		_ = os.Remove(abs)
+		return Media{}, err
+	}
+	if len(in.Thumb) > 0 {
+		th := filepath.Join(l.SessionDir(sessionID), "previews", "GIF_"+id+"_thumb.jpg")
+		if storage.WriteReplace(th, in.Thumb) == nil {
+			m.ThumbRel, _ = l.Rel(th)
+		}
+	}
+	if err := s.insertMedia(m); err != nil {
+		_ = os.Remove(abs)
+		if m.ThumbRel != "" {
+			if th, e := l.Abs(m.ThumbRel); e == nil {
+				_ = os.Remove(th)
+			}
+		}
+		return Media{}, err
+	}
+	_, _ = s.db.Exec(`UPDATE sessions SET updated_at=? WHERE id=?`, s.ts(), sessionID)
+	return m, nil
+}
+
 // AddExport stores a generated image (e.g. a composed photo strip) under
 // exports/ and records it as media of kind "strip".
 func (s *Store) AddExport(sessionID, kind, name string, data []byte, w, h int) (Media, error) {
@@ -645,8 +714,11 @@ func (s *Store) SaveEdits(mediaID string, e media.Edits) (Media, error) {
 	if err := s.checkWritableSession(m.SessionID); err != nil {
 		return Media{}, err
 	}
-	if m.Kind == "video" {
+	switch m.Kind {
+	case "video":
 		return Media{}, errors.New("videos cannot be edited")
+	case KindAnimation:
+		return Media{}, errors.New("a GIF cannot be edited")
 	}
 	if err := e.Validate(); err != nil {
 		return Media{}, err
@@ -926,7 +998,7 @@ func (s *Store) Verify(deep bool) (Report, error) {
 				return rep, fmt.Errorf("restore media %s status: %w", m.ID, err)
 			}
 		}
-		if deep && m.SHA256 != "" && m.Kind == "photo" {
+		if deep && m.SHA256 != "" && (m.Kind == "photo" || m.Kind == KindAnimation) {
 			data, err := os.ReadFile(abs)
 			if err != nil {
 				return rep, fmt.Errorf("read media %s for checksum verification: %w", m.ID, err)

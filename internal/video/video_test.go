@@ -482,3 +482,32 @@ func TestStoppingAPreviewOnlyStreamDoesNotWaitForTheRecordingGracePeriod(t *test
 		t.Fatalf("stopping the preview took %v; the guest would be left on the last screen", d)
 	}
 }
+
+func TestCheckGIFNamesWhatIsMissing(t *testing.T) {
+	encoders := " V....D gif                  GIF (Graphics Interchange Format)\n V....D libx264 H.264\n"
+	filters := " ... palettegen        V->V       Find the optimal palette.\n T.. paletteuse        VV->V      Use a palette.\n"
+	if err := checkGIF(encoders, filters); err != nil {
+		t.Fatalf("a build that has all three: %v", err)
+	}
+	for name, c := range map[string]struct{ enc, flt, want string }{
+		"no gif encoder": {" V....D libx264 H.264\n", filters, "gif encoder"},
+		"no palettegen":  {encoders, " T.. paletteuse        VV->V      Use a palette.\n", "palettegen"},
+		"no paletteuse":  {encoders, " ... palettegen        V->V       Find.\n", "paletteuse"},
+		"nothing":        {"", "", "gif encoder, the palettegen filter, the paletteuse filter"},
+	} {
+		err := checkGIF(c.enc, c.flt)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestCheckGIFAgainstTheRealFFmpeg(t *testing.T) {
+	path, err := Locate("")
+	if err != nil {
+		t.Skip("no ffmpeg on this machine")
+	}
+	if err := CheckGIF(context.Background(), path); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}

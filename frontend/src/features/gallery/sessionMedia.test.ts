@@ -12,6 +12,13 @@ describe("session media classification", () => {
     expect(g.compositions.map((x) => x.id)).toEqual(["s1", "r1"]);
     expect(g.videos.map((x) => x.id)).toEqual(["v1"]);
   });
+  it("keeps a boomerang GIF out of the originals and the compositions", () => {
+    const g = groupSessionMedia([m("p1", "photo"), m("s1", "strip"), m("g1", "animation")]);
+    expect(g.animations.map((x) => x.id)).toEqual(["g1"]);
+    expect(g.originals.map((x) => x.id)).toEqual(["p1"]);
+    expect(g.compositions.map((x) => x.id)).toEqual(["s1"]);
+    expect(defaultComposition(g.compositions)?.id).toBe("s1");
+  });
   it("picks the newest composition unless one was chosen", () => {
     const list = [m("s1", "strip"), m("s2", "strip")];
     expect(defaultComposition(list)?.id).toBe("s2");

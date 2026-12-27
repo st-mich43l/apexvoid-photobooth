@@ -1,6 +1,6 @@
 import { Call, Events } from "@wailsio/runtime";
 import type {
-  BootInfo, CameraMode, CameraSources, CameraStatus, ModeReadiness, SavedMode, LibraryStatus, MigrationReport, DeviceInfo, Diagnostics, Edits, LibrarySummary, Media, PrintJob, PrintersResult, Report,
+  AnimationState, AnimationSupport, BootInfo, CameraMode, CameraSources, CameraStatus, ModeReadiness, SavedMode, LibraryStatus, MigrationReport, DeviceInfo, Diagnostics, Edits, LibrarySummary, Media, PrintJob, PrintersResult, Report,
   Session, SessionPage, SessionQuery, SessionMediaPage, Settings, ShootSnapshot, CanonStatus, BoothReadiness, FramesResult, FrameDef, Frame, AssetInfo, PNGFrameImport, VDevices, VideoState, PrinterCaps, PrintOptions, PrintPreview, EnhancementPreset, EnhancementSource, SettingsPatch, VisionStatus, GuestOptions, GuestSessionLook, CompositionPreview, StudioLook, StudioPreview, StudioAnalysis, StudioApplyResult, FaceStatus, LiveStatus, ShootingArea, CameraView,
 } from "./types";
 
@@ -14,7 +14,7 @@ for (const [code, methods] of Object.entries({
   capture_error: ["StartPreview", "StartShooting", "StartShootingWithCount", "StartGuestShooting", "RetakePhoto", "AcceptPhotos", "AcceptSelectedPhotos", "CancelShooting", "ResetShooting", "RecoverShooting"],
   frame_error: ["ListFrames", "PreviewFrame", "PreviewDraft", "SaveFrame", "DeleteFrame", "ImportFrameImage", "ImportPNGFrame", "SetSessionFrame", "ComposeSession", "ShootingArea", "InspectShootingArea", "ShootingGridPreview", "CalibrationGrid"],
   printer_error: ["ListPrinters", "PrinterCapabilities", "PrintPreview", "PrintMedia", "PrintResult", "TestPrint", "PrintJobs", "Reprint"],
-  storage_error: ["GetSettings", "PatchSettings", "SaveSettings", "VerifyLibrary", "MigrateLibrary", "KeepLegacyLibrary", "OpenLibraryFolder", "EmptyTrash", "TrashMedia", "TrashSession", "RestoreMedia", "RestoreSession"],
+  storage_error: ["AnimationSupport", "GetSettings", "PatchSettings", "SaveSettings", "VerifyLibrary", "MigrateLibrary", "KeepLegacyLibrary", "OpenLibraryFolder", "EmptyTrash", "TrashMedia", "TrashSession", "RestoreMedia", "RestoreSession"],
   recording_error: ["VideoDevices", "VideoState", "StartRecording", "StopRecording"],
   export_error: ["ExportSession", "ExportMedia", "ExportSupportBundle", "RevealMedia", "PickFolder"],
 })) for (const method of methods) failureCodes[method] = code;
@@ -164,6 +164,8 @@ export const api = {
   importEnhancementLUT: (name: string, dataBase64: string) => wrap(call<EnhancementPreset>("ImportEnhancementLUT", name, dataBase64)),
   removeEnhancementPreset: (id: string) => wrap(call<void>("RemoveEnhancementPreset", id)),
   patchSettings: (p: SettingsPatch) => wrap(call<{ restartRequired: boolean; settings?: Settings }>("PatchSettings", p)),
+  animationStatus: (sessionId: string) => wrap(call<AnimationState>("AnimationStatus", sessionId)),
+  animationSupport: () => wrap(call<AnimationSupport>("AnimationSupport")),
   boothReadiness: () => wrap(call<BoothReadiness>("BoothReadiness")),
   recoverShooting: () => wrap(call<void>("RecoverShooting")),
   saveSettings: (s: Settings) => wrap(call<{ restartRequired: boolean }>("SaveSettings", s)),

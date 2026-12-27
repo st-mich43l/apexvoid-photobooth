@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
     listPrinters: vi.fn(), listFrames: vi.fn(), librarySummary: vi.fn(), listCameraSources: vi.fn(), openLibraryFolder: vi.fn(), testPrint: vi.fn(), printJobs: vi.fn(),
     boothReadiness: vi.fn(), patchSettings: vi.fn(), shootState: vi.fn(), startPreview: vi.fn(), startShooting: vi.fn(), startShootingWithCount: vi.fn(), accept: vi.fn(), labelTestSession: vi.fn(),
     recoverShooting: vi.fn(), startLiveView: vi.fn(), stopLiveView: vi.fn(), connectCamera: vi.fn(), disconnectCamera: vi.fn(), setPreferredCamera: vi.fn(), clearPreferredCamera: vi.fn(),
-    diagnostics: vi.fn(), diagnosticSummary: vi.fn(), pickFolder: vi.fn(), exportSupportBundle: vi.fn(), listMedia: vi.fn(), printerCapabilities: vi.fn(), skinEnhancementStatus: vi.fn(),
+    diagnostics: vi.fn(), diagnosticSummary: vi.fn(), pickFolder: vi.fn(), exportSupportBundle: vi.fn(), listMedia: vi.fn(), printerCapabilities: vi.fn(), skinEnhancementStatus: vi.fn(), animationSupport: vi.fn(),
   },
 }));
 vi.mock("../../../app/state", async () => {
@@ -53,6 +53,7 @@ beforeEach(() => {
   for (const f of Object.values(h.api)) f.mockReset().mockResolvedValue(undefined);
   h.api.listPrinters.mockResolvedValue({ printers: [{ name: "Lab", default: true, status: "ready" }], driver: "fake", default: "Lab", note: "" });
   h.api.skinEnhancementStatus.mockResolvedValue({ state: "ready", version: "pe2.4" });
+  h.api.animationSupport.mockResolvedValue({ enabled: false, available: true });
   h.api.listFrames.mockResolvedValue({ frames: [{ id: "plain.strip4", name: "Plain", format: "2×6 strip", photos: 4 }], categories: [], errors: [], dir: "", default: "plain.strip4" });
   h.api.librarySummary.mockResolvedValue({ photos: 0, videos: 0, sessions: 0, freeBytes: 50 * 1024 ** 3, interrupted: [], recovered: 0, missing: 0 });
   h.api.listCameraSources.mockResolvedValue({ devices: [web], activeId: "", photoPreferred: {}, videoPreferred: {}, photoMatchId: "", videoMatchId: "", restoreNote: "", ffmpegFound: true });
@@ -263,11 +264,37 @@ describe("settings from several pages", () => {
     render(<QuickSettings />);
     fireEvent.click(screen.getByRole("button", { name: "Longer countdown" }));
     await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ countdownSeconds: 4 }));
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Mirror/ }));
     await waitFor(() => expect(h.api.patchSettings).toHaveBeenLastCalledWith({ previewMirror: true }));
     fireEvent.change(screen.getByLabelText("Output DPI"), { target: { value: "600" } });
     await waitFor(() => expect(h.api.patchSettings).toHaveBeenLastCalledWith({ outputDpi: 600 }));
     for (const c of h.api.patchSettings.mock.calls) expect(Object.keys(c[0])).toHaveLength(1);
+  });
+  it("the boomerang GIF switch sends only its own key, explains itself and starts off", async () => {
+    h.api.patchSettings.mockResolvedValue({ restartRequired: false });
+    render(<QuickSettings />);
+    const box = (await screen.findByRole("checkbox", { name: /Boomerang GIF after each session/ })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(screen.getByText(/never delays them/)).toBeTruthy();
+    fireEvent.click(box);
+    await waitFor(() => expect(h.api.patchSettings).toHaveBeenCalledWith({ animation: { enabled: true } }));
+  });
+  it("the boomerang GIF switch is disabled with the reason when FFmpeg is missing", async () => {
+    h.api.animationSupport.mockResolvedValue({ enabled: true, available: false, reason: "ffmpeg" });
+    h.S.settings = { ...(h.S.settings as object), animation: { enabled: true } };
+    render(<QuickSettings />);
+    const box = (await screen.findByRole("checkbox", { name: /Boomerang GIF after each session/ })) as HTMLInputElement;
+    await waitFor(() => expect(box.disabled).toBe(true));
+    expect(box.checked).toBe(false);
+    expect(screen.getByText(/needs FFmpeg, and none was found/)).toBeTruthy();
+    expect(screen.getByText(/Photos and prints are not affected/)).toBeTruthy();
+  });
+  it("the boomerang GIF switch speaks Vietnamese", async () => {
+    (h.S.settings as Record<string, unknown>).language = "vi";
+    h.api.animationSupport.mockResolvedValue({ enabled: false, available: false, reason: "ffmpeg" });
+    render(<QuickSettings />);
+    expect(await screen.findByRole("checkbox", { name: /Tạo GIF boomerang sau mỗi phiên/ })).toBeTruthy();
+    expect(await screen.findByText(/GIF cần FFmpeg nhưng không tìm thấy/)).toBeTruthy();
   });
   it("the printer page changes only the printer key, and Digital only clears just that", async () => {
     (h.S.settings as Record<string, unknown>).printerName = "Lab";

@@ -1,6 +1,7 @@
 import { usePatchSettings } from "./usePatchSettings";
 import { useApp, useT } from "../../../app/state";
 import { ErrorNote } from "../../../shared/ui";
+import { AnimationSetting } from "./AnimationSetting";
 
 /** The operator's quick capture controls. Each change patches just that setting. */
 export function QuickSettings() {
@@ -33,6 +34,7 @@ export function QuickSettings() {
           </select>
         </label>
       </div>
+      <AnimationSetting patch={patch} busy={busy} />
     </section>
   );
 }

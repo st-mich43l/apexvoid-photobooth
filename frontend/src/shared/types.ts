@@ -52,7 +52,15 @@ export interface Settings {
   photoCamera: Preferred; videoCamera: Preferred; cameraModes: Record<string, SavedMode> | null;
   cameraViews?: Record<string, CameraView> | null;
   enhancement?: EnhancementSettings;
+  /** GIF-1: the boomerang GIF after a session. Off by default. */
+  animation?: AnimationSettings;
 }
+
+export interface AnimationSettings { enabled: boolean }
+/** off: not asked for; making: encoding in the background; ready: saved; unavailable: no GIF (the guest sees nothing). */
+export interface AnimationState { sessionId: string; state: "off" | "making" | "ready" | "unavailable"; mediaId?: string; width?: number; height?: number; durationMs?: number }
+/** reason is "ffmpeg" when the encoder is missing. */
+export interface AnimationSupport { enabled: boolean; available: boolean; reason?: string }
 
 /** Photo enhancement (PE-1). Each new session snapshots it; existing sessions never change. */
 export interface BeautySettings { enabled: boolean; profile: "off" | "natural" | "soft" | "studio"; protectSkinColors: boolean; smoothing: number; toneBalance: number; illumination: number; texturePreservation: number; rednessCorrection: number }
@@ -153,7 +161,7 @@ export interface SessionQuery { search: string; mode: string; status: string; si
 export interface SessionPage { items: SessionCard[]; nextCursor: string; hasMore: boolean }
 export interface SessionMediaPage { items: Media[]; nextOffset: number; hasMore: boolean }
 export interface Media {
-  id: string; sessionId: string; kind: "photo" | "video" | "strip" | "print"; slot: number; relPath: string; thumbRel: string;
+  id: string; sessionId: string; kind: "photo" | "video" | "strip" | "print" | "animation"; slot: number; relPath: string; thumbRel: string;
   previewRel: string; editedRel: string; edits: string; width: number; height: number; sizeBytes: number; sha256: string;
   durationMs: number; simulated: boolean; source: string; status: string; capturedAt: string;
   frameId: string; frameName: string; variantId: string; frameRev: number; frameDir: string;

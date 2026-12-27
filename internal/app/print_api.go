@@ -119,6 +119,8 @@ func (s *Service) printSource(mediaID, templateID, paper string, twoUp, save boo
 	switch m.Kind {
 	case "video":
 		return nil, newUserErr("Videos cannot be printed.", "")
+	case sessions.KindAnimation:
+		return nil, newUserErr("A GIF cannot be printed.", "")
 	case "strip", "print":
 		p, err := s.store.FilePath(m.ID, "original")
 		if err != nil {

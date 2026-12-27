@@ -44,7 +44,7 @@ jobs:
           UX6_ENDURANCE: '1'
         run: go test -count=1 -v ./internal/capture -run '^TestSimulatedEndurance100Sessions$'
       - name: test with race detector (concurrency-critical packages)
-        run: go test -race -count=1 ./internal/camera/... ./internal/capture/... ./internal/sessions/... ./internal/video/... ./internal/storage/...
+        run: go test -race -count=1 ./internal/camera/... ./internal/capture/... ./internal/sessions/... ./internal/video/... ./internal/storage/... ./internal/animation/...
 
   frontend:
     runs-on: ubuntu-latest
@@ -117,7 +117,14 @@ jobs:
         run: python scripts/release/fetch_ffmpeg.py
       - name: Go tests on Windows (portable packages)
         shell: bash
-        run: go test -count=1 ./internal/... ./cmd/photobooth
+        run: go test -count=1 -timeout 20m ./internal/... ./cmd/photobooth
+      - name: GIF-1 boomerang GIF with the FFmpeg built into the release (encoder, palette filters, timings; CI runner measurements, not booth evidence)
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -count=1 -v -timeout 15m -tags embedffmpeg ./internal/animation -run '^TestEmbeddedFFmpegMakesTheGIF$' | tee gif1-encode.log
+          go test -count=1 -v -timeout 15m -tags embedffmpeg ./internal/app -run '^TestBoomerangMeasurementsWithTheBuiltInFFmpeg$' | tee gif1-app.log
+          { echo '### GIF-1 boomerang GIF (Windows runner, simulated camera, built-in FFmpeg; not booth evidence)'; echo '```'; grep -h 'GIF1' gif1-encode.log gif1-app.log | sed 's/^[[:space:]]*[a-z_]*\.go:[0-9]*: //'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Real portrait and multi-face inference with local bundled models
         shell: bash
         env:
@@ -258,6 +265,8 @@ jobs:
           $enc = $r.checks | Where-Object { $_.name -eq 'H.264 encoder' }
           if (-not $ff.ok -or $ff.detail -notlike '*built into this application*') { throw "the built-in FFmpeg was not found/unpacked: $($ff.detail)" }
           if (-not $enc.ok) { throw "the built-in FFmpeg has no usable H.264 encoder: $($enc.detail)" }
+          $gifEnc = $r.checks | Where-Object { $_.name -eq 'GIF encoder' }
+          if (-not $gifEnc -or $gifEnc.detail -notlike 'gif encoder and palette filters found*') { throw "the built-in FFmpeg cannot make the boomerang GIF (gif encoder, palettegen, paletteuse): $($gifEnc.detail)" }
           Write-Host "FFmpeg: $($ff.detail); encoder: $($enc.detail)"
           if (-not $r.frameFlow.ok) { throw "the frame flow (choose a frame, 4 photos, compose, two-up sheet) failed: $($r.frameFlow | ConvertTo-Json)" }
           Write-Host "Frame flow: strip $($r.frameFlow.stripPixels) @ $($r.frameFlow.dpi) dpi with $($r.frameFlow.frame)/$($r.frameFlow.variant); two-up sheet $($r.frameFlow.twoUpPixels)"

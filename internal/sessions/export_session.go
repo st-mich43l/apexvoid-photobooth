@@ -108,6 +108,8 @@ func (s *Store) ExportSession(id, dest string, edited bool) (result string, err 
 			folder = "compositions"
 		} else if m.Kind == "video" {
 			folder = "videos"
+		} else if m.Kind == KindAnimation {
+			folder = "animations"
 		}
 		if m.RelPath == "" {
 			return "", fmt.Errorf("media %s has no original file", m.ID)

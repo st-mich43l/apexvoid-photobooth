@@ -44,6 +44,14 @@ func (e *events) count(name string) int {
 // required (the test never dials out).
 func newTestApp(t testing.TB) (*Service, string, *events) {
 	t.Helper()
+	ev := &events{}
+	s, root := newTestAppWith(t, 5*time.Millisecond, ev.emit)
+	return s, root, ev
+}
+
+// newTestAppWith is newTestApp with the length of a countdown second and the receiver of the events chosen by the test.
+func newTestAppWith(t testing.TB, tick time.Duration, emit func(string, any)) (*Service, string) {
+	t.Helper()
 	root := t.TempDir()
 	cfg := filepath.Join(t.TempDir(), "settings.json")
 	sm, _ := settings.Load(cfg)
@@ -52,8 +60,7 @@ func newTestApp(t testing.TB) (*Service, string, *events) {
 	if err := sm.Save(st); err != nil {
 		t.Fatal(err)
 	}
-	ev := &events{}
-	s, err := New(Options{Version: "test", ConfigPath: cfg, Emit: ev.emit, Tick: 5 * time.Millisecond,
+	s, err := New(Options{Version: "test", ConfigPath: cfg, Emit: emit, Tick: tick,
 		DisableDriver: map[string]bool{"canon-edsdk": true, "uvc": true}, PrintDriver: newFakePrinter()})
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +72,7 @@ func newTestApp(t testing.TB) (*Service, string, *events) {
 			t.Fatal(err)
 		}
 	}
-	return s, root, ev
+	return s, root
 }
 
 func connectMock(t *testing.T, s *Service) {

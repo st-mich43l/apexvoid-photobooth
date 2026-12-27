@@ -47,7 +47,7 @@ func (s *Store) QuerySessions(f SessionQuery) (SessionPage, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 40
 	}
-	q := `SELECT p.*, COALESCE((SELECT m.id FROM media m WHERE m.session_id=p.id AND m.status IN ('active','partial') AND m.thumb_rel<>'' ORDER BY CASE WHEN m.kind IN ('strip','print') THEN 0 ELSE 1 END, m.captured_at DESC,m.id DESC LIMIT 1),''), COALESCE((SELECT m.thumb_rel FROM media m WHERE m.session_id=p.id AND m.status IN ('active','partial') AND m.thumb_rel<>'' ORDER BY CASE WHEN m.kind IN ('strip','print') THEN 0 ELSE 1 END, m.captured_at DESC,m.id DESC LIMIT 1),''), (SELECT COUNT(*) FROM media m WHERE m.session_id=p.id AND m.kind='photo' AND m.status IN ('active','partial','missing')), EXISTS(SELECT 1 FROM media m WHERE m.session_id=p.id AND m.kind IN ('strip','print') AND m.status IN ('active','partial')) FROM (` + sessionSelect + `) p WHERE 1=1`
+	q := `SELECT p.*, COALESCE((SELECT m.id FROM media m WHERE m.session_id=p.id AND m.status IN ('active','partial') AND m.thumb_rel<>'' ORDER BY CASE WHEN m.kind IN ('strip','print') THEN 0 WHEN m.kind='animation' THEN 2 ELSE 1 END, m.captured_at DESC,m.id DESC LIMIT 1),''), COALESCE((SELECT m.thumb_rel FROM media m WHERE m.session_id=p.id AND m.status IN ('active','partial') AND m.thumb_rel<>'' ORDER BY CASE WHEN m.kind IN ('strip','print') THEN 0 WHEN m.kind='animation' THEN 2 ELSE 1 END, m.captured_at DESC,m.id DESC LIMIT 1),''), (SELECT COUNT(*) FROM media m WHERE m.session_id=p.id AND m.kind='photo' AND m.status IN ('active','partial','missing')), EXISTS(SELECT 1 FROM media m WHERE m.session_id=p.id AND m.kind IN ('strip','print') AND m.status IN ('active','partial')) FROM (` + sessionSelect + `) p WHERE 1=1`
 	if f.Status != "trashed" {
 		q += ` AND p.status<>'trashed'`
 	}

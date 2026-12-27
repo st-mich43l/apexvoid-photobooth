@@ -322,6 +322,8 @@ const builderVi: Record<keyof typeof builderEn, string> = {
   builderTitle: "Trình tạo khung", builderBack: "← Khung", builderSnap: "Căn chỉnh", builderSnapHint: "Căn theo đường dẫn và lưới 0,05 in", builderGrid: "Lưới", builderZoom: "Thu phóng", builderZoomOut: "Thu nhỏ", builderZoomIn: "Phóng to", builderFit: "Vừa khung", builderPreview: "Xem trước", builderReset: "Đặt lại", builderSaveCopy: "Lưu thành bản sao", builderSaving: "Đang lưu…", builderSave: "Lưu", builderImportResult: "Kết quả nhập", builderDismissNotes: "Ẩn ghi chú nhập", builderAdd: "Thêm", builderPhotoSlot: "Vùng ảnh", builderLayers: "Lớp", builderFrontFirst: "(lớp trước ở trên)", builderNoLayers: "Chưa có lớp nào.", builderForward: "Đưa lên trước", builderBackward: "Đưa xuống sau", builderDuplicate: "Nhân bản", builderDelete: "Xóa", builderPreviewColor: "Màu xem trước", builderSampleCaption: "Chú thích mẫu", builderCanvasHint: "Kéo để di chuyển, kéo tay nắm để đổi kích thước. Dùng phím mũi tên để dịch chuyển (Shift = 0,1 in). Del để xóa; Ctrl+Z / Ctrl+Y để hoàn tác / làm lại; Ctrl+D để nhân bản. Ảnh xem trước dùng ảnh mẫu và cùng bộ dựng ảnh như bản in cuối.", builderProperties: "Thuộc tính", builderDiscardChanges: "Bỏ thay đổi?", builderUnsavedFrame: "Khung này có thay đổi chưa được lưu.", builderKeepEditing: "Tiếp tục chỉnh sửa", builderDiscard: "Bỏ thay đổi", builderPreviewDetails: "Ảnh mẫu, không phải ảnh chụp.", builderSlotProperties: "Thuộc tính vùng ảnh", builderSlotNumber: "Vùng ảnh {number}", builderPhotoNumber: "Số thứ tự ảnh", builderRepeatPhoto: "Lặp số ảnh để hiển thị cùng một ảnh hai lần (bố cục hai ảnh trên một tờ).", builderCropFocusX: "Điểm lấy nét cắt X", builderCropFocusY: "Điểm lấy nét cắt Y", builderLockPosition: "Khóa vị trí", builderLayerProperties: "Thuộc tính lớp", builderLayerName: "Tên lớp", builderText: "Văn bản", builderCaptionHelp: "{caption} = chú thích của khách, {date} = ngày chụp, {caption|date} = chú thích nếu có, nếu không thì dùng ngày.", builderFont: "Phông chữ", builderTextSize: "Cỡ chữ", builderAlign: "Căn chỉnh", builderShape: "Hình dạng", builderElement: "Thành phần", builderElementSize: "Kích thước thành phần", builderSpacing: "Khoảng cách", builderScatter: "Rải ngẫu nhiên (pháo giấy)", builderOutlineWidth: "Độ dày viền (0 = tô kín)", builderCornerRadius: "Bán kính góc", builderFitMode: "Cách đặt ảnh", builderContain: "Vừa khung, giữ nguyên toàn ảnh", builderCover: "Lấp đầy khung, có thể cắt ảnh", builderReplaceImage: "Thay ảnh…", builderColor: "Màu", builderOpacity: "Độ mờ", builderBehindPhotos: "Phía sau ảnh", builderHidden: "Ẩn", builderNoAsset: "Không có", builderFrameProperties: "Thuộc tính khung", builderFrame: "Khung", builderCategory: "Danh mục", builderDescription: "Mô tả", builderOfferInBooth: "Cung cấp trong chế độ Buồng chụp", builderAllowCaption: "Cho phép khách nhập chú thích ngắn", builderPrintResolution: "Độ phân giải in", builderRecommended: "(đề xuất)", builderColorsBorders: "Màu sắc và viền", builderBackground: "Nền", builderPhotoBorderWidth: "Độ dày viền ảnh", builderPhotoBorderColor: "Màu viền ảnh", builderPhotoCornerRadius: "Bo góc ảnh", builderAccentColor: "Màu nhấn", builderTextColor: "Màu chữ", builderArtwork: "Hình ảnh trang trí", builderBackgroundImage: "Ảnh nền", builderImportBackground: "Nhập ảnh nền…", builderRemove: "Gỡ bỏ", builderTransparentOverlay: "Lớp phủ trong suốt (PNG)", builderImportOverlay: "Nhập lớp phủ…", builderOverlayHint: "Được vẽ phía trên ảnh. Vùng trong suốt sẽ để lộ ảnh bên dưới.", builderColorOptions: "Tùy chọn màu cho khách", builderOptionName: "Tên tùy chọn", builderBorder: "Viền", builderRemoveOption: "Xóa tùy chọn", builderAddOption: "Thêm tùy chọn màu", builderRegular: "Thông thường", builderBold: "Đậm", builderItalic: "Nghiêng", builderMono: "Đơn cách", frameNameTitle: "Tên khung", builderImporting: "Đang nhập…", builderX: "X", builderY: "Y", builderWidth: "Chiều rộng", builderHeight: "Chiều cao", builderCustom: "Tùy chỉnh", builderAccent: "Màu nhấn", builderTextToken: "Màu chữ", builderBorderToken: "Màu viền", builderSendBackward: "Đưa ra sau", builderSaveFrame: "Lưu khung", builderFrameName: "Tên khung",
 };
 const galleryEn = {
+  sdAnimations: "GIFs", sdPlayAnimation: "Play GIF {number}", sdAnimationNumber: "GIF {number}", gifBadge: "GIF", gifTitle: "Boomerang GIF", gifAlt: "Your boomerang GIF",
+  gifPlay: "Play the GIF", gifStill: "Show the still picture",
   sdSessionDetails: "Session details", sdBreadcrumb: "Breadcrumb", sdOriginalPhotos: "Original photos", sdFinalComposition: "Final composition",
   sdVideos: "Videos", sdRecordings: "Recordings", sdRecording: "Recording", sdPrintHistory: "Print history",
   sdExportSession: "Export session", sdSessionId: "Session ID", sdCopy: "Copy", sdCopyId: "Copy session ID", sdCopied: "Session ID copied", sdCopyFailed: "The session ID could not be copied. Select it and copy it manually.",
@@ -342,6 +344,8 @@ const galleryEn = {
   sdCopies: "{count} {copyLabel}", sdMediaRange: "Items {from}–{to}",
 } as const;
 const galleryVi: Record<keyof typeof galleryEn, string> = {
+  sdAnimations: "Ảnh GIF", sdPlayAnimation: "Phát GIF {number}", sdAnimationNumber: "GIF {number}", gifBadge: "GIF", gifTitle: "GIF boomerang", gifAlt: "GIF boomerang của bạn",
+  gifPlay: "Phát GIF", gifStill: "Hiện ảnh tĩnh",
   sdSessionDetails: "Chi tiết phiên", sdBreadcrumb: "Đường dẫn", sdOriginalPhotos: "Ảnh gốc", sdFinalComposition: "Ảnh ghép",
   sdVideos: "Video", sdRecordings: "Bản ghi video", sdRecording: "Bản ghi", sdPrintHistory: "Lịch sử in",
   sdExportSession: "Xuất phiên", sdSessionId: "Mã phiên", sdCopy: "Sao chép", sdCopyId: "Sao chép mã phiên", sdCopied: "Đã sao chép mã phiên", sdCopyFailed: "Không thể sao chép mã phiên. Hãy chọn mã và sao chép thủ công.",
@@ -462,6 +466,7 @@ const enhancementVi: Record<keyof typeof enhancementEn, string> = {
   sdStyle: "Phong cách",
 };
 const guestEn = {
+  gifMaking: "Making your GIF…", gifReady: "Your GIF",
   vibeTitle: "Choose your vibe", vibeHint: "This is how your photos will look. Tap one.", vibeOriginal: "Original", vibeOriginalHint: "As the camera sees it",
   vibeSkin: "Skin: {profile}", vibeColorOnly: "Colour only today", vibeSelected: "Selected", vibeStart: "Continue", vibeLoading: "Loading looks…",
   changeVibe: "Change vibe", keepVibe: "Keep this one", useVibe: "Use this vibe", currentVibe: "Vibe: {name}",
@@ -483,6 +488,7 @@ const guestEn = {
   guestSkinUnavailable: "Skin enhancement is unavailable on this computer: skin-only looks are hidden and combined looks use colour only.",
 };
 const guestVi: Record<keyof typeof guestEn, string> = {
+  gifMaking: "Đang tạo ảnh GIF của bạn…", gifReady: "GIF của bạn",
   vibeTitle: "Chọn phong cách ảnh", vibeHint: "Ảnh của bạn sẽ trông như thế này. Chạm để chọn.", vibeOriginal: "Nguyên bản", vibeOriginalHint: "Đúng như máy ảnh ghi lại",
   vibeSkin: "Da: {profile}", vibeColorOnly: "Hôm nay chỉ chỉnh màu", vibeSelected: "Đã chọn", vibeStart: "Tiếp tục", vibeLoading: "Đang tải phong cách…",
   changeVibe: "Đổi phong cách", keepVibe: "Giữ phong cách này", useVibe: "Dùng phong cách này", currentVibe: "Phong cách: {name}",
@@ -504,6 +510,10 @@ const guestVi: Record<keyof typeof guestEn, string> = {
   guestSkinUnavailable: "Máy này chưa chỉnh da được: phong cách chỉ chỉnh da bị ẩn, phong cách kết hợp chỉ chỉnh màu.",
 };
 const studioEn = {
+  gifSettingTitle: "Boomerang GIF after each session",
+  gifSettingHelp: "Saves a short looping GIF of the moment before a photo, in the look the guest chose, to the session. It is made after the photos are saved and never delays them. Nothing is shared or uploaded. Off by default.",
+  gifNeedsFfmpeg: "The GIF needs FFmpeg, and none was found. Photos and prints are not affected. Install FFmpeg or set its path in Settings.", gifUnavailable: "The GIF is not available on this computer. Photos and prints are not affected.",
+  gifEnabledSaved: "Boomerang GIF on", gifDisabledSaved: "Boomerang GIF off",
   enhance: "Enhance",
   esOpen: "Open Enhancement Studio",
   esTitle: "Enhancement Studio",
@@ -599,6 +609,10 @@ const studioEn = {
   esCompatRecipe: "This session did not record its analysis version; skin enhancement may differ from the first print.",
 } as const;
 const studioVi: Record<keyof typeof studioEn, string> = {
+  gifSettingTitle: "Tạo GIF boomerang sau mỗi phiên",
+  gifSettingHelp: "Lưu một ảnh GIF ngắn, lặp lại, ghi khoảnh khắc ngay trước khi chụp, theo phong cách khách đã chọn, vào phiên chụp. GIF được tạo sau khi ảnh đã lưu xong nên không làm chậm ảnh. Không chia sẻ hay tải lên đâu cả. Mặc định tắt.",
+  gifNeedsFfmpeg: "GIF cần FFmpeg nhưng không tìm thấy. Ảnh và bản in không bị ảnh hưởng. Hãy cài FFmpeg hoặc đặt đường dẫn trong Cài đặt.", gifUnavailable: "Máy này không tạo được GIF. Ảnh và bản in không bị ảnh hưởng.",
+  gifEnabledSaved: "Đã bật GIF boomerang", gifDisabledSaved: "Đã tắt GIF boomerang",
   enhance: "Chỉnh ảnh",
   esOpen: "Mở Studio chỉnh ảnh",
   esTitle: "Studio chỉnh ảnh",

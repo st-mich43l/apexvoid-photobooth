@@ -30,8 +30,8 @@ Take-aways that shaped Phase 1:
   no cloud, no network**; the only socket is a token-protected loopback server inside the app.
 * A password-protected exit is standard in kiosk software. Phase 1 has a hidden 3-second
   corner hold; an operator PIN is a later milestone (as scoped).
-* GIF/boomerang, filters/effects, green screen, cloud sharing and print queues are common but
-  **not** in Phase 1 (see the roadmap below).
+* Filters/effects, green screen, cloud sharing and print queues are common but
+  **not** in Phase 1 (see the roadmap below). The boomerang GIF arrived later (0.8.0, [GIF1_BOOMERANG.md](GIF1_BOOMERANG.md)).
 
 ## 2. Canon EDSDK (what is and is not verified)
 
@@ -123,7 +123,7 @@ Windows-specific code is confined to `camera/edsdk/dll_windows.go`, `video/proc_
 
 ## 6. Out of Phase 1 (roadmap)
 
-Operator PIN, GIF/boomerang, filters/effects/green screen, template designer UI, Windows print submission,
+Operator PIN, filters/effects/green screen, template designer UI, Windows print submission,
 print queue UX, cloud/QR sharing (optional, off by default), macOS/Linux packaging, Canon movie probing on hardware,
 auto-update, code signing.
 
