@@ -298,11 +298,23 @@ func TestDisconnectMidSessionGoesToErrorAndRecovers(t *testing.T) {
 
 func TestCaptureErrorLeavesSessionFailedButPhotosKept(t *testing.T) {
 	e := newEnv(t, 0)
+	// A slow tick leaves room between two shots. The mock takes a shot in 5 ms, so on a
+	// slow machine seeing "Capturing" says nothing about whether the first shot is done,
+	// and the failure that was meant for the second hit the first (CI, Windows).
+	e.eng = capture.New(capture.Options{
+		Camera: e.mgr, Store: e.store, Tick: 40 * time.Millisecond, CaptureRetries: 0,
+		IsSimulated: func() bool { return true },
+	})
 	e.preview()
 	_ = e.eng.Start(cfg(3))
-	e.waitState(capture.Capturing)
+	cam := e.drv.Last()
+	for deadline := time.Now().Add(10 * time.Second); cam.Shots() < 1; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the first shot was never taken: %+v", e.eng.Snapshot())
+		}
+	}
 	// fail the next shot (not a lost camera) after the first succeeded
-	e.drv.Last().FailNextCapture(camera.Errf(camera.CodeCaptureFailed, "retry", nil, "autofocus failed"))
+	cam.FailNextCapture(camera.Errf(camera.CodeCaptureFailed, "retry", nil, "autofocus failed"))
 	s := e.waitState(capture.Error)
 	sess, _ := e.store.Session(s.SessionID)
 	if sess.Status != sessions.StatusFailed {
