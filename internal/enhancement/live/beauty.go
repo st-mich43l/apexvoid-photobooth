@@ -84,8 +84,8 @@ type skinGuard struct {
 	mu       sync.Mutex
 	gen, rev uint64
 	chosen   []int
-	since    map[int]time.Time // chosen faces: capture time of the first frame of the unbroken run
-	seq      uint64            // newest frame since describes
+	eased    map[int]*easing // by track: faces chosen now or less than easeIn ago
+	seq      uint64          // newest frame eased describes
 	reasons  map[string]uint64
 	rejected uint64
 }
@@ -97,7 +97,7 @@ type pickedFace struct {
 }
 
 func newSkinGuard(revision func() uint64) *skinGuard {
-	return &skinGuard{revision: revision, limits: defaultMaskLimits, reasons: map[string]uint64{}, since: map[int]time.Time{}}
+	return &skinGuard{revision: revision, limits: defaultMaskLimits, reasons: map[string]uint64{}, eased: map[int]*easing{}}
 }
 
 // reset forgets the selection: another camera stream or a new analysis.
@@ -110,7 +110,7 @@ func (g *skinGuard) reset() {
 // forget drops the selection and every ease-in; the caller holds the lock.
 func (g *skinGuard) forget() {
 	g.chosen, g.seq = nil, 0
-	clear(g.since)
+	clear(g.eased)
 }
 
 func (g *skinGuard) reject(why string, n int) {
@@ -142,28 +142,47 @@ func (g *skinGuard) choose(f *Faces, fr frameFacts, limit int) []pickedFace {
 	return g.ease(g.valid(f, fr, rev, limit), fr)
 }
 
+// easing is how far one face's retouch has come in.
+type easing struct {
+	level float64   // 0..1, in the last frame the face was chosen
+	at    time.Time // capture time of that frame
+	on    bool      // that was the newest frame
+}
+
 // ease says how much of the retouch each chosen face gets: a little in the first
-// frame of an unbroken run, all of it after easeIn. A face that is not chosen in
-// a frame gets nothing in that frame, and starts again when it returns.
+// frame, all of it after easeIn. A face that is not chosen in a frame gets nothing
+// in that frame. When it returns it has lost as much as the gap was long: after a
+// frame or two it carries on nearly where it was, after easeIn it starts again.
 func (g *skinGuard) ease(faces []Face, fr frameFacts) []pickedFace {
 	newest := fr.seq >= g.seq // two workers may get here out of order: an older frame changes nothing
 	if newest {
 		g.seq = fr.seq
-		maps.DeleteFunc(g.since, func(id int, _ time.Time) bool {
-			return !slices.ContainsFunc(faces, func(f Face) bool { return f.Track == id })
+		maps.DeleteFunc(g.eased, func(id int, e *easing) bool {
+			if slices.ContainsFunc(faces, func(f Face) bool { return f.Track == id }) {
+				return false
+			}
+			e.on = false
+			return fr.at.Sub(e.at) >= easeIn
 		})
 	}
 	var out []pickedFace
 	for _, f := range faces {
-		from, known := g.since[f.Track]
-		if !known {
-			from = fr.at
+		e := g.eased[f.Track]
+		if e == nil {
+			e = &easing{level: easeFirst, at: fr.at, on: true}
 			if newest {
-				g.since[f.Track] = from
+				g.eased[f.Track] = e
 			}
+		} else if newest {
+			passed := max(0, float64(fr.at.Sub(e.at))/float64(easeIn))
+			if e.on {
+				e.level = min(1, e.level+passed*(1-easeFirst))
+			} else {
+				e.level = max(easeFirst, e.level-passed)
+			}
+			e.at, e.on = fr.at, true
 		}
-		done := float64(fr.at.Sub(from)) / float64(easeIn)
-		out = append(out, pickedFace{f, min(1, easeFirst+(1-easeFirst)*max(0, done))})
+		out = append(out, pickedFace{f, e.level})
 	}
 	return out
 }

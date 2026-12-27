@@ -173,8 +173,8 @@ func strengthsOver(n int, valid func(i int) bool) []float64 {
 }
 
 func TestAMaskThatBecomesValidIsEasedInAndAnInvalidOneIsGoneAtOnce(t *testing.T) {
-	const lost, back = 20, 22
-	s := strengthsOver(40, func(i int) bool { return i < lost || i >= back })
+	const lost, back = 20, 30 // 400 ms without a mask
+	s := strengthsOver(50, func(i int) bool { return i < lost || i >= back })
 	check := func(from int) {
 		if s[from] != easeFirst {
 			t.Errorf("frame %d: starts at %.2f, want %.3f", from, s[from], easeFirst)
@@ -193,6 +193,27 @@ func TestAMaskThatBecomesValidIsEasedInAndAnInvalidOneIsGoneAtOnce(t *testing.T)
 		t.Errorf("around the loss: %.2f, then %.2f, %.2f: an invalid mask must be gone in that frame", s[lost-1], s[lost], s[lost+1])
 	}
 	check(back)
+}
+
+// A gap of a frame or two must not cost a third of a second of retouch: masks
+// that come and go in fast movement would otherwise never reach full strength.
+func TestAShortGapCostsNoMoreThanItsLength(t *testing.T) {
+	s := strengthsOver(40, func(i int) bool { return i != 20 })
+	if s[19] != 1 || s[20] != 0 {
+		t.Fatalf("around the gap: %.2f, %.2f", s[19], s[20])
+	}
+	if want := 1 - 80.0/300; math.Abs(s[21]-want) > 1e-9 {
+		t.Errorf("after one missing frame: %.2f, want %.2f", s[21], want)
+	}
+	if s[24] != 1 {
+		t.Errorf("120 ms later still at %.2f", s[24])
+	}
+	// gaps do not add up to more than the time a face really has its mask
+	for i, v := range strengthsOver(60, func(i int) bool { return i%5 != 4 })[40:] {
+		if (40+i)%5 != 4 && v < 0.5 {
+			t.Errorf("frame %d of a mask missing every fifth frame: %.2f", 40+i, v)
+		}
+	}
 }
 
 func TestEachFaceEasesInOnItsOwnAndAnOlderFrameChangesNothing(t *testing.T) {
@@ -226,7 +247,7 @@ func TestEachFaceEasesInOnItsOwnAndAnOlderFrameChangesNothing(t *testing.T) {
 	}
 	late := okFaces()
 	late.Late = true
-	if g.choose(late, at(16), 2) != nil || g.rejected != 0 || len(g.since) != 2 {
+	if g.choose(late, at(16), 2) != nil || g.rejected != 0 || len(g.eased) != 2 {
 		t.Error("a late frame is not a statement about the faces")
 	}
 }

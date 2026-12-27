@@ -124,7 +124,8 @@ its mask therefore blinks off, never smears. Faces are judged independently: one
 In 0.7.0 the retouch started at full strength on the first valid frame, so every mask that returned was a visible step. Now a
 face's retouch starts at an eighth of its strength and reaches all of it 300 ms after its mask became valid (`easeIn`,
 `easeFirst`). Only frames with a valid mask are eased, so no rule above is weaker: the frame in which a mask fails still gets
-nothing, and the face starts again when it returns. Each face is eased on its own; a mask that is merely renewed, or a new
+nothing. When the face returns it has lost as much as the gap was long: after a frame or two it carries on nearly where it
+was, after 300 ms or more it starts again. Each face is eased on its own; a mask that is merely renewed, or a new
 look, does not restart it. The 300 ms were chosen by reasoning (about seven frames at 24 fps), **not by looking at people**.
 
 ### Frames that finish out of order (PE-5.4)
