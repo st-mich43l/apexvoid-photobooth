@@ -29,7 +29,7 @@ func TestEmbeddedFFmpegMakesTheGIF(t *testing.T) {
 		}
 		return color.RGBA{uint8(x * 255 / 1280), uint8(y * 255 / 960), uint8(100 + i*5), 255}
 	})
-	res, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: path})
+	res, err := testEncode(context.Background(), clip, EncodeOptions{FFmpeg: path})
 	if err != nil {
 		t.Fatal(err)
 	}

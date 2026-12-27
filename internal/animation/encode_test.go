@@ -31,6 +31,15 @@ func ffmpegForTests(t *testing.T) string {
 	return p
 }
 
+// testEncode is Encode with a generous time limit unless a test sets its own: the race detector on a shared CI runner makes
+// decoding and colour work several times slower, and the production limit (20 s) is tested separately.
+func testEncode(ctx context.Context, clip *Clip, o EncodeOptions) (Result, error) {
+	if o.Timeout == 0 {
+		o.Timeout = 3 * time.Minute
+	}
+	return Encode(ctx, clip, o)
+}
+
 func jpegOf(t *testing.T, w, h int, paint func(x, y int) color.RGBA) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -96,7 +105,7 @@ func meanLuma(img *image.RGBA) float64 {
 
 func TestTheGIFHasThirtyEightFramesOfEightyMillisecondsAndLoopsForever(t *testing.T) {
 	ff := ffmpegForTests(t)
-	res, err := Encode(context.Background(), clipOf(t, 20, 1280, 960, colourful2), EncodeOptions{FFmpeg: ff})
+	res, err := testEncode(context.Background(), clipOf(t, 20, 1280, 960, colourful2), EncodeOptions{FFmpeg: ff})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +140,7 @@ func colourful2(i, x, y int) color.RGBA { return colourful(i, x/3, y/3) }
 
 func TestAPortraitPictureIsMadeFourHundredEightyWide(t *testing.T) {
 	ff := ffmpegForTests(t)
-	res, err := Encode(context.Background(), clipOf(t, 12, 720, 1080, func(i, x, y int) color.RGBA { return colourful(i, x/2, y/3) }), EncodeOptions{FFmpeg: ff})
+	res, err := testEncode(context.Background(), clipOf(t, 12, 720, 1080, func(i, x, y int) color.RGBA { return colourful(i, x/2, y/3) }), EncodeOptions{FFmpeg: ff})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +154,7 @@ func TestAPortraitPictureIsMadeFourHundredEightyWide(t *testing.T) {
 
 func TestASmallPictureIsNeverEnlarged(t *testing.T) {
 	ff := ffmpegForTests(t)
-	res, err := Encode(context.Background(), clipOf(t, 10, 320, 240, colourful), EncodeOptions{FFmpeg: ff})
+	res, err := testEncode(context.Background(), clipOf(t, 10, 320, 240, colourful), EncodeOptions{FFmpeg: ff})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +167,7 @@ func TestTheClipIsShownForwardThenBackwardWithoutRepeatingEitherEnd(t *testing.T
 	ff := ffmpegForTests(t)
 	// frame i is a flat grey of level 20+10i: the order shows in the brightness of what a viewer sees
 	clip := clipOf(t, 12, 160, 120, func(i, x, y int) color.RGBA { v := uint8(20 + 10*i); return color.RGBA{v, v, v, 255} })
-	res, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: ff})
+	res, err := testEncode(context.Background(), clip, EncodeOptions{FFmpeg: ff})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,11 +206,11 @@ func TestTheLooksColourIsAppliedInGo(t *testing.T) {
 		}
 		return worst
 	}
-	plain, err := Encode(context.Background(), clipOf(t, 10, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
+	plain, err := testEncode(context.Background(), clipOf(t, 10, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
 	if err != nil {
 		t.Fatal(err)
 	}
-	graded, err := Encode(context.Background(), clipOf(t, 10, 200, 150, colourful), EncodeOptions{FFmpeg: ff, Look: mono})
+	graded, err := testEncode(context.Background(), clipOf(t, 10, 200, 150, colourful), EncodeOptions{FFmpeg: ff, Look: mono})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +223,7 @@ func TestAFrameThatCannotBeDecodedIsLeftOutNotReplaced(t *testing.T) {
 	ff := ffmpegForTests(t)
 	clip := clipOf(t, 12, 200, 150, colourful)
 	clip.Frames[5].JPEG = []byte("not a picture")
-	res, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: ff})
+	res, err := testEncode(context.Background(), clip, EncodeOptions{FFmpeg: ff})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +238,7 @@ func TestAClipWithTooFewUsableFramesIsNoGIF(t *testing.T) {
 	for i := 0; i < 5; i++ { // 7 usable are left
 		clip.Frames[i].JPEG = nil
 	}
-	if _, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: ff}); !errors.Is(err, ErrTooFewFrames) {
+	if _, err := testEncode(context.Background(), clip, EncodeOptions{FFmpeg: ff}); !errors.Is(err, ErrTooFewFrames) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -238,7 +247,7 @@ func TestAFrameOfAnotherSizeIsLeftOut(t *testing.T) {
 	ff := ffmpegForTests(t)
 	clip := clipOf(t, 12, 200, 150, colourful)
 	clip.Frames[3].JPEG = jpegOf(t, 100, 80, func(x, y int) color.RGBA { return colourful(0, x, y) })
-	res, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: ff})
+	res, err := testEncode(context.Background(), clip, EncodeOptions{FFmpeg: ff})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +264,7 @@ func TestAGIFOverFiveMegabytesIsMadeOnceMoreAtThreeHundredSixty(t *testing.T) {
 		return color.RGBA{uint8(rng.Intn(256)), uint8(rng.Intn(256)), uint8(rng.Intn(256)), 255}
 	})
 	// the race detector on a shared runner makes this slow; the 20 s limit is tested on its own
-	res, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: ff, Timeout: 3 * time.Minute})
+	res, err := testEncode(context.Background(), clip, EncodeOptions{FFmpeg: ff, Timeout: 3 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +283,7 @@ func TestACancelledEncodeStopsAtOnce(t *testing.T) {
 	clip := clipOf(t, 20, 640, 480, colourful)
 	go func() { time.Sleep(30 * time.Millisecond); cancel() }()
 	started := time.Now()
-	_, err := Encode(ctx, clip, EncodeOptions{FFmpeg: ff})
+	_, err := testEncode(ctx, clip, EncodeOptions{FFmpeg: ff})
 	if err == nil {
 		t.Skip("the encode finished before it could be cancelled")
 	}
@@ -299,7 +308,7 @@ func script(t *testing.T, body string) string {
 func TestAnFFmpegThatFailsImmediatelyDoesNotHangTheEncoder(t *testing.T) {
 	ff := script(t, "echo boom >&2\nexit 3")
 	started := time.Now()
-	_, err := Encode(context.Background(), clipOf(t, 12, 640, 480, colourful), EncodeOptions{FFmpeg: ff})
+	_, err := testEncode(context.Background(), clipOf(t, 12, 640, 480, colourful), EncodeOptions{FFmpeg: ff})
 	if err == nil || time.Since(started) > 5*time.Second {
 		t.Fatalf("err %v after %v", err, time.Since(started))
 	}
@@ -308,7 +317,7 @@ func TestAnFFmpegThatFailsImmediatelyDoesNotHangTheEncoder(t *testing.T) {
 func TestAnFFmpegThatStallsIsStoppedAtTheTimeLimit(t *testing.T) {
 	ff := script(t, "sleep 30")
 	started := time.Now()
-	_, err := Encode(context.Background(), clipOf(t, 12, 640, 480, colourful), EncodeOptions{FFmpeg: ff, Timeout: 400 * time.Millisecond})
+	_, err := testEncode(context.Background(), clipOf(t, 12, 640, 480, colourful), EncodeOptions{FFmpeg: ff, Timeout: 400 * time.Millisecond})
 	if err == nil || time.Since(started) > 8*time.Second {
 		t.Fatalf("err %v after %v", err, time.Since(started))
 	}
@@ -316,14 +325,14 @@ func TestAnFFmpegThatStallsIsStoppedAtTheTimeLimit(t *testing.T) {
 
 func TestAnFFmpegThatWritesSomethingElseIsRefused(t *testing.T) {
 	ff := script(t, "cat > /dev/null\nprintf 'not a gif'")
-	_, err := Encode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
+	_, err := testEncode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
 	if !errors.Is(err, video.ErrNotGIF) {
 		t.Fatalf("%v", err)
 	}
 }
 
 func TestAMissingFFmpegIsAnErrorNotAPanic(t *testing.T) {
-	_, err := Encode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: filepath.Join(t.TempDir(), "nope")})
+	_, err := testEncode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: filepath.Join(t.TempDir(), "nope")})
 	if err == nil {
 		t.Fatal("no error")
 	}
@@ -336,12 +345,12 @@ func TestEncodingLeavesNoTemporaryFileAndNoProcess(t *testing.T) {
 	t.Setenv("TEMP", tmp)
 	t.Setenv("TMP", tmp)
 	// success, failure, timeout and cancel
-	_, _ = Encode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
-	_, _ = Encode(context.Background(), clipOf(t, 3, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
-	_, _ = Encode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff, Timeout: time.Nanosecond})
+	_, _ = testEncode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
+	_, _ = testEncode(context.Background(), clipOf(t, 3, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
+	_, _ = testEncode(context.Background(), clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff, Timeout: time.Nanosecond})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, _ = Encode(ctx, clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
+	_, _ = testEncode(ctx, clipOf(t, 12, 200, 150, colourful), EncodeOptions{FFmpeg: ff})
 	if left, _ := os.ReadDir(tmp); len(left) != 0 {
 		t.Fatalf("temporary files left behind: %v", left)
 	}
