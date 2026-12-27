@@ -78,6 +78,7 @@ type Faces struct {
 	Recipe       string // preprocessing and mask rules
 	Revision     uint64 // grows when the analysis is reset
 	State        string
+	Late         bool // a newer frame was followed first: List says nothing about this one
 	List         []Face
 }
 

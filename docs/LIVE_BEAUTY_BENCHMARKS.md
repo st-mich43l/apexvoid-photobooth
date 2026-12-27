@@ -187,13 +187,37 @@ What this says, and what it does not:
   because the guard removes a face the moment its mask is not valid (`hold_expired`, `hold_waiting`, moved, changed). That is
   by design: a face that moves fast is shown as the camera saw it. The consequence is that fast movement blinks the retouch
   on and off; the transitions column is large for those scenes. A fade-in after a valid mask returns could soften that
-  without weakening any rule, and was left out of this release.
+  without weakening any rule, and was left out of 0.7.0. It was added in PE-5.4; its effect is measured
+  [below](#pe-54-easing-in-the-same-evaluation-again). The figures in this section are 0.7.0's.
 - **Cost.** 2.4 to 8.1 ms p50 and 3.7 to 12.6 ms p95 per frame for the stage across the two runs (the per-scene table above is the slower one), with one or two faces of
   about 200 px at 960×540 (face detection and tracking run on other threads and are not in this figure). That is inside the
   15 ms engineering target on this machine and says nothing about an Intel N100. On the slower runner the two-faces scene ended at stage 1 (one
   face) in three of its four engine runs: the adaptive stage works; it also shows that a runner can be not far from the budget. On the faster one every scene stayed at stage 0.
 - Two of the three first-run bugs above were in the measurement, not the retouch. All three were found because the numbers
   looked wrong; there is no independent check of the evaluation itself, and it has not been reviewed by anyone else.
+
+### PE-5.4: easing in, the same evaluation again
+
+The same 16 engine runs (4 fixtures × 2 motions × 2 recipes) on hosted Windows runners. The four rows are from runners of
+similar speed (soak frame age p95 49 ms in each). "Retouched" and "transitions" use the same threshold of 150 pixels changed by
+more than 3 levels, so a retouch that is still coming in can count as absent.
+
+| Code | Sway: retouched / analysed | Sway: transitions | Fast: retouched / analysed | Fast: transitions |
+| --- | --- | --- | --- | --- |
+| 0.7.0 | 81 / 83 | 28 | 30 / 89 | 84 |
+| PE-5.4 first version (every gap starts again) | 76 / 89 | 42 | 9 / 90 | 40 |
+| PE-5.4 as shipped (a gap costs its length), run 1 | 80 / 83 | 29 | 16 / 94 | 45 |
+| PE-5.4 as shipped, run 2 | 85 / 90 | 33 | 10 / 86 | 32 |
+
+- **In fast movement the retouch goes on and off about half as often, and is also visible in fewer frames** (12 to 17 % of
+  analysed frames against 34 %) on these slower runners: masks there last too short a time to reach full strength. On faster
+  machines, one run each: 0.7.0 51 of 91 with 109 transitions; the first version 31 of 91 with 70. Which of the two looks
+  better is for people to judge (HARDWARE_TESTS P23).
+- **For a swaying face nothing measurable changed.** The first version was worse there, which is why a short gap no longer
+  starts the easing again.
+- Changed pixels outside the skin stayed at 0.09 to 0.63 % and the retouch cost did not change (soak p95 median 10.2 to 10.3 ms, 0.7.0 10.3 ms).
+- One 0.7.0 run on a runner of this speed, and evaluations that analyse every sixth frame: the direction is clear, the
+  sizes are not.
 
 ### Soak with the real models (3 minutes, hosted Windows runners, two runs)
 

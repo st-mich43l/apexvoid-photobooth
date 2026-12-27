@@ -51,6 +51,7 @@ type skinRegion struct {
 	rect   image.Rectangle // luma pixels, inside the frame
 	radius int             // luma pixels: the smoothing window
 	tone   skinTone
+	held   float32 // share of the retouch held back while a face eases in: 0 is all of it
 }
 
 // Bounds of what the retouch may do to one sample, in 8-bit levels.
@@ -189,6 +190,9 @@ func (rt *retoucher) region(dst, src [3]plane, alpha *image.Gray, g skinRegion, 
 	n := pw * ph
 	m := rt.buf(0, n)   // weight of every pixel: skin alpha × check against the face's colour
 	lum := rt.buf(1, n) // luma
+	// Easing in scales every weight alike. The filters divide by their weights, so
+	// their means do not move; only how much of the result is written does.
+	full := (1 - min(1, max(0, g.held))) / 255
 
 	for y := 0; y < ph; y++ {
 		sy := pad.Min.Y + y
@@ -204,7 +208,7 @@ func (rt *retoucher) region(dst, src [3]plane, alpha *image.Gray, g skinRegion, 
 			}
 			sx := (pad.Min.X + x) / 2
 			keep := g.tone.keep(float32(yrow[x]), float32(cbrow[sx]), float32(crrow[sx]))
-			m[y*pw+x] = float32(a) / 255 * keep
+			m[y*pw+x] = float32(a) * full * keep
 		}
 	}
 

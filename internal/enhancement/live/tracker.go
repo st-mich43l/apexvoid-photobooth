@@ -224,11 +224,14 @@ func (t *tracker) apply(ref *trackedFrame, found []detection) map[int]sighting {
 		tr.seenLook = patchOf(ref.pyr[0], det.box)
 		if tr.state == TrackLost {
 			// where it was left means nothing now: find it again from the detection
-			box, ok := t.bring(ref, det.box)
+			box, rot, ok := t.bring(ref, det.box)
 			if !ok {
 				continue
 			}
-			tr.box, tr.state, tr.quality, tr.rot = box, TrackTracked, 1, 0
+			// the rotation goes on from the detector's frame: a mask made from that
+			// frame is compared with it (faceMask.tilted)
+			then, _ := tr.rotAt(ref.seq)
+			tr.box, tr.state, tr.quality, tr.rot = box, TrackTracked, 1, then+rot
 			tr.look = patchOf(cur.pyr[0], box)
 			tr.resetSmoothing()
 			tr.show(1)
@@ -280,7 +283,7 @@ func (t *tracker) apply(ref *trackedFrame, found []detection) map[int]sighting {
 		if taken[d] || len(t.tracks) >= maxTracks {
 			continue
 		}
-		box, ok := t.bring(ref, det.box)
+		box, rot, ok := t.bring(ref, det.box)
 		if !ok || slices.ContainsFunc(t.tracks, func(tr *track) bool { return tr.box.IoU(box) > sameIoU }) {
 			continue
 		}
@@ -293,6 +296,7 @@ func (t *tracker) apply(ref *trackedFrame, found []detection) map[int]sighting {
 		tr.resetSmoothing()
 		tr.show(1)
 		tr.remember(ref.seq, det.box)
+		tr.rot = rot // turned since the detector's frame
 		if cur.seq != ref.seq {
 			tr.remember(cur.seq, box)
 		}
@@ -304,20 +308,22 @@ func (t *tracker) apply(ref *trackedFrame, found []detection) map[int]sighting {
 }
 
 // bring finds a box of an earlier frame in the current one by following it
-// through every frame in between: each step is small, the whole may not be.
-func (t *tracker) bring(ref *trackedFrame, box Box) (Box, bool) {
-	at := slices.IndexFunc(t.recent, func(f *trackedFrame) bool { return f.seq == ref.seq })
-	if at < 0 {
-		return box, false // from before a cut, or too long ago
+// through every frame in between: each step is small, the whole may not be. rot is
+// how far it turned on the way, radians.
+func (t *tracker) bring(ref *trackedFrame, box Box) (at Box, rot float64, ok bool) {
+	first := slices.IndexFunc(t.recent, func(f *trackedFrame) bool { return f.seq == ref.seq })
+	if first < 0 {
+		return box, 0, false // from before a cut, or too long ago
 	}
-	for i := at + 1; i < len(t.recent); i++ {
+	for i := first + 1; i < len(t.recent); i++ {
 		m, ok := medianFlow(&t.recent[i-1].pyr, &t.recent[i].pyr, box)
 		if !ok {
-			return box, false
+			return box, 0, false
 		}
 		box = m.box
+		rot += m.rot
 	}
-	return box, true
+	return box, rot, true
 }
 
 // overlaps marks faces that cover each other and merges tracks of one face.

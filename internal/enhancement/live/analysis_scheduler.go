@@ -226,10 +226,10 @@ func (a *analysis) observe(generation, seq uint64, at time.Time, img image.Image
 	}
 	if seq <= a.lastSeq {
 		// Workers can finish two frames out of order. The tracker only moves
-		// forward: an older frame is described as having no faces rather than
-		// walking the tracks back, and its picture is not shown anyway.
+		// forward: an older frame is marked late rather than walking the tracks
+		// back, and the engine does not show it (the newer one is on its way).
 		a.late++
-		out.Revision, out.State = a.revision, a.stateLocked()
+		out.Revision, out.State, out.Late = a.revision, a.stateLocked(), true
 		return out
 	}
 	a.lastSeq = seq

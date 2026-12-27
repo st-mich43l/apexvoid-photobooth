@@ -532,6 +532,10 @@ func (e *Engine) pass(j job, l *look, watched bool) {
 	if err != nil {
 		e.errs++
 	}
+	if faces != nil && faces.Late {
+		e.late++ // the newer frame is on its way
+		return
+	}
 	e.publish(j, l.revision, j.frame.JPEG, true, e.opts.now(), faces)
 }
 
@@ -540,6 +544,7 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched
 	var jpg []byte
 	var tm timings
 	var faces *Faces
+	var late bool
 	var tap func(image.Image) *Faces
 	if watched || beauty {
 		tap = func(img image.Image) (f *Faces) {
@@ -550,6 +555,7 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched
 				}
 			}()
 			f = e.faces.observe(j.generation, j.frame.Seq, j.frame.At, img, orientationOf(j.frame.JPEG))
+			late = f != nil && f.Late
 			if watched {
 				faces = f // the diagnostics' own copy of it: only they get the faces
 			}
@@ -564,7 +570,7 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched
 		}
 		p.lite = stage >= stageLite
 		fr := frameFacts{generation: j.generation, seq: j.frame.Seq, at: j.frame.At}
-		bj = &beautyJob{params: p, choose: func(f *Faces, w, h, orient int) []Face {
+		bj = &beautyJob{params: p, choose: func(f *Faces, w, h, orient int) []pickedFace {
 			fr.width, fr.height, fr.orient = w, h, orient
 			return e.guard.choose(f, fr, limit)
 		}}
@@ -603,6 +609,12 @@ func (e *Engine) process(j job, l *look, level Level, render renderFunc, watched
 		return
 	}
 	e.failed = 0
+	if late {
+		// A newer frame was followed before this one, so this one has no faces and
+		// no retouch. Shown just before the newer one it would be a one-frame blink.
+		e.late++
+		return
+	}
 	if !e.publish(j, l.revision, jpg, false, now, faces) {
 		e.late++
 		return
@@ -654,8 +666,15 @@ func (e *Engine) adapt() {
 		return
 	}
 	o := observation{samples: len(totals), p95: percentile(totals, .95), in: e.in.rate(now, e.changedAt), out: e.out.rate(now, e.changedAt)}
-	// the retouch is the first thing given up; colour is only touched after it
-	if e.adaptBeauty(now, o) || e.beautyOn() {
+	// The retouch is the first thing given up; colour is only reduced after it, and
+	// comes back before more of the retouch does.
+	if e.adaptBeauty(now, o) {
+		return
+	}
+	if e.beautyOn() {
+		if e.ctl.raise(o, now) {
+			e.restartMeasurements()
+		}
 		return
 	}
 	// the first thing given up when the preview falls behind is the analysis
@@ -681,16 +700,18 @@ func (e *Engine) adapt() {
 // adaptBeauty moves the beauty ladder one step when the preview falls behind or
 // has room again, and reports whether it did. It steps down on either the
 // retouch's own cost or the whole frame's, and up only when both are low and the
-// last step was long enough ago (which doubles after a step that had to be undone).
+// last step was long enough ago (which doubles after a step that had to be undone),
+// and never while the colour is still reduced: what was given up last returns first.
 func (e *Engine) adaptBeauty(now time.Time, o observation) bool {
 	if !e.look.retouch || e.faces == nil || e.subs == 0 {
 		return false
 	}
 	bp95, bn := e.recent.beautyP95()
+	reduced := e.ctl.level > e.ctl.ceiling
 	switch {
 	case e.beautyOn():
 		slow := o.samples >= minSamples && (o.p95 > budgetP95 || (bn >= minSamples && bp95 > beautyBudgetP95))
-		calm := bn >= minSamples && bp95 < beautyComfortP95 && o.p95 < comfortP95
+		calm := !reduced && bn >= minSamples && bp95 < beautyComfortP95 && o.p95 < comfortP95
 		switch {
 		case slow && e.stage < stageOff && now.Sub(e.bsince) >= minDwellDown:
 			if e.bwent && now.Sub(e.bsince) < maxQuickSteps {
@@ -708,7 +729,7 @@ func (e *Engine) adaptBeauty(now time.Time, o observation) bool {
 	case e.stage >= stageOff && e.yield == 0:
 		// given up: try again, at the cheapest stage, when the preview is comfortable
 		want := min(o.in, ladder[e.ctl.level].MaxFPS)
-		if o.samples < minSamples || o.p95 >= comfortP95 || o.out < 0.9*want || now.Sub(e.bsince) < e.bdwell {
+		if reduced || o.samples < minSamples || o.p95 >= comfortP95 || o.out < 0.9*want || now.Sub(e.bsince) < e.bdwell {
 			return false
 		}
 		e.bwent = true

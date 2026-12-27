@@ -107,7 +107,9 @@ conservative checks to the tracker, so that a mask is not carried across somethi
 - **Appearance change.** The mask's 16×16 skin patch is compared with the same patch of the current frame over a 4×4 grid
   of cells; a cell that differs by more than 0.12 (normalised squared distance) is cut out of the mask. A hand over a
   quarter of the face removes those cells and nothing else. If every cell passes, the mask is untouched.
-- **Late frames.** A frame older than one already tracked cannot move the tracker.
+- **Late frames.** A frame older than one already tracked cannot move the tracker, and is not shown (PE-5.4).
+- **Rotation of a face found again** (PE-5.4). It continues from the detector's frame. In 0.7.0 it restarted at zero, so a face that
+  had turned before it was lost could be held as `tilted` without having moved.
 
 ### Invalid masks are removed at once, not faded
 
@@ -116,8 +118,22 @@ on hold. A fade keeps the effect on pixels the mask no longer describes, which i
 exist to prevent (a smoothed patch on a background, or skin softened on a hand). So when a face fails a check the retouch
 leaves that face as the camera shows it **in that very frame**; when it passes again the retouch returns. A face that loses
 its mask therefore blinks off, never smears. Faces are judged independently: one face losing its mask does not stop the other.
-In the first release the retouch itself starts at full strength on the first valid frame; a fade-in on a *valid* mask is
-possible later and does not weaken any rule above.
+
+### Valid masks are eased in (PE-5.4)
+
+In 0.7.0 the retouch started at full strength on the first valid frame, so every mask that returned was a visible step. Now a
+face's retouch starts at an eighth of its strength and reaches all of it 300 ms after its mask became valid (`easeIn`,
+`easeFirst`). Only frames with a valid mask are eased, so no rule above is weaker: the frame in which a mask fails still gets
+nothing. When the face returns it has lost as much as the gap was long: after a frame or two it carries on nearly where it
+was, after 300 ms or more it starts again. Each face is eased on its own; a mask that is merely renewed, or a new
+look, does not restart it. The 300 ms were chosen by reasoning (about seven frames at 24 fps), **not by looking at people**.
+
+### Frames that finish out of order (PE-5.4)
+
+Two workers can hand frames to the tracker in the wrong order. The tracker only moves forward, so nothing is known about the
+faces of the older frame. In 0.7.0 that frame could still be shown, without a retouch, just before the newer one: a one-frame
+blink. It is now dropped and counted under `late`. The licensed-photograph evaluation analyses every sixth frame, so it is not a
+reliable way to see blinks of one frame.
 
 ## Several people
 
@@ -145,6 +161,10 @@ retouch p95 under 9 ms and the total under 45 ms for a dwell of 10 s, which doub
 steps back down soon after, so it does not oscillate. From **Off** the retouch retries at **Economy** after the dwell.
 A new look starts again at **Full**. Capture has priority: while a photograph is being taken the analysis and retouch yield
 (the preview drops to 8 fps and the models pause) exactly as the PE-5.1 and PE-5.2 rules say, and resume afterwards.
+
+Coming back runs in the opposite order (PE-5.4): colour quality first, then more of the retouch. No stage of the retouch is
+taken back while the colour is reduced, and reduced colour recovers while a retouch is on. In 0.7.0 the retouch returned first
+and then kept the colour at its reduced size for as long as it ran.
 
 The numbers 15 ms, 100 ms, 24 fps and 5 ms are **engineering targets** to design against, not claims. On the Intel N100 booth
 computer none of them has been measured.
@@ -190,7 +210,7 @@ numbers, retouch counters, reasons, the requested or effective mode or any model
 | What | Where |
 | --- | --- |
 | The retouch | `internal/enhancement/live/retouch.go` |
-| Mask guard, stages, status | `internal/enhancement/live/beauty.go`, `engine.go` |
+| Mask guard, easing in, stages, status | `internal/enhancement/live/beauty.go`, `engine.go` |
 | Tilt, appearance, late frames | `motion.go`, `tracker.go`, `temporal_mask.go`, `analysis_scheduler.go` |
 | Skin colour for a face | `internal/enhancement/vision/feature_protect.go`, `live_analyzer.go` |
 | Settings, recipe, booth rules | `internal/settings/settings.go`, `internal/app/live_api.go` |
