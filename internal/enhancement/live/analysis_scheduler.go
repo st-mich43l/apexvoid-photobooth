@@ -38,6 +38,9 @@ type analysisRequest struct {
 	frame    *trackedFrame
 	img      image.Image // the decoded camera frame; nobody writes to it
 	orient   int
+	// when it was asked for, when a worker took it, and when the detector was done:
+	// only the evaluation reads them
+	submitted, began, detected time.Time
 }
 
 // analysis is the engine's facial analysis.
@@ -48,6 +51,7 @@ type analysis struct {
 	recipe string
 	now    func() time.Time
 	limits MaskLimits
+	trace  *maskTrace // nil in the product
 
 	mu       sync.Mutex
 	active   bool
@@ -236,6 +240,7 @@ func (a *analysis) observe(generation, seq uint64, at time.Time, img image.Image
 	a.faces.advance(frame)
 	out.Revision = a.revision
 	out.List = a.faces.faces(a.limits)
+	a.trace.observe(at, a.faces.tracks, a.limits)
 	a.follow.add(a.now().Sub(start))
 	out.State = a.stateLocked()
 	a.submitLocked(frame, img, orient)
@@ -284,7 +289,7 @@ func (a *analysis) submitLocked(frame *trackedFrame, img image.Image, orient int
 		return
 	}
 	a.last = now
-	a.pending = &analysisRequest{revision: a.revision, frame: frame, img: img, orient: orient}
+	a.pending = &analysisRequest{revision: a.revision, frame: frame, img: img, orient: orient, submitted: now}
 	select {
 	case a.ready <- struct{}{}:
 	default:
@@ -317,6 +322,7 @@ func (a *analysis) work() {
 		a.mu.Unlock()
 
 		start := a.now()
+		req.began = start
 		err := a.run(ctx, req)
 		cancelled := errors.Is(ctx.Err(), context.Canceled)
 		cancel()
@@ -386,6 +392,7 @@ func (a *analysis) run(ctx context.Context, req *analysisRequest) (err error) {
 		return nil
 	}
 	a.inferences++
+	req.detected = a.now()
 	a.detected = len(found)
 	a.detects.add(a.now())
 	a.detectCost.add(a.now().Sub(start))
@@ -585,6 +592,8 @@ func (a *analysis) segment(ctx context.Context, req *analysisRequest, work *imag
 		m.place = Box{float64(r.Rect.Min.X), float64(r.Rect.Min.Y), float64(r.Rect.Dx()), float64(r.Rect.Dy())}.scaled(1/toWorkX, 1/toWorkY)
 	}
 	t.mask = m
+	a.trace.mask(maskEvent{track: seen.track, captured: req.frame.at, submitted: req.submitted, began: req.began, detected: req.detected,
+		segStart: start, done: now, hasAlpha: region.Alpha != nil})
 	return nil
 }
 

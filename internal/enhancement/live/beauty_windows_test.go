@@ -111,10 +111,10 @@ type shown struct {
 
 // playRecipe feeds the frames at 30 a second to an engine showing the look, and
 // returns each frame it published, by index.
-func playRecipe(t *testing.T, model *vision.LiveModel, r Recipe, jpgs [][]byte) (map[int]shown, Status) {
+func playRecipe(t *testing.T, model *vision.LiveModel, r Recipe, jpgs [][]byte, tr *maskTrace) (map[int]shown, Status, FaceStatus) {
 	t.Helper()
 	src := newFakeSource()
-	e := New(src, Options{Faces: func() (FaceModel, error) { return borrowed{model}, nil }})
+	e := New(src, Options{trace: tr, Faces: func() (FaceModel, error) { return borrowed{model}, nil }})
 	defer e.Close()
 	e.SetRecipe(r)
 	s, err := e.Subscribe()
@@ -149,10 +149,10 @@ func playRecipe(t *testing.T, model *vision.LiveModel, r Recipe, jpgs [][]byte) 
 		src.pushNow(f)
 	}
 	time.Sleep(300 * time.Millisecond)
-	st := e.Status()
+	st, fst := e.Status(), e.FaceStatus()
 	cancel()
 	<-done
-	return got, st
+	return got, st, fst
 }
 
 func decodeNRGBA(t *testing.T, b []byte) *image.NRGBA {
@@ -270,6 +270,7 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 	beauty := Recipe{Enabled: true, Beauty: soft, Name: "beauty"}
 
 	var stats []liveStat
+	var diags []maskDiag
 	const frames = 90
 	for _, fx := range liveFixtures {
 		for _, sc := range liveScenes {
@@ -281,7 +282,22 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 				name string
 				r    Recipe
 			}{{"colour", colour}, {"beauty", beauty}, {"colour+beauty", both}} {
-				played[r.name], status[r.name] = playRecipe(t, model, r.r, jpgs)
+				var tr *maskTrace
+				if !r.r.Beauty.IsIdentity() { // the colour look alone makes no masks to follow
+					tr = &maskTrace{}
+				}
+				var fst FaceStatus
+				played[r.name], status[r.name], fst = playRecipe(t, model, r.r, jpgs, tr)
+				if tr != nil {
+					v, m := tr.snapshot()
+					d := diagnose(v, m, defaultMaskLimits.Age)
+					d.Fixture, d.Scene, d.Recipe = name, sc.name, r.name
+					d.DetectP50, d.DetectP95, d.SegmentP50, d.SegmentP95 = fst.DetectP50, fst.DetectP95, fst.SegmentP50, fst.SegmentP95
+					diags = append(diags, d)
+					for _, l := range d.Lines() {
+						t.Logf("DIAG %s %s %s: %s", name, sc.name, r.name, l)
+					}
+				}
 			}
 			// the full analysis of every sixth frame stands for the others
 			refs := map[int]reference{}
@@ -410,6 +426,10 @@ func TestLiveBeautyOnLicensedPortraits(t *testing.T) {
 	if out != "" {
 		b, _ := json.MarshalIndent(stats, "", "  ")
 		if err := os.WriteFile(filepath.Join(out, "live-beauty-report.json"), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		b, _ = json.MarshalIndent(diags, "", "  ")
+		if err := os.WriteFile(filepath.Join(out, "live-beauty-mask-diagnosis.json"), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

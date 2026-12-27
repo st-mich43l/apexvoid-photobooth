@@ -114,6 +114,7 @@ type Options struct {
 	render    renderFunc
 	now       func() time.Time
 	keepFaces bool
+	trace     *maskTrace // the evaluation tests record what happens to the masks
 }
 
 func (o *Options) defaults() {

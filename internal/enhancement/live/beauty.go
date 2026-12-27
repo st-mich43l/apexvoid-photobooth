@@ -88,6 +88,10 @@ type skinGuard struct {
 	seq      uint64          // newest frame eased describes
 	reasons  map[string]uint64
 	rejected uint64
+
+	trace *maskTrace     // nil in the product
+	whole string         // trace: why the last frame was refused as a whole
+	why   map[int]string // trace: why each refused face of it was refused
 }
 
 // pickedFace is a face that may be retouched, and how much of the retouch it gets.
@@ -118,6 +122,12 @@ func (g *skinGuard) reject(why string, n int) {
 	g.rejected += uint64(n)
 }
 
+// refuseAll rejects every face of a description for one reason.
+func (g *skinGuard) refuseAll(why string, n int) {
+	g.reject(why, n)
+	g.whole = why
+}
+
 // choose returns the faces of f that may be retouched in the frame described by
 // fr, at most limit of them. Everything that says otherwise rejects the face:
 //
@@ -139,7 +149,9 @@ func (g *skinGuard) choose(f *Faces, fr frameFacts, limit int) []pickedFace {
 		g.gen, g.rev = fr.generation, rev
 		g.forget()
 	}
-	return g.ease(g.valid(f, fr, rev, limit), fr)
+	picked := g.ease(g.valid(f, fr, rev, limit), fr)
+	g.trace.frame(fr, f, g.whole, g.why, picked)
+	return picked
 }
 
 // easing is how far one face's retouch has come in.
@@ -189,30 +201,37 @@ func (g *skinGuard) ease(faces []Face, fr frameFacts) []pickedFace {
 
 // valid is choose without the easing; the caller holds the lock.
 func (g *skinGuard) valid(f *Faces, fr frameFacts, rev uint64, limit int) []Face {
+	g.whole, g.why = "", nil
 	if f == nil || len(f.List) == 0 || limit <= 0 {
 		return nil
 	}
 	switch {
 	case f.Generation != fr.generation:
-		g.reject("generation", len(f.List))
+		g.refuseAll("generation", len(f.List))
 		return nil
 	case f.Revision != rev:
-		g.reject("revision", len(f.List))
+		g.refuseAll("revision", len(f.List))
 		return nil
 	case f.Frame != fr.seq:
-		g.reject("frame", len(f.List))
+		g.refuseAll("frame", len(f.List))
 		return nil
 	case f.SourceWidth != fr.width || f.SourceHeight != fr.height || f.Orientation != fr.orient:
-		g.reject("geometry", len(f.List))
+		g.refuseAll("geometry", len(f.List))
 		return nil
 	case f.State != FacesRunning:
-		g.reject("analysis_"+f.State, len(f.List))
+		g.refuseAll("analysis_"+f.State, len(f.List))
 		return nil
 	}
 	var ok []Face
 	for _, face := range f.List {
 		if why := g.faultOf(face, fr); why != "" {
 			g.reject(why, 1)
+			if g.trace != nil {
+				if g.why == nil {
+					g.why = map[int]string{}
+				}
+				g.why[face.Track] = why
+			}
 			continue
 		}
 		ok = append(ok, face)

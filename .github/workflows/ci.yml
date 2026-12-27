@@ -164,7 +164,7 @@ jobs:
         run: |
           set -o pipefail
           go test -count=1 -v -timeout 25m -tags embedvision ./internal/enhancement/live -run '^TestLiveBeautyOnLicensedPortraits$|^TestLiveBeautySoak$' | tee pe53-beauty.log
-          grep -E 'SUMMARY|SOAK' pe53-beauty.log >> "$GITHUB_STEP_SUMMARY" || true
+          grep -E 'SUMMARY|SOAK|DIAG' pe53-beauty.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Attribute public CC fixtures and publish short-lived visual review evidence
         shell: pwsh
         run: |

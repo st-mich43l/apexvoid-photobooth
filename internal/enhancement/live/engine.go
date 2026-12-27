@@ -96,6 +96,7 @@ func New(src Source, o Options) *Engine {
 	if o.Faces != nil {
 		e.faces = newAnalysis(o.Faces, o.now)
 		e.guard = newSkinGuard(e.faces.current)
+		e.faces.trace, e.guard.trace = o.trace, o.trace
 	}
 	e.bdwell = minDwellUp
 	return e
