@@ -11,6 +11,7 @@ export const shotNames = [
   "booth-frames",
   "booth-countdown",
   "booth-review",
+  "booth-vibe",
   "booth-result",
   "booth-reconnecting",
   "studio-dashboard",

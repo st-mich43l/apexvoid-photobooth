@@ -13,6 +13,7 @@ export const PRODUCT_NAME = "ApexVoid Photobooth";
 export const SCREENSHOT_SOURCE = {
   commit: "e1a7aa1",
   date: "2026-11-25",
+  /** booth-review, booth-vibe and booth-result.vi are newer: docs/img/booth01 and docs/img/pe4 on master at 8c6f572 (0.8.0). */
   harness: "cmd/uxharness + frontend/harness (master)",
 } as const;
 

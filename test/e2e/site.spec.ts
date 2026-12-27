@@ -113,6 +113,15 @@ test.describe("routes", () => {
     });
   }
 
+  for (const path of ["/", "/features/", "/vi/", "/vi/features/"]) {
+    test(`${path} does not promise guests a retake`, async ({ page }) => {
+      await page.goto(path);
+      const text = await page.locator("main").innerText();
+      expect(text).not.toMatch(/retake the ones|individual retakes|can be (reviewed and )?retaken|frame decides how many/i);
+      expect(text).not.toMatch(/chụp lại từng ảnh|có thể (xem lại và )?chụp lại\.|Khung quyết định số ảnh/i);
+    });
+  }
+
   for (const path of ["/features/", "/vi/features/"]) {
     test(`${path} has no obsolete camera-verification warning`, async ({ page }) => {
       await page.goto(path);

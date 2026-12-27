@@ -63,11 +63,11 @@ export const en = {
       booth: {
         label: "Booth Mode",
         title: "The guest takes the lead.",
-        body: "A fullscreen, touch-first journey: guests pick a frame first, see themselves live, count down, review every photo, retake the ones they don't like and leave with a composed strip.",
+        body: "A fullscreen, touch-first journey: guests pick a frame first, see themselves live, take a set of photos, tap their favourites and leave with a finished strip. You can also let them choose a look.",
         points: [
           "Frame selection before the camera starts",
           "Live preview, a large countdown and capture feedback",
-          "Review with individual retakes",
+          "One tap to pick the favourites for the frame",
           "Composition in the chosen frame, ready to print",
         ],
         imageAlt: "Booth Mode countdown: a large number 3 over the live preview, with the chosen frame beside it.",
@@ -79,7 +79,7 @@ export const en = {
         body: "Set up cameras and printers, manage frames, browse and export sessions, and check readiness — with the guest screen kept separate and protected by an optional exit PIN.",
         points: [
           "Camera, printer and readiness checks",
-          "Frame catalogue and frame builder",
+          "Frame catalogue, frame builder and colour looks",
           "Local media library with search and export",
           "Diagnostics and an offline support bundle",
         ],
@@ -93,12 +93,12 @@ export const en = {
         {
           id: "capture",
           title: "Capture",
-          body: "Connect a camera, see a live preview and let a clear countdown do the rest. Every photo can be reviewed and retaken.",
+          body: "Connect a camera, see a live preview and let a clear countdown do the rest. Guests then pick their favourites from the set.",
         },
         {
           id: "create",
           title: "Create",
-          body: "Choose from built-in frames, design your own in the frame builder, or turn a PNG with transparent windows into a frame.",
+          body: "Choose from built-in frames, design your own in the frame builder, or turn a PNG with transparent windows into a frame. Add a colour look to the photos if you like.",
         },
         {
           id: "print",
@@ -117,10 +117,10 @@ export const en = {
       eyebrow: "The guest journey",
       title: "Six steps from hello to a finished strip.",
       steps: [
-        { title: "Choose a frame", body: "The frame decides how many photos are taken." },
+        { title: "Choose a frame", body: "And a look for the photos, if the host offers it." },
         { title: "Get ready", body: "The camera starts with a live preview." },
-        { title: "Capture", body: "A countdown, then each photo is taken." },
-        { title: "Review and retake", body: "Keep the favourites, retake the rest." },
+        { title: "Capture", body: "A countdown before each photo. The host sets how many are taken." },
+        { title: "Pick favourites", body: "Tap the best photos, in the order they should appear." },
         { title: "Compose", body: "Photos are placed into the chosen frame." },
         { title: "Print or export", body: "Print it, or keep it digital." },
       ],
@@ -183,19 +183,21 @@ export const en = {
   features: {
     title: "Features — ApexVoid Photobooth",
     description:
-      "Explore guest sessions, Canon EDSDK and Windows webcam capture, custom frames, printing, a local media library and studio tools.",
+      "Explore guest sessions, Canon EDSDK and Windows webcam capture, colour looks, boomerang GIFs, custom frames, printing and a local media library.",
     eyebrow: "Features",
     heading: "What ApexVoid Photobooth does today.",
-    lede: "A clear overview of the capture, design, printing and studio tools available in ApexVoid Photobooth.",
+    lede: "A clear overview of the capture, look, design, printing and studio tools available in ApexVoid Photobooth.",
     sections: [
       {
         id: "sessions",
         title: "Guest sessions",
         items: [
           "Fullscreen Booth Mode for touchscreens, in portrait or landscape",
-          "Frame selection before the camera starts; the frame sets the photo count",
+          "Frame selection before the camera starts",
           "Live preview, countdown and per-photo progress",
-          "Review with individual retakes",
+          "A preview that darkens what the chosen frame will cut off",
+          "Guests tap their favourites from all the photos taken; the operator can retake a photo in Studio",
+          "The design can still be changed after the photos are taken",
           "Calm recovery when the camera disconnects: photos already taken are kept",
           "Guests can switch between English and Vietnamese",
         ],
@@ -210,6 +212,30 @@ export const en = {
           "Configurable shot count independent of the selected frame",
           "A clearly labelled simulated camera for testing without hardware",
           "Automatic reconnection and a preferred camera per mode",
+        ],
+      },
+      {
+        id: "looks",
+        title: "Colour looks (optional)",
+        items: [
+          "Eight built-in styles plus Original, with an intensity control",
+          "Import your own 3D .cube LUTs",
+          "Let guests choose from the looks you allow and approve the finished picture",
+          "The camera preview can show the chosen look",
+          "Enhancement Studio to compare looks on a real photo",
+          "Experimental skin retouch for finished photos",
+          "Original photos are never changed; every option here is off by default",
+        ],
+      },
+      {
+        id: "gif",
+        title: "Boomerang GIF (optional)",
+        items: [
+          "A short looping GIF of the moment before the guest's first chosen photo",
+          "Made in the background, in the session's colour look, without holding up the next guest",
+          "Shown beside the finished picture and saved with the session",
+          "Play and export it from the gallery",
+          "Off by default; new in version 0.8.0",
         ],
       },
       {
@@ -238,6 +264,7 @@ export const en = {
         items: [
           "Local SQLite metadata and files in Documents\\apexvoid-studio",
           "Session browsing with search and filters",
+          "Originals and the finished picture side by side, with print history",
           "Session ZIP export, recoverable trash and restore",
           "Backup and restore guidance for the whole library",
         ],
@@ -247,6 +274,7 @@ export const en = {
         title: "Operator tools",
         items: [
           "A readiness check before guests start",
+          "A shooting-area view to check how the camera lines up with the frame",
           "Diagnostics and an offline support bundle without media or personal paths",
           "An English or Vietnamese Studio, independent of the guest language",
           "An optional PIN to leave Booth Mode",
@@ -255,14 +283,20 @@ export const en = {
     ],
     notYet: {
       title: "Not available",
-      items: ["macOS and Linux versions", "Camera-native movie recording through the Canon SDK", "Code-signed executables"],
+      items: [
+        "macOS and Linux versions",
+        "Online sharing or QR download for guests",
+        "Camera-native movie recording through the Canon SDK",
+        "Code-signed executables",
+      ],
     },
     gallery: {
       title: "From the application",
       frames: "Studio frame catalogue with the builder and PNG import.",
       gallery: "Studio gallery: local sessions with filters.",
       printer: "Studio printer setup with available devices, paper sizes and a print layout preview.",
-      review: "Booth review: every photo can be retaken.",
+      review: "Booth review: guests tap the photos they want in the frame.",
+      vibe: "Choosing a look in the booth, when the operator offers it.",
     },
   },
   download: {
@@ -353,15 +387,28 @@ export const en = {
   docs: {
     title: "Documentation — ApexVoid Photobooth",
     description:
-      "Guides for installing, configuring and testing ApexVoid Photobooth: installation, cameras, printing, frames, hardware tests and architecture.",
+      "Guides for installing, configuring and testing ApexVoid Photobooth: installation, cameras, colour looks, GIFs, printing, frames and architecture.",
     eyebrow: "Documentation",
     heading: "Guides for operators and testers.",
-    lede: "The documentation currently lives with the application source on GitHub. It will move to this site in a later phase.",
+    lede: "The documentation lives with the application source on GitHub and describes the current version.",
     guides: [
       { id: "INSTALL", title: "Install and recovery", body: "Portable build, prerequisites, backup, restore and troubleshooting." },
       { id: "CAMERAS", title: "Cameras", body: "Canon and webcam setup, what is supported and the known limits." },
       { id: "PRINTING", title: "Printing", body: "Printer setup, calibration, spooler status and reprints." },
       { id: "FRAMES", title: "Frames", body: "Frame layouts, the frame builder and custom artwork." },
+      { id: "PHOTO_ENHANCEMENT", title: "Colour looks", body: "Built-in styles, intensity, imported LUTs and how looks reach the photos." },
+      {
+        id: "GUEST_ENHANCEMENT",
+        title: "Guest choice of look",
+        body: "Let guests pick a look, and what they see from choice to approval.",
+      },
+      {
+        id: "PE5_LIVE_ENHANCEMENT",
+        title: "Live colour preview",
+        body: "The chosen look on the camera preview, quality settings and limits.",
+      },
+      { id: "GIF1_BOOMERANG", title: "Boomerang GIF", body: "How the GIF is made, where it is saved and what it needs." },
+      { id: "BOOTH_SECURITY", title: "Booth Mode boundary", body: "What guests can and cannot reach at the touchscreen." },
       { id: "HARDWARE_TESTS", title: "Hardware tests", body: "Device, touchscreen, filesystem and endurance test procedures." },
       { id: "ARCHITECTURE", title: "Architecture", body: "Application components and design decisions." },
       { id: "THIRD-PARTY", title: "Third-party notices", body: "Embedded components and their licences." },
@@ -390,7 +437,7 @@ export const en = {
       {
         id: "follow",
         title: "Follow development",
-        body: "Watch the repository to see changes and the first release.",
+        body: "Watch the repository to see changes and new releases.",
         link: "View the repository",
       },
     ],
@@ -417,13 +464,14 @@ export const en = {
         paragraphs: [
           "This is a static website. It uses no analytics, no advertising, no tracking scripts and no cookies, and it loads no resources from other websites — fonts and images are served from this site.",
           "Your choice of colour theme and language is stored in your browser's local storage on your device, so the site can remember it. It is not sent anywhere. You can clear it by clearing this site's data in your browser.",
-          "The web server that delivers these pages may keep standard access logs (for example IP address, time and requested page) for operation and security. Details will be added here when hosting is set up.",
+          "The web server that delivers these pages may keep standard access logs (for example IP address, time and requested page) for operation and security.",
         ],
       },
       {
         title: "The desktop application",
         paragraphs: [
           "The application stores sessions, photos, compositions and settings on the computer it runs on. According to its documentation it needs no network connection, and its preview server listens only on the local machine.",
+          "Colour looks and the experimental skin retouch are processed on that computer. If the boomerang GIF is switched on, the camera frames for it are held in memory only; the finished GIF and its thumbnail are saved with the session. The application recognises no one and uploads nothing.",
           "The optional support bundle is a file you export yourself. It contains a readiness report and counts of log event categories — not media, settings, folder paths, device names or PINs — and the application does not upload it.",
           "If you run the application at events, you decide how guest photos are kept, shared and deleted, and you are responsible for informing guests and obtaining any consent your situation requires.",
         ],
@@ -453,12 +501,17 @@ export const en = {
         {
           name: "FFmpeg",
           license: "GNU LGPL v3",
-          body: "An unmodified LGPL build runs as a separate, replaceable process for webcams and video.",
+          body: "An unmodified LGPL build runs as a separate, replaceable process for webcams, video and the boomerang GIF.",
         },
         {
           name: "Canon EDSDK",
           license: "Proprietary — Canon",
           body: "Canon's SDK is used for EOS cameras and is embedded in the official Windows build. It remains Canon's property under Canon's own terms and is not covered by the MIT License.",
+        },
+        {
+          name: "MediaPipe models and LiteRT",
+          license: "Apache License 2.0",
+          body: "Local models and the runtime that runs them find faces and skin for the optional skin retouch. Nothing is sent to a server.",
         },
         {
           name: "Noto Sans",
