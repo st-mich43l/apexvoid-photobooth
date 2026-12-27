@@ -196,16 +196,10 @@ func (s *Service) liveRecipe(snap enhancement.Snapshot, mode settings.LivePrevie
 	if !snap.Enabled {
 		return r // Original: the camera as it is
 	}
-	if mode.Mode != "beauty" && snap.Intensity > 0 {
-		cfg := snap.Config(0, nil)
-		cfg.Beauty = enhancement.BeautyConfig{}
-		cfg.Adjustments.Grain = enhancement.Grain{}
-		if snap.LUT != nil {
-			// A missing LUT leaves the table empty: the engine reports the failure
-			// and shows the camera instead of a different look.
-			cfg.LUTTable, _ = s.presets.Table(snap.LUT.SHA256)
-		}
-		if !cfg.IsIdentity() {
+	if mode.Mode != "beauty" {
+		// A missing LUT leaves the table empty: the engine reports the failure
+		// and shows the camera instead of a different look.
+		if cfg, ok, _ := s.colourConfig(snap); ok {
 			r.Config, r.Name = cfg, snap.PresetID
 		}
 	}
@@ -218,6 +212,23 @@ func (s *Service) liveRecipe(snap enhancement.Snapshot, mode settings.LivePrevie
 		}
 	}
 	return r
+}
+
+// colourConfig is the colour part of a look and nothing else: no skin retouch and no film grain. The live preview
+// and the boomerang GIF both take their colour from here, so there is one definition of what a look does to colour.
+// ok is false when the look leaves colours as they are. lutErr is set when the look names a LUT that cannot be read;
+// the config is then not the look.
+func (s *Service) colourConfig(snap enhancement.Snapshot) (cfg enhancement.Config, ok bool, lutErr error) {
+	if !snap.Enabled || snap.Intensity <= 0 {
+		return enhancement.Config{}, false, nil
+	}
+	cfg = snap.Config(0, nil)
+	cfg.Beauty = enhancement.BeautyConfig{}
+	cfg.Adjustments.Grain = enhancement.Grain{}
+	if snap.LUT != nil {
+		cfg.LUTTable, lutErr = s.presets.Table(snap.LUT.SHA256)
+	}
+	return cfg, !cfg.IsIdentity(), lutErr
 }
 
 // SetLiveLook shows the booth guest's choice on the preview before the session

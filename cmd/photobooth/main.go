@@ -21,7 +21,7 @@ import (
 var assets embed.FS
 
 // version is set at build time: -ldflags "-X main.version=..."
-var version = "0.7.1-dev"
+var version = "0.8.0-dev"
 
 func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "--notices" {

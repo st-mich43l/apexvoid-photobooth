@@ -347,3 +347,37 @@ not run stays **UNVERIFIED**; the simulator is not a substitute.
 | P21 | Canon EOS R100 and a webcam, mounted in portrait and landscape | The retouch is on the face in each; geometry matches CG-1 (O) | UNVERIFIED |
 | P22 | Independent look at the pictures of P2–P9 by someone who is not the developer | Written verdict. Without a favourable verdict and P10/P11, the retouch stays experimental and off for guests | UNVERIFIED |
 | P23 | Turn away and back, pass a hand over the face, take a photograph, step out and in; watch the skin at the moment the retouch returns (PE-5.4) | It comes in softly within about a third of a second, with no visible step and no single-frame blink; record whether 300 ms feels too slow or too quick | UNVERIFIED |
+
+## Q. GIF-1 boomerang GIF (real cameras, the booth computer and a real screen)
+
+Status of every row: **UNVERIFIED**. The GIF was tested with the simulated camera, a local FFmpeg and hosted Windows runners
+(encoder and timings with the FFmpeg built into the release) only. Use the portable executable. Switch on **Studio → Prepare
+Booth → Quick settings → Boomerang GIF after each session**; Diagnostics → *GIF encoder* should say the encoder and the palette
+filters were found. Behaviour and limits: [GIF1_BOOMERANG.md](GIF1_BOOMERANG.md). Ask the people in front of the camera first
+and do not keep GIFs of their faces without consent. Record each row as **PASS**, **FAIL** or **UNVERIFIED** with machine and
+CPU, Windows version, camera and firmware, app version, who ran it and the date. A step not run stays **UNVERIFIED**.
+
+Machines: a Canon EOS camera (R50 or R100), a webcam, and the Intel N100 booth computer. Run Q1–Q12 on each camera; Q13–Q17 on
+the booth computer.
+
+| # | Step | Expected | Result |
+|---|------|----------|--------|
+| Q1 | Canon: a Booth session of 4 photos with the setting on, watch the "All done" screen | The picture is the main thing; "Making your GIF…" appears quietly, then a small GIF card below or beside it. Finish works at any moment, also while it says "Making" | UNVERIFIED |
+| Q2 | Canon: does live view keep running until the shutter fires, in the last 1.6 s of a countdown? (the spec's stop condition) | Frames arrive up to the shutter. If live view stops well before it, tell the developer: the GIF would be short or missing | UNVERIFIED |
+| Q3 | Webcam: the same session | Same as Q1; the GIF is about 3 s, smooth, plays forward then backward, loops without a jump | UNVERIFIED |
+| Q4 | Pick a different photo first in the choice screen; pick the second photo only | The GIF is of the moment before the **first chosen** photo | UNVERIFIED |
+| Q5 | Retake a photo (operator) and finish | The GIF belongs to the retaken photo, not the old one; a failed retake keeps the old clip | UNVERIFIED |
+| Q6 | Choose a strong colour look (and "Original"); then change the design after the result screen | The GIF has the final look's colour. No skin retouch, no grain, not mirrored even if the preview is mirrored. No second GIF after a new design | UNVERIFIED |
+| Q7 | Reduce motion in Windows (Settings → Accessibility → Visual effects → Animation effects off); finish a session | A still picture with a play button; the GIF moves only after a tap | UNVERIFIED |
+| Q8 | Portrait and landscape screens | The card fits, never covers the picture, buttons or the Finish button | UNVERIFIED |
+| Q9 | Unplug and replug the camera during a countdown | The photo is taken; the GIF is made from the frames after the reconnect or is missing; nothing hangs, no error is shown to the guest | UNVERIFIED |
+| Q10 | Remove FFmpeg (rename the built-in copy or point Settings to a wrong path) with the setting on | Studio's switch is disabled with the reason; photos, frames and prints work exactly as before; guests see nothing about it | UNVERIFIED |
+| Q11 | Open the session in the Gallery | GIF thumbnail in the GIFs group; the viewer plays it; Export original works; no Print, Edit or Change frame; the session ZIP has `animations/` | UNVERIFIED |
+| Q12 | Trash and restore the session; empty the trash; Verify the library | The GIF follows the session; Verify is clean | UNVERIFIED |
+| Q13 | The booth computer: time from "All done" to the GIF card, for 5 sessions | Record it. Engineering target: well under the time guests stay on the result screen. Not a promise | UNVERIFIED |
+| Q14 | The booth computer: finish and start the next session at once; watch the live preview while the GIF is made | The preview stays smooth enough for the guest. Record frame rate with and without the GIF | UNVERIFIED |
+| Q15 | The booth computer: Task Manager during a GIF (the app and FFmpeg) | Record memory and CPU. The recorder keeps at most 48 MB per session | UNVERIFIED |
+| Q16 | Thirty sessions in a row | No growing memory or delay; no FFmpeg left in Task Manager; no temp files in the system temp folder | UNVERIFIED |
+| Q17 | Fill the disk nearly to the end, then finish a session | Photos are saved; the GIF is missing; the log says why; the next session starts | UNVERIFIED |
+| Q18 | Booth Mode: look for any way to reach the GIF of another session or its original | None | UNVERIFIED |
+| Q19 | Photos with the setting on and off for the same scene | The saved photos, the finished picture and the print look the same | UNVERIFIED |

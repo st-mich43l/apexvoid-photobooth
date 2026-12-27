@@ -333,6 +333,11 @@
 .g-result-side p { color: var(--g-muted); font-size: clamp(18px, 2.6vmin, 30px); }
 .g-done-badge { width: clamp(56px, 8vmin, 96px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: var(--g-rose); color: var(--g-on-accent); animation: g-pop 0.5s 0.25s var(--g-ease) both; }
 .g-result-tools { display: flex; flex-direction: column; gap: var(--g-gap); align-items: stretch; margin-top: var(--g-gap); }
+/* The boomerang GIF (GIF-1): a card beside/below the finished picture, never bigger than it */
+.g-gif { margin: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; max-width: 100%; }
+.g-gif .gif-player { max-height: clamp(120px, 26vmin, 300px); }
+.g-gif figcaption { color: var(--g-muted); font-size: clamp(14px, 1.8vmin, 20px); }
+.g-gif-making { font-size: clamp(14px, 1.9vmin, 22px) !important; opacity: .8; }
 .g-print { display: flex; flex-direction: column; gap: 8px; }
 .g-print-note { color: var(--g-muted); font-size: clamp(15px, 2vmin, 22px) !important; }
 @media (orientation: portrait) {

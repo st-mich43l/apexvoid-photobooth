@@ -6,6 +6,7 @@ import { useApp, useT } from "../../../app/state";
 import { Badge, ErrorNote, Modal, useAction } from "../../../shared/ui";
 import type { FrameChoice, Media } from "../../../shared/types";
 import { Editor } from "./Editor";
+import { GifPlayer } from "../../../shared/GifPlayer";
 import { PrintPanel } from "../../printer/PrintPanel";
 import { FrameSelection } from "../../frames/FrameSelection";
 
@@ -21,32 +22,34 @@ export function Viewer({ media, onClose, onDelete, onChanged, onPrevious, onNext
   useEffect(() => { setShowOriginal(false); setZoom(1); }, [media.id]);
   useEffect(() => { if (editing || printing || reframe) return; const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLElement && (e.target.matches("input, textarea, select, video") || e.target.isContentEditable)) return; if (e.key === "ArrowLeft" && onPrevious) { e.preventDefault(); onPrevious(); } if (e.key === "ArrowRight" && onNext) { e.preventDefault(); onNext(); } }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [editing, printing, reframe, onPrevious, onNext]);
   const isVideo = media.kind === "video";
+  const isGif = media.kind === "animation"; // a boomerang GIF: playable and exportable, never printed, edited or reframed
   const ver = media.editedRel || media.id;
 
   return (
-    <Modal title={isVideo ? t("video") : media.kind === "strip" ? t("photoStrip") : t("photo")} onClose={onClose} wide>
+    <Modal title={isVideo ? t("video") : isGif ? t("gifTitle") : media.kind === "strip" ? t("photoStrip") : t("photo")} onClose={onClose} wide>
       <div className="viewer">
         <ErrorNote error={error} />
         {media.status === "missing" ? <div className="note err">{t("viewerMissingFile")}</div>
           : isVideo ? <video controls playsInline autoPlay src={mediaUrl(media.id, "original")} className="player" />
+          : isGif ? <div className="viewer-image-viewport"><GifPlayer src={mediaUrl(media.id, "preview", media.id)} still={mediaUrl(media.id, "thumb", media.id)} alt={t("gifAlt")} aspect={media.width > 0 && media.height > 0 ? media.width / media.height : undefined} playLabel={t("gifPlay")} stopLabel={t("gifStill")} /></div>
           : <div className="viewer-image-viewport" style={{ zoom }}><MediaImage diagnosticId={media.id} revision={ver + (showOriginal ? "o" : "")} src={mediaUrl(media.id, showOriginal ? "original" : "preview", ver + (showOriginal ? "o" : ""))} alt={t("selectedPhoto")} /></div>}
         <dl className="meta">
           <dt>{t("capturedAt")}</dt><dd>{when(media.capturedAt, settings?.language)}</dd>
-          <dt>{t("size")}</dt><dd>{media.width}×{media.height}{isVideo ? ` · ${clock(media.durationMs)}` : ""} · {bytes(media.sizeBytes, settings?.language)}</dd>
+          <dt>{t("size")}</dt><dd>{media.width}×{media.height}{isVideo || isGif ? ` · ${clock(media.durationMs)}` : ""} · {bytes(media.sizeBytes, settings?.language)}</dd>
           {media.frameName && <><dt>{t("frame")}</dt><dd>{media.frameName}{media.variantId ? ` · ${media.variantId}` : ""}</dd></>}
           <dt>{t("sourceLabel")}</dt><dd>{media.source || "—"} {media.simulated && <Badge kind="sim">{t("simulatedNotPhoto")}</Badge>} {media.status === "partial" && <Badge kind="warn">{t("partialRecording")}</Badge>}</dd>
         </dl>
       </div>
       <footer>
         <button disabled={!onPrevious} onClick={onPrevious}>{t("previousLabel")}</button><button disabled={!onNext} onClick={onNext}>{t("nextLabel")}</button>
-        {!isVideo && <><button onClick={() => setZoom((z) => Math.max(1, z - 0.5))} disabled={zoom <= 1}>{t("zoomOut")}</button><span>{Math.round(zoom * 100)}%</span><button onClick={() => setZoom((z) => Math.min(3, z + 0.5))} disabled={zoom >= 3}>{t("zoomIn")}</button></>}
+        {!isVideo && !isGif && <><button onClick={() => setZoom((z) => Math.max(1, z - 0.5))} disabled={zoom <= 1}>{t("zoomOut")}</button><span>{Math.round(zoom * 100)}%</span><button onClick={() => setZoom((z) => Math.min(3, z + 0.5))} disabled={zoom >= 3}>{t("zoomIn")}</button></>}
         <button className="danger" onClick={onDelete}>{t("deleteEllipsis")}</button>
         <button onClick={() => run(() => api.revealMedia(media.id))}>{t("showInFolder")}</button>
         <button onClick={() => run(async () => { const p = await api.exportMedia(media.id, "", false); toast(tf("exportOriginalToast", { path: p })); })}>{t("exportOriginal")}</button>
         {media.editedRel && <button onClick={() => run(async () => { const p = await api.exportMedia(media.id, "", true); toast(tf("exportEditedToast", { path: p })); })}>{t("exportEdited")}</button>}
         {media.editedRel && <button onClick={() => setShowOriginal((v) => !v)}>{showOriginal ? t("showEdited") : t("showOriginal")}</button>}
         {media.kind === "strip" && <button onClick={() => setReframe(true)}>{t("changeFrameEllipsis")}</button>}
-        {!isVideo && <button onClick={() => setPrinting(true)}>{t("printEllipsis")}</button>}
+        {!isVideo && !isGif && <button onClick={() => setPrinting(true)}>{t("printEllipsis")}</button>}
         {media.kind === "photo" && <button className="primary" onClick={() => setEditing(true)}>{t("edit")}</button>}
       </footer>
       {editing && <Editor media={media} onClose={() => setEditing(false)} onSaved={onChanged} />}

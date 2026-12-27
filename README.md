@@ -25,6 +25,7 @@ A local-first Windows photobooth for events: connect a camera, guide guests thro
 - **Guest choice of look (optional, off by default):** the operator picks which looks Booth guests may choose; guests see the look on their photos, approve the finished picture and get exactly that. See [Guest choice](docs/GUEST_ENHANCEMENT.md).
 - **Live colour preview (optional, off by default):** the camera preview shows the colour style the photos will get, including a Booth guest's pick. Tested with simulated cameras only. See [Live preview](docs/PE5_LIVE_ENHANCEMENT.md).
 - **Live facial analysis (experimental, operator-only, off by default):** Studio can show faces being found and followed in the camera preview, with temporary skin regions, to prepare a later live skin enhancement. It never changes the picture, is refused to guests, and stores and recognises no one. Tested with simulated cameras and licensed clips only. See [Live facial analysis](docs/PE5_2_LIVE_FACIAL_ANALYSIS.md).
+- **Boomerang GIF (optional, off by default):** after a session the guest also gets a short looping GIF of the moment before a photo, in the look they chose, saved with the session and shown quietly on the "All done" screen. It never delays or changes a photo, a frame or a print, and nothing is shared or uploaded. Needs FFmpeg (built into the release). Tested with simulated cameras and hosted runners only. See [Boomerang GIF](docs/GIF1_BOOMERANG.md).
 - **Enhancement Studio:** an operator workspace (**Studio → Enhance**) to compare colour styles and the experimental skin enhancement on a real photo, inspect faces up close, and apply the result to future sessions.
 - **Operator tools:** setup and readiness checks, a complete English/Vietnamese interface, an independent guest-language preference, offline support diagnostics, and library backup and recovery guidance.
 
@@ -85,6 +86,7 @@ The production-style CI build embeds both dependencies and Windows resources. Ru
 | [Live facial analysis (PE-5.2)](docs/PE5_2_LIVE_FACIAL_ANALYSIS.md) | Experimental operator-only face tracking and temporary skin masks: design, privacy, failure behaviour and the contract the live retouch (PE-5.3) uses |
 | [Face tracking benchmarks](docs/LIVE_FACE_TRACKING_BENCHMARKS.md) | Moving-subject evaluation, cost on the whole application, endurance, and what is not measured |
 | [Live skin retouch (PE-5.3)](docs/PE5_3_LIVE_BEAUTY.md) | Experimental, off by default: the live retouch, mask safety, several faces, adapting to load, Booth rules, privacy and limits |
+| [Boomerang GIF (GIF-1)](docs/GIF1_BOOMERANG.md) | Optional, off by default: how the GIF is made, limits, privacy (raw frames never reach the disk), what each media-kind branch does, what was and was not measured |
 | [Live retouch benchmarks](docs/LIVE_BEAUTY_BENCHMARKS.md) | Filter choice, cost, pixel-spill measurements on licensed photographs, endurance, and what is not measured |
 | [Enhancement presets](docs/ENHANCEMENT_PRESETS.md) | The built-in styles, quality guards and versioning |
 | [Enhancement benchmarks](docs/ENHANCEMENT_BENCHMARKS.md) | Measured latency and memory, and what is not yet measured |

@@ -51,6 +51,8 @@
 .def-frame { width: 96px; max-height: 150px; object-fit: contain; border-radius: 6px; background: #0b0814; box-shadow: 0 6px 18px #0008; flex: none; }
 .shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .quick { margin-top: 16px; }
+.quick-gif { margin-top: 14px; max-width: 70ch; }
+.quick-gif p { margin: 4px 0 0 26px; }
 .quick-row { display: flex; gap: 28px; flex-wrap: wrap; align-items: center; }
 .stepper { display: inline-flex; align-items: center; gap: 8px; }
 .stepper .lbl { color: var(--muted); margin-right: 4px; }

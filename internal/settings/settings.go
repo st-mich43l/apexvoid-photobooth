@@ -246,6 +246,15 @@ type Settings struct {
 	KioskPinSet bool        `json:"kioskPinSet"` // computed for the UI; ignored when saving
 	Video       Video       `json:"video"`
 	Enhancement Enhancement `json:"enhancement"`
+	// Animation is the boomerang GIF of a session (GIF-1).
+	Animation Animation `json:"animation"`
+}
+
+// Animation configures the boomerang GIF. It is off by default.
+type Animation struct {
+	// Enabled records the live view of each countdown and, after the session, makes a looping GIF of
+	// the first chosen photo's countdown in the look the guest approved. It needs FFmpeg.
+	Enabled bool `json:"enabled"`
 }
 
 // Default returns factory settings.

@@ -30,7 +30,7 @@ var boothCalls = []string{
 	"SetLiveLook", "LivePreviewStatus",
 	// the session on screen only
 	"SessionEnhancement", "SetSessionLook", "GenerateCompositionPreview", "ConfirmComposition",
-	"SetSessionFrame", "ComposeSession", "GetMedia", "PrintResult",
+	"SetSessionFrame", "ComposeSession", "GetMedia", "PrintResult", "AnimationStatus",
 }
 
 func TestEveryBoundMethodIsClassifiedForBooth(t *testing.T) {

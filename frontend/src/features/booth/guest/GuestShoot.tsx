@@ -42,6 +42,8 @@ export interface GuestShootProps {
   liveFallback?: boolean;
   /** Optional note on the result screen (the style actually applied to this image). */
   styleNote?: ReactNode;
+  /** The boomerang GIF card (GIF-1): shown below the finished picture's text when ready; nothing otherwise. */
+  animation?: ReactNode;
   /** Guest choice (PE-4). All absent for operator-locked sessions, which look exactly as before. */
   lookUrl?: (mediaId: string) => string; lookFallback?: boolean; lookControl?: ReactNode;
   /** The final composition awaiting approval; replaces the photo choice while shown. */
@@ -177,6 +179,7 @@ export function GuestShoot(p: GuestShootProps) {
               <h2>{t("allDone")}</h2>
               <p>{t("photosReady")}</p>
               {p.styleNote}
+              {p.animation}
               {s.warning && <GuestMessage kind="warn">{t(warningKey)}</GuestMessage>}
               <div className="g-result-tools">
                 {p.print}

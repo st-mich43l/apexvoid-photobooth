@@ -113,6 +113,10 @@ export function SessionDetail(p: SessionDetailProps) {
           <header className="sd-panel-head sd-subhead"><h3>{t("sdVideos")}</h3><span className="sd-count">{groups.videos.length}</span></header>
           <VideoGrid videos={groups.videos} onOpen={p.onOpen} />
         </>}
+        {groups.animations.length > 0 && <>
+          <header className="sd-panel-head sd-subhead"><h3>{t("sdAnimations")}</h3><span className="sd-count">{groups.animations.length}</span></header>
+          <div className="sd-video-grid">{groups.animations.map((a, i) => <AnimationTile key={a.id} animation={a} number={i + 1} onOpen={p.onOpen} />)}</div>
+        </>}
         {mediaLoading && items.length > 0 && <p role="status" className="sd-loading">{t("loadingMedia")}</p>}
         {(p.mediaStart > 0 || p.mediaMore) && <div className="sd-pager">
           <button type="button" onClick={p.onPreviousMedia} disabled={mediaLoading || p.mediaStart === 0}>{t("previousMedia")}</button>
@@ -284,6 +288,26 @@ function VideoTile({ video, number, active, onOpen }: { video: Media; number: nu
       <span className="sd-num">{tf("sdVideoNumber", { number })}</span>
       <span className="sd-chip">{clock(video.durationMs)}</span>
       {video.status === "partial" && <span className="sd-chip warn">{t("partialRecording")}</span>}
+    </span>
+  </button>;
+}
+
+/** A boomerang GIF: a still thumbnail with a play mark. It opens in the viewer, which has no print or edit. */
+function AnimationTile({ animation, number, onOpen }: { animation: Media; number: number; onOpen: (m: Media) => void }) {
+  const { mediaUrl } = useApp();
+  const { t, tf } = useT();
+  const ar = aspectOf(animation.width, animation.height) ?? 4 / 3;
+  return <button type="button" className="sd-video sd-animation" style={{ "--ar": ar } as CSSProperties} onClick={() => onOpen(animation)}
+    aria-label={tf("sdPlayAnimation", { number })}>
+    <span className="sd-photo-media">
+      {animation.status === "missing" ? <span className="sd-placeholder err">{t("fileMissing")}</span>
+        : animation.thumbRel ? <MediaImage diagnosticId={animation.id} src={mediaUrl(animation.id, "thumb", animation.thumbRel)} alt="" manualRetry={false} />
+        : <span className="sd-placeholder"><Icon name="play" size={28} /></span>}
+      <span className="sd-play" aria-hidden="true"><Icon name="play" size={20} /></span>
+    </span>
+    <span className="sd-photo-foot">
+      <span className="sd-num">{tf("sdAnimationNumber", { number })}</span>
+      <span className="sd-chip">{t("gifBadge")}</span>
     </span>
   </button>;
 }

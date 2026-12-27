@@ -3,14 +3,16 @@ import type { TranslationKey } from "../../shared/i18n";
 import type { Media } from "../../shared/types";
 
 /** One page of session media split into the groups the session-detail workspace presents. */
-export interface SessionMediaGroups { originals: Media[]; compositions: Media[]; videos: Media[] }
+export interface SessionMediaGroups { originals: Media[]; compositions: Media[]; videos: Media[]; animations: Media[] }
 
-/** Classifies media by kind; "strip" and "print" are both finished compositions, never ordinary photos. */
+/** Classifies media by kind; "strip" and "print" are both finished compositions, never ordinary photos.
+ *  A boomerang GIF ("animation") is its own group: it is not printable, editable or a composition. */
 export function groupSessionMedia(items: Media[]): SessionMediaGroups {
-  const groups: SessionMediaGroups = { originals: [], compositions: [], videos: [] };
+  const groups: SessionMediaGroups = { originals: [], compositions: [], videos: [], animations: [] };
   for (const m of items) {
     if (m.kind === "photo") groups.originals.push(m);
     else if (m.kind === "video") groups.videos.push(m);
+    else if (m.kind === "animation") groups.animations.push(m);
     else groups.compositions.push(m);
   }
   return groups;

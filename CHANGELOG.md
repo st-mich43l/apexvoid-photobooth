@@ -5,6 +5,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions up to
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Added
+
+- Boomerang GIF (GIF-1, off by default; Studio → Prepare Booth → Quick settings). After a session a short looping GIF of the
+  moment before the guest's first chosen photo is made in the background from the camera's live view, in the session's final
+  colour look (no skin retouch, no grain, not mirrored), at most 480 px on the short side (360 px if over 5 MB). It is saved
+  with the session (`exports/GIF_<id>.gif`, kind `animation`), shown quietly on the booth result screen (still picture with a
+  play button under reduced motion), and listed in the Gallery with playback and export but no print or edit.
+  Raw frames stay in memory (at most 48 MB per session) and are never written to disk. See [docs/GIF1_BOOMERANG.md](docs/GIF1_BOOMERANG.md).
+- Diagnostics: a "GIF encoder" line (the `gif` encoder and the `palettegen` and `paletteuse` filters in FFmpeg).
+- Windows CI: the GIF is made with the FFmpeg built into the release, and encode time, GIF size, memory and live-view frame rate
+  are written to the job summary (hosted runner, simulated camera; not booth evidence).
+- `docs/HARDWARE_TESTS.md` section Q (all UNVERIFIED).
+
+### Changed
+
+- A GIF can never be printed, edited, reframed or used as an enhancement source. It is its own group in the Gallery and its own
+  `animations/` folder in the session ZIP, and it is the session's cover only when there is nothing else.
+
 ## [0.7.1]
 
 ### Changed

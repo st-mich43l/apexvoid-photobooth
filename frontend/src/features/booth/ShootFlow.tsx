@@ -4,6 +4,8 @@ import { api } from "../../shared/api";
 import { FrameSelection } from "../frames/FrameSelection";
 import { useLiveStatus } from "../enhancement/useLiveStatus";
 import { GuestShoot, PhotoSteps } from "./guest/GuestShoot";
+import { GuestAnimation } from "./guest/GuestAnimation";
+import { useAnimation } from "./useAnimation";
 import { candidateArea } from "./captureGeometry";
 import { useShootingArea } from "./useShootingArea";
 import { PhotoSelectGrid } from "./guest/PhotoSelectGrid";
@@ -131,6 +133,7 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
   const showPreview = ["PREVIEW", "COUNTDOWN", "CAPTURING"].includes(s.state);
   const resultId = composed && composed.session === s.sessionId ? composed.mediaId : s.resultId;
   const slow = useAfter(camera.reconnecting, 30_000);
+  const animation = useAnimation(s.sessionId, booth && s.state === "COMPLETED");
 
   const chip = (
     <figure className="frame-side" aria-label={formatTranslation(language, "frameAlt", { name: frameDisplayName(frame, language) })}>
@@ -196,6 +199,7 @@ export function ShootFlow({ variant, frame: initialFrame, lookId, onChangeFrame,
           mediaUrl={mediaUrl} frameUrl={frameUrl} resultId={resultId} finishing={finishing}
           print={resultId ? <ResultPrint mediaId={resultId} booth /> : null}
           styleNote={resultId ? <AppliedStyle mediaId={resultId} language={language} forGuest={!!lookId} /> : null}
+          animation={<GuestAnimation state={animation} mediaUrl={mediaUrl} language={language} />}
           liveFallback={!!live?.fallback}
           onStart={() => run(() => lookId ? api.startGuestShooting(frame.id, frame.variantId, frame.caption, lookId) : api.startShooting(frame.id, frame.variantId, frame.caption))}
           approval={approval}

@@ -139,7 +139,7 @@ export function Dashboard({ go, onBooth }: { go: (p: string) => void; onBooth?: 
       ) : (
         <div className="strip-row">
           {recent.map((m) => (
-            <button key={m.id} className="thumb-btn" onClick={() => go("gallery")} aria-label={tf("mediaNamed", { kind: m.kind === "photo" ? t("photo").toLowerCase() : m.kind === "video" ? t("video").toLowerCase() : t("photoStrip").toLowerCase(), id: m.id })}>
+            <button key={m.id} className="thumb-btn" onClick={() => go("gallery")} aria-label={tf("mediaNamed", { kind: m.kind === "photo" ? t("photo").toLowerCase() : m.kind === "video" ? t("video").toLowerCase() : m.kind === "animation" ? t("gifBadge") : t("photoStrip").toLowerCase(), id: m.id })}>
               {m.thumbRel ? <img src={mediaUrl(m.id, "thumb", m.editedRel)} alt="" /> : <div className="no-thumb">{m.kind}</div>}
               {m.simulated && <span className="sim-tag">SIM</span>}
             </button>

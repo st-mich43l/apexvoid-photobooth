@@ -104,6 +104,14 @@ func (s *Service) RunDiagnostics() Diagnostics {
 			detail = "built into this application (LGPL build, unpacked to " + ff + ")"
 		}
 		add("webcam", "ffmpeg", "FFmpeg", "ok", detail, "", false)
+		gctx, gcancel := context.WithTimeout(context.Background(), 15*time.Second)
+		gerr := video.CheckGIF(gctx, ff)
+		gcancel()
+		if gerr == nil {
+			add("video", "gif", "GIF encoder", "ok", "gif encoder and palette filters found", "", false)
+		} else {
+			add("video", "gif", "GIF encoder", "info", gerr.Error()+" — only the boomerang GIF is affected, not photos.", "Use an FFmpeg build with the gif encoder and the palettegen and paletteuse filters.", false)
+		}
 		if eerr == nil {
 			add("video", "encoder", "H.264 encoder", "ok", enc, "", false)
 		} else {
