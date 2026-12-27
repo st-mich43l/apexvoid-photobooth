@@ -164,7 +164,7 @@ PE-5.2 hand-over was used, and what changed.
 - **Order.** Retouch, then colour look; the mask is an input to the retouch only.
 - **When the mask is missing,** the face is left as the camera shows it. **Changed from the PE-5.2 suggestion:** the effect is
   *not* faded out over a few frames. A fade keeps an effect on pixels the mask no longer describes, so the retouch stops on that
-  face in that very frame and returns when the face is valid again.
+  face in that very frame and returns when the face is valid again (eased in over 300 ms since PE-5.4).
 - **New in PE-5.3.** The tracker measures rotation, so a mask made before the head turned more than 8° (or the eye line more than
   12°) is put on hold as `tilted`; the mask's patch is compared with the current frame over a 4×4 grid, and a cell that no longer
   looks the same is cut out; a late frame cannot move the tracker. These apply to the diagnostic picture too (it shows `tilted`

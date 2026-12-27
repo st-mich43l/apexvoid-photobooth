@@ -397,7 +397,7 @@ production-supported enhancement path until those gates pass.
 - **PE-5.0 and PE-5.1**: the same colour recipes on the camera preview, see
   [live preview](PE5_LIVE_ENHANCEMENT.md). It uses `NewColorTransform`, the
   pipeline's own per-pixel colour step, so there is one definition of each style.
-  Grain, dithering and skin enhancement are not applied live. **PE-5.2** (live
-  beauty) is a design only.
+  Grain and dithering are not applied live. An experimental live skin retouch,
+  off by default, is described in [PE-5.3](PE5_3_LIVE_BEAUTY.md).
 - `Engine.Process` is the single entry point, so GPU or tetrahedral implementations can be added behind it without
   changing callers.

@@ -110,7 +110,7 @@ func (c *controller) decide(o observation, now time.Time) (changed bool) {
 		return false
 	}
 	// A slow source must not look like slow processing.
-	want := min(o.in, ladder[c.level].MaxFPS)
+	want := c.wanted(o)
 	slow := (o.samples >= minSamples && o.p95 > budgetP95) || (want >= 10 && o.out < 0.75*want)
 	hopeless := (o.samples >= minSamples && o.p95 > hopelessP95) || (o.in >= 12 && o.out < hopelessFPS)
 	lowest := c.ceiling
@@ -127,9 +127,19 @@ func (c *controller) decide(o observation, now time.Time) (changed bool) {
 	case hopeless && c.level >= lowest:
 		c.rawUntil, c.since = now.Add(rawCooldown), now.Add(rawCooldown)
 		return true
-	case c.adaptive && c.level > c.ceiling && o.samples >= minSamples && o.p95 < comfortP95 && o.out >= 0.9*want && now.Sub(c.since) >= c.upDwell:
-		c.level, c.since, c.wentUp = c.level-1, now, true
-		return true
 	}
-	return false
+	return c.raise(o, now)
+}
+
+// wanted is the frame rate the current level can be expected to deliver.
+func (c *controller) wanted(o observation) float64 { return min(o.in, ladder[c.level].MaxFPS) }
+
+// raise takes back one step when there is room for it, and never gives one up.
+func (c *controller) raise(o observation, now time.Time) (changed bool) {
+	if !c.adaptive || c.level <= c.ceiling || now.Before(c.rawUntil) || now.Sub(c.since) < c.upDwell ||
+		o.samples < minSamples || o.p95 >= comfortP95 || o.out < 0.9*c.wanted(o) {
+		return false
+	}
+	c.level, c.since, c.wentUp = c.level-1, now, true
+	return true
 }

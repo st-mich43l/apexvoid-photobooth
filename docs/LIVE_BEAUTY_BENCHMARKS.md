@@ -187,7 +187,8 @@ What this says, and what it does not:
   because the guard removes a face the moment its mask is not valid (`hold_expired`, `hold_waiting`, moved, changed). That is
   by design: a face that moves fast is shown as the camera saw it. The consequence is that fast movement blinks the retouch
   on and off; the transitions column is large for those scenes. A fade-in after a valid mask returns could soften that
-  without weakening any rule, and was left out of this release.
+  without weakening any rule, and was left out of 0.7.0. **It was added in PE-5.4; none of the figures on this page has been
+  measured again since**, and `effect`, `retouched` and `transitions` are the ones it can move.
 - **Cost.** 2.4 to 8.1 ms p50 and 3.7 to 12.6 ms p95 per frame for the stage across the two runs (the per-scene table above is the slower one), with one or two faces of
   about 200 px at 960×540 (face detection and tracking run on other threads and are not in this figure). That is inside the
   15 ms engineering target on this machine and says nothing about an Intel N100. On the slower runner the two-faces scene ended at stage 1 (one

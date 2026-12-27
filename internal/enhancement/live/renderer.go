@@ -120,7 +120,7 @@ type beautyJob struct {
 	params retouchParams
 	// choose returns the faces that may be retouched, given the frame's facts
 	// (its size and orientation, which only the decoder knows).
-	choose func(f *Faces, w, h, orient int) []Face
+	choose func(f *Faces, w, h, orient int) []pickedFace
 }
 
 // renderFunc makes a frame: skin retouch first, then the colour look.
@@ -225,7 +225,7 @@ func (r *renderer) render(j renderJob) ([]byte, timings, error) {
 // retouch works on copies of the planes, which it returns. The planes it is given
 // may be the decoded frame itself (when nothing was scaled), which the facial
 // analysis still reads, so they are never written to.
-func (r *renderer) retouch(faces *Faces, chosen []Face, yp, cbp, crp plane, p retouchParams) (plane, plane, plane) {
+func (r *renderer) retouch(faces *Faces, chosen []pickedFace, yp, cbp, crp plane, p retouchParams) (plane, plane, plane) {
 	w, h := yp.w, yp.h
 	if r.alpha == nil || r.alpha.Rect.Dx() != w || r.alpha.Rect.Dy() != h {
 		r.alpha = image.NewGray(image.Rect(0, 0, w, h))
