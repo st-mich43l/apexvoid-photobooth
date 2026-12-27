@@ -58,7 +58,7 @@ func TestBoomerangMeasurementsWithTheBuiltInFFmpeg(t *testing.T) {
 	time.Sleep(3 * time.Second)
 	before := rate(t0, n0)
 
-	sn := r.session(t, 2, 3, 1)
+	sn := r.session(t, 2, 3, 1, 0) // the guest chooses photo 2 first: its clip becomes the GIF
 	// a high-water mark of the Go heap, sampled while the GIF is made
 	var peak atomic.Uint64
 	sampling, endSampling := context.WithCancel(context.Background())

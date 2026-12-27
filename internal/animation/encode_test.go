@@ -254,7 +254,8 @@ func TestAGIFOverFiveMegabytesIsMadeOnceMoreAtThreeHundredSixty(t *testing.T) {
 	clip := clipOf(t, 20, 600, 600, func(i, x, y int) color.RGBA {
 		return color.RGBA{uint8(rng.Intn(256)), uint8(rng.Intn(256)), uint8(rng.Intn(256)), 255}
 	})
-	res, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: ff})
+	// the race detector on a shared runner makes this slow; the 20 s limit is tested on its own
+	res, err := Encode(context.Background(), clip, EncodeOptions{FFmpeg: ff, Timeout: 3 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
