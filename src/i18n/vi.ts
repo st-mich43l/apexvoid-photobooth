@@ -59,11 +59,11 @@ export const vi: Dict = {
       booth: {
         label: "Chế độ Booth",
         title: "Khách là người dẫn dắt.",
-        body: "Hành trình toàn màn hình, ưu tiên cảm ứng: khách chọn khung trước, nhìn thấy mình trực tiếp, đếm ngược, xem lại từng ảnh, chụp lại những ảnh chưa ưng và nhận dải ảnh đã ghép hoàn chỉnh.",
+        body: "Hành trình toàn màn hình, ưu tiên cảm ứng: khách chọn khung trước, nhìn thấy mình trực tiếp, chụp một loạt ảnh, chạm chọn những ảnh yêu thích và nhận dải ảnh hoàn chỉnh. Bạn cũng có thể cho khách chọn phong cách ảnh.",
         points: [
           "Chọn khung trước khi máy ảnh khởi động",
           "Xem trực tiếp, đếm ngược lớn và phản hồi khi chụp",
-          "Xem lại và chụp lại từng ảnh",
+          "Chạm một lần để chọn ảnh yêu thích cho khung",
           "Ghép ảnh vào khung đã chọn, sẵn sàng để in",
         ],
         imageAlt: "Đếm ngược ở Chế độ Booth: số 3 lớn trên hình xem trực tiếp, khung đã chọn ở bên cạnh.",
@@ -75,7 +75,7 @@ export const vi: Dict = {
         body: "Thiết lập máy ảnh và máy in, quản lý khung, duyệt và xuất các phiên chụp, kiểm tra trạng thái sẵn sàng — màn hình của khách được tách riêng và có thể khóa bằng mã PIN thoát.",
         points: [
           "Kiểm tra máy ảnh, máy in và trạng thái sẵn sàng",
-          "Bộ sưu tập khung và trình tạo khung",
+          "Bộ sưu tập khung, trình tạo khung và phong cách màu",
           "Thư viện ảnh cục bộ có tìm kiếm và xuất",
           "Chẩn đoán và gói hỗ trợ ngoại tuyến",
         ],
@@ -89,12 +89,12 @@ export const vi: Dict = {
         {
           id: "capture",
           title: "Chụp",
-          body: "Kết nối máy ảnh, xem trực tiếp và để phần đếm ngược rõ ràng lo phần còn lại. Mọi ảnh đều có thể xem lại và chụp lại.",
+          body: "Kết nối máy ảnh, xem trực tiếp và để phần đếm ngược rõ ràng lo phần còn lại. Sau đó khách chọn những ảnh yêu thích trong loạt ảnh.",
         },
         {
           id: "create",
           title: "Sáng tạo",
-          body: "Chọn khung có sẵn, tự thiết kế trong trình tạo khung, hoặc biến một tệp PNG có ô trong suốt thành khung.",
+          body: "Chọn khung có sẵn, tự thiết kế trong trình tạo khung, hoặc biến một tệp PNG có ô trong suốt thành khung. Có thể thêm phong cách màu cho ảnh.",
         },
         {
           id: "print",
@@ -113,10 +113,10 @@ export const vi: Dict = {
       eyebrow: "Hành trình của khách",
       title: "Sáu bước từ lời chào đến dải ảnh hoàn chỉnh.",
       steps: [
-        { title: "Chọn khung", body: "Khung quyết định số ảnh sẽ được chụp." },
+        { title: "Chọn khung", body: "Và phong cách ảnh, nếu người vận hành cho phép." },
         { title: "Chuẩn bị", body: "Máy ảnh khởi động với hình xem trực tiếp." },
-        { title: "Chụp", body: "Đếm ngược, rồi từng ảnh được chụp." },
-        { title: "Xem lại và chụp lại", body: "Giữ ảnh ưng ý, chụp lại những ảnh khác." },
+        { title: "Chụp", body: "Đếm ngược trước mỗi ảnh. Người vận hành đặt số ảnh được chụp." },
+        { title: "Chọn ảnh yêu thích", body: "Chạm vào những ảnh đẹp nhất theo thứ tự xuất hiện trong khung." },
         { title: "Ghép ảnh", body: "Ảnh được đặt vào khung đã chọn." },
         { title: "In hoặc xuất", body: "In ra giấy, hoặc giữ ở dạng kỹ thuật số." },
       ],
@@ -179,19 +179,21 @@ export const vi: Dict = {
   features: {
     title: "Tính năng — ApexVoid Photobooth",
     description:
-      "Khám phá phiên chụp cho khách, Canon EDSDK và webcam Windows, khung ảnh tùy chỉnh, in ấn, thư viện cục bộ và công cụ Studio.",
+      "Khám phá phiên chụp cho khách, Canon EDSDK và webcam Windows, phong cách màu, GIF boomerang, khung ảnh tùy chỉnh, in ấn và thư viện cục bộ.",
     eyebrow: "Tính năng",
     heading: "ApexVoid Photobooth làm được gì hôm nay.",
-    lede: "Tổng quan rõ ràng về các công cụ chụp ảnh, thiết kế, in ấn và Studio trong ApexVoid Photobooth.",
+    lede: "Tổng quan rõ ràng về các công cụ chụp ảnh, phong cách màu, thiết kế, in ấn và Studio trong ApexVoid Photobooth.",
     sections: [
       {
         id: "sessions",
         title: "Phiên chụp cho khách",
         items: [
           "Chế độ Booth toàn màn hình cho màn hình cảm ứng, dọc hoặc ngang",
-          "Chọn khung trước khi máy ảnh khởi động; khung quyết định số ảnh",
+          "Chọn khung trước khi máy ảnh khởi động",
           "Xem trực tiếp, đếm ngược và tiến độ từng ảnh",
-          "Xem lại và chụp lại từng ảnh",
+          "Hình xem trước làm tối phần sẽ bị khung cắt bỏ",
+          "Khách chạm chọn ảnh yêu thích trong tất cả ảnh đã chụp; người vận hành có thể chụp lại ảnh trong Studio",
+          "Vẫn có thể đổi thiết kế sau khi chụp",
           "Khôi phục nhẹ nhàng khi máy ảnh mất kết nối: các ảnh đã chụp được giữ lại",
           "Khách có thể chuyển giữa tiếng Anh và tiếng Việt",
         ],
@@ -206,6 +208,30 @@ export const vi: Dict = {
           "Cấu hình số ảnh độc lập với khung đã chọn",
           "Máy ảnh mô phỏng được ghi nhãn rõ ràng để thử nghiệm khi không có phần cứng",
           "Tự động kết nối lại và máy ảnh ưu tiên cho từng chế độ",
+        ],
+      },
+      {
+        id: "looks",
+        title: "Phong cách màu (tùy chọn)",
+        items: [
+          "Tám phong cách có sẵn cùng Nguyên bản, có điều chỉnh cường độ",
+          "Nhập tệp LUT 3D .cube của riêng bạn",
+          "Cho khách chọn trong các phong cách bạn cho phép và duyệt ảnh hoàn chỉnh",
+          "Hình xem trực tiếp có thể hiển thị phong cách đã chọn",
+          "Studio chỉnh ảnh để so sánh các phong cách trên ảnh thật",
+          "Làm đẹp da cho ảnh hoàn chỉnh (thử nghiệm)",
+          "Ảnh gốc không bao giờ bị thay đổi; mọi tùy chọn ở đây đều tắt theo mặc định",
+        ],
+      },
+      {
+        id: "gif",
+        title: "GIF boomerang (tùy chọn)",
+        items: [
+          "Ảnh GIF ngắn lặp lại khoảnh khắc ngay trước tấm ảnh khách chọn đầu tiên",
+          "Được tạo ở chế độ nền, theo phong cách màu của phiên, không làm khách tiếp theo phải chờ",
+          "Hiển thị cạnh ảnh hoàn chỉnh và được lưu cùng phiên chụp",
+          "Xem và xuất GIF từ thư viện",
+          "Tắt theo mặc định; mới có từ phiên bản 0.8.0",
         ],
       },
       {
@@ -234,6 +260,7 @@ export const vi: Dict = {
         items: [
           "Siêu dữ liệu SQLite và tệp cục bộ trong Documents\\apexvoid-studio",
           "Duyệt phiên chụp với tìm kiếm và bộ lọc",
+          "Xem ảnh gốc cạnh ảnh hoàn chỉnh, kèm lịch sử in",
           "Xuất phiên chụp thành ZIP, thùng rác có thể khôi phục",
           "Hướng dẫn sao lưu và khôi phục toàn bộ thư viện",
         ],
@@ -243,6 +270,7 @@ export const vi: Dict = {
         title: "Công cụ cho người vận hành",
         items: [
           "Kiểm tra trạng thái sẵn sàng trước khi khách bắt đầu",
+          "Màn hình vùng chụp để kiểm tra độ khớp giữa máy ảnh và khung",
           "Chẩn đoán và gói hỗ trợ ngoại tuyến không chứa ảnh hay đường dẫn cá nhân",
           "Studio bằng tiếng Anh hoặc tiếng Việt, độc lập với ngôn ngữ của khách",
           "Mã PIN tùy chọn để thoát Chế độ Booth",
@@ -251,14 +279,20 @@ export const vi: Dict = {
     ],
     notYet: {
       title: "Chưa có",
-      items: ["Phiên bản cho macOS và Linux", "Quay phim trực tiếp trên máy ảnh qua Canon SDK", "Tệp chạy có chữ ký số"],
+      items: [
+        "Phiên bản cho macOS và Linux",
+        "Chia sẻ trực tuyến hoặc tải ảnh bằng mã QR cho khách",
+        "Quay phim trực tiếp trên máy ảnh qua Canon SDK",
+        "Tệp chạy có chữ ký số",
+      ],
     },
     gallery: {
       title: "Từ ứng dụng",
       frames: "Bộ sưu tập khung trong Studio, có trình tạo khung và nhập PNG.",
       gallery: "Thư viện trong Studio: các phiên chụp cục bộ có bộ lọc.",
       printer: "Thiết lập máy in trong Studio với thiết bị khả dụng, khổ giấy và bản xem trước bố cục in.",
-      review: "Xem lại ở Chế độ Booth: ảnh nào cũng có thể chụp lại.",
+      review: "Xem lại ở Chế độ Booth: khách chạm chọn những ảnh muốn đưa vào khung.",
+      vibe: "Chọn phong cách ảnh ở Chế độ Booth, khi người vận hành cho phép.",
     },
   },
   download: {
@@ -349,15 +383,32 @@ export const vi: Dict = {
   docs: {
     title: "Tài liệu — ApexVoid Photobooth",
     description:
-      "Hướng dẫn cài đặt, cấu hình và thử nghiệm ApexVoid Photobooth: cài đặt, máy ảnh, in ấn, khung ảnh, kiểm tra phần cứng và kiến trúc.",
+      "Hướng dẫn cài đặt, cấu hình và thử nghiệm ApexVoid Photobooth: cài đặt, máy ảnh, phong cách màu, GIF, in ấn, khung ảnh và kiến trúc.",
     eyebrow: "Tài liệu",
     heading: "Hướng dẫn cho người vận hành và người thử nghiệm.",
-    lede: "Tài liệu hiện nằm cùng mã nguồn ứng dụng trên GitHub và sẽ được chuyển sang trang web này ở giai đoạn sau.",
+    lede: "Tài liệu nằm cùng mã nguồn ứng dụng trên GitHub và mô tả phiên bản hiện tại.",
     guides: [
       { id: "INSTALL", title: "Cài đặt và khôi phục", body: "Bản di động, điều kiện cần, sao lưu, khôi phục và xử lý sự cố." },
       { id: "CAMERAS", title: "Máy ảnh", body: "Thiết lập Canon và webcam, những gì được hỗ trợ và các giới hạn đã biết." },
       { id: "PRINTING", title: "In ấn", body: "Thiết lập máy in, căn chỉnh, trạng thái bộ đệm in và in lại." },
       { id: "FRAMES", title: "Khung ảnh", body: "Bố cục khung, trình tạo khung và hình ảnh tùy chỉnh." },
+      { id: "PHOTO_ENHANCEMENT", title: "Phong cách màu", body: "Phong cách có sẵn, cường độ, LUT đã nhập và cách áp dụng vào ảnh." },
+      {
+        id: "GUEST_ENHANCEMENT",
+        title: "Khách chọn phong cách",
+        body: "Cho khách chọn phong cách và những gì khách thấy từ lúc chọn đến khi duyệt.",
+      },
+      {
+        id: "PE5_LIVE_ENHANCEMENT",
+        title: "Xem trước màu trực tiếp",
+        body: "Phong cách đã chọn trên hình xem trực tiếp, mức chất lượng và giới hạn.",
+      },
+      { id: "GIF1_BOOMERANG", title: "GIF boomerang", body: "Cách tạo GIF, nơi lưu và những gì cần có." },
+      {
+        id: "BOOTH_SECURITY",
+        title: "Giới hạn của Chế độ Booth",
+        body: "Khách có thể và không thể truy cập những gì trên màn hình cảm ứng.",
+      },
       { id: "HARDWARE_TESTS", title: "Kiểm tra phần cứng", body: "Quy trình kiểm tra thiết bị, màn hình cảm ứng, hệ thống tệp và độ bền." },
       { id: "ARCHITECTURE", title: "Kiến trúc", body: "Các thành phần của ứng dụng và quyết định thiết kế." },
       { id: "THIRD-PARTY", title: "Thông báo bên thứ ba", body: "Các thành phần tích hợp và giấy phép của chúng." },
@@ -386,7 +437,7 @@ export const vi: Dict = {
       {
         id: "follow",
         title: "Theo dõi quá trình phát triển",
-        body: "Theo dõi kho mã để thấy các thay đổi và bản phát hành đầu tiên.",
+        body: "Theo dõi kho mã để thấy các thay đổi và các bản phát hành mới.",
         link: "Xem kho mã",
       },
     ],
@@ -413,13 +464,14 @@ export const vi: Dict = {
         paragraphs: [
           "Đây là một trang web tĩnh. Trang không dùng công cụ phân tích, quảng cáo, mã theo dõi hay cookie, và không tải tài nguyên từ trang web khác — phông chữ và hình ảnh được phục vụ từ chính trang này.",
           "Lựa chọn giao diện màu và ngôn ngữ của bạn được lưu trong bộ nhớ cục bộ của trình duyệt trên thiết bị của bạn để trang ghi nhớ. Thông tin này không được gửi đi đâu. Bạn có thể xóa nó bằng cách xóa dữ liệu của trang này trong trình duyệt.",
-          "Máy chủ web phân phối các trang này có thể lưu nhật ký truy cập tiêu chuẩn (ví dụ địa chỉ IP, thời gian và trang được yêu cầu) phục vụ vận hành và bảo mật. Chi tiết sẽ được bổ sung khi việc lưu trữ trang được thiết lập.",
+          "Máy chủ web phân phối các trang này có thể lưu nhật ký truy cập tiêu chuẩn (ví dụ địa chỉ IP, thời gian và trang được yêu cầu) phục vụ vận hành và bảo mật.",
         ],
       },
       {
         title: "Ứng dụng desktop",
         paragraphs: [
           "Ứng dụng lưu phiên chụp, ảnh, ảnh ghép và cài đặt trên máy tính đang chạy. Theo tài liệu của ứng dụng, nó không cần kết nối mạng, và máy chủ xem trước chỉ lắng nghe trên máy cục bộ.",
+          "Phong cách màu và tính năng làm đẹp da thử nghiệm được xử lý ngay trên máy đó. Nếu bật GIF boomerang, các khung hình từ máy ảnh chỉ được giữ trong bộ nhớ; tệp GIF hoàn chỉnh và ảnh thu nhỏ được lưu cùng phiên chụp. Ứng dụng không nhận dạng ai và không tải gì lên mạng.",
           "Gói hỗ trợ tùy chọn là một tệp do bạn tự xuất. Gói chứa báo cáo trạng thái sẵn sàng và số lượng theo loại sự kiện nhật ký — không chứa ảnh, cài đặt, đường dẫn thư mục, tên thiết bị hay mã PIN — và ứng dụng không tải gói này lên đâu cả.",
           "Nếu bạn dùng ứng dụng tại sự kiện, bạn quyết định cách lưu giữ, chia sẻ và xóa ảnh của khách, đồng thời chịu trách nhiệm thông báo cho khách và xin sự đồng ý khi tình huống của bạn yêu cầu.",
         ],
@@ -449,12 +501,17 @@ export const vi: Dict = {
         {
           name: "FFmpeg",
           license: "GNU LGPL v3",
-          body: "Một bản dựng LGPL nguyên bản chạy như một tiến trình riêng, có thể thay thế, cho webcam và video.",
+          body: "Một bản dựng LGPL nguyên bản chạy như một tiến trình riêng, có thể thay thế, cho webcam, video và GIF boomerang.",
         },
         {
           name: "Canon EDSDK",
           license: "Độc quyền — Canon",
           body: "SDK của Canon được dùng cho máy ảnh EOS và được tích hợp trong bản dựng Windows chính thức. SDK vẫn thuộc quyền sở hữu của Canon theo điều khoản riêng của Canon và không thuộc phạm vi Giấy phép MIT.",
+        },
+        {
+          name: "Mô hình MediaPipe và LiteRT",
+          license: "Apache License 2.0",
+          body: "Các mô hình chạy cục bộ và thư viện thực thi giúp tìm khuôn mặt và vùng da cho tính năng làm đẹp da tùy chọn. Không có dữ liệu nào được gửi lên máy chủ.",
         },
         {
           name: "Noto Sans",

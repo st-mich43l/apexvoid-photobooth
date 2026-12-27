@@ -41,7 +41,7 @@ const t = all.features;
         <h2 id="not-yet" class="t-3">
           {t.notYet.title}
         </h2>
-        <ul class="mt-5 grid gap-3 sm:grid-cols-3">
+        <ul class="mt-5 grid gap-3 sm:grid-cols-2">
           {t.notYet.items.map((i) => (
             <li class="flex gap-3 text-muted">
               <Minus size={18} aria-hidden="true" class="mt-1 shrink-0 text-subtle" />
@@ -72,6 +72,20 @@ const t = all.features;
           locale={locale}
           alt={t.gallery.review}
           caption={t.gallery.review}
+          sizes="(min-width: 48rem) 50vw, 100vw"
+        />
+        <Screenshot
+          name="booth-vibe"
+          locale={locale}
+          alt={t.gallery.vibe}
+          caption={t.gallery.vibe}
+          sizes="(min-width: 48rem) 50vw, 100vw"
+        />
+        <Screenshot
+          name="booth-result"
+          locale={locale}
+          alt={all.home.experience.booth.secondAlt}
+          caption={all.home.experience.booth.secondAlt}
           sizes="(min-width: 48rem) 50vw, 100vw"
         />
         <Screenshot
