@@ -10,7 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions up to
 ### Changed
 
 - Live skin retouch (experimental, off by default): a face's retouch is eased in over 300 ms when its mask becomes valid. A mask
-  that stops being valid is still removed in that very frame.
+  that stops being valid is still removed in that very frame. In fast movement it blinks less but also shows less often.
 
 ### Fixed
 

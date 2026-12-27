@@ -172,7 +172,7 @@ frame; it is not faded. See [PE5_3_LIVE_BEAUTY.md](PE5_3_LIVE_BEAUTY.md) and
 | PE-5.0, PE-5.1 live colour | Implemented, tested with simulated cameras |
 | PE-5.2 live facial analysis | Implemented as an experimental operator diagnostic; tested with simulated cameras and licensed clips |
 | PE-5.3 live skin retouch | Implemented as an experimental, off-by-default operator option; tested with simulated cameras and licensed photographs; real hardware, the N100 and independent photographic review not done |
-| PE-5.4 live retouch steadiness | Implemented: masks eased in, late frames dropped, colour restored before the retouch; tested with synthetic scenes only, not looked at on people |
+| PE-5.4 live retouch steadiness | Implemented: masks eased in, late frames dropped, colour restored before the retouch; tested with synthetic scenes and licensed photographs, not looked at on people |
 
 Also not done: Canon EOS R100 acceptance, DNP print acceptance, WebView2
 touchscreen acceptance, any Intel N100 measurement, and video recording
